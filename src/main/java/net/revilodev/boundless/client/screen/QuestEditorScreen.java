@@ -1,5943 +1,5213 @@
-
 package net.revilodev.boundless.client.screen;
 
-import com.google.gson.Gson;
-import com.google.gson.GsonBuilder;
-import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
-import net.minecraft.Util;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.components.Button;
-import net.minecraft.client.gui.components.EditBox;
-import net.minecraft.client.gui.screens.ConfirmScreen;
-import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.revilodev.boundless.Config;
-import net.revilodev.boundless.client.QuestPanelClient;
-import net.revilodev.boundless.client.editor.ScaledMultiLineEditBox;
-import net.revilodev.boundless.client.editor.QuestEditorControls.ActionButton;
-import net.revilodev.boundless.client.editor.QuestEditorControls.BackButton;
-import net.revilodev.boundless.client.editor.QuestEditorControls.IconButton;
-import net.revilodev.boundless.client.editor.QuestEditorControls.EditorListWidget;
-import net.revilodev.boundless.client.editor.QuestEditorControls.LockToggleButton;
-import net.revilodev.boundless.client.editor.QuestEditorControls.TextInsertButton;
-import net.revilodev.boundless.client.editor.QuestEditorControls.ToggleButton;
-import net.revilodev.boundless.client.editor.QuestEditorEntryCodec;
-import net.revilodev.boundless.client.editor.QuestEditorEntryRows;
-import net.revilodev.boundless.client.editor.QuestEditorEntryRows.RowMaps;
-import net.revilodev.boundless.client.editor.QuestEditorEntryTypes;
-import net.revilodev.boundless.client.editor.QuestEditorJsonFiles;
-import net.revilodev.boundless.client.editor.QuestEditorItemIcons;
-import net.revilodev.boundless.client.editor.QuestEditorTreeWidget;
-import net.revilodev.boundless.client.editor.QuestEditorItemPickerData;
-import net.revilodev.boundless.client.editor.QuestEditorItemPickerData.PickerPageRequest;
-import net.revilodev.boundless.client.editor.QuestEditorItemPickerData.PickerPageResult;
-import net.revilodev.boundless.client.editor.QuestEditorItemPickerRenderer;
-import net.revilodev.boundless.client.editor.QuestEditorItemPickerRenderer.RenderRequest;
-import net.revilodev.boundless.client.editor.QuestEditorJsonBuilder;
-import net.revilodev.boundless.client.editor.QuestEditorJsonBuilder.QuestBuildFields;
-import net.revilodev.boundless.client.editor.QuestEditorPackFiles;
-import net.revilodev.boundless.client.editor.QuestEditorNaming;
-import net.revilodev.boundless.client.editor.QuestEditorPopupMenus;
-import net.revilodev.boundless.client.editor.QuestEditorQuestOrdering;
-import net.revilodev.boundless.client.editor.QuestEditorQuestOrdering.QuestOrderResult;
-import net.revilodev.boundless.client.editor.QuestEditorRowControls.EditorTabButton;
-import net.revilodev.boundless.client.editor.QuestEditorRowControls.EntryCountBox;
-import net.revilodev.boundless.client.editor.QuestEditorRowControls.EntryItemPickerButton;
-import net.revilodev.boundless.client.editor.QuestEditorRowControls.EntryRemoveButton;
-import net.revilodev.boundless.client.editor.QuestEditorRowControls.EntryTypeButton;
-import net.revilodev.boundless.client.editor.QuestEditorSuggestionCaches;
-import net.revilodev.boundless.client.editor.QuestEditorStateSignatures;
-import net.revilodev.boundless.client.editor.QuestEditorStateSignatures.SignatureFields;
-import net.revilodev.boundless.client.editor.QuestEditorSuggestionRenderer;
-import net.revilodev.boundless.client.editor.QuestEditorValidation;
-import net.revilodev.boundless.client.editor.QuestEditorValidation.ValidationRequest;
-import net.revilodev.boundless.client.editor.QuestEditorModels.CategoryData;
-import net.revilodev.boundless.client.editor.QuestEditorModels.CommandReward;
-import net.revilodev.boundless.client.editor.QuestEditorModels.EditorEntry;
-import net.revilodev.boundless.client.editor.QuestEditorModels.EditorEntryKind;
-import net.revilodev.boundless.client.editor.QuestEditorModels.FormField;
-import net.revilodev.boundless.client.editor.QuestEditorModels.MultiLineEntryContext;
-import net.revilodev.boundless.client.editor.QuestEditorModels.Mode;
-import net.revilodev.boundless.client.editor.QuestEditorModels.EditorType;
-import net.revilodev.boundless.client.editor.QuestEditorModels.ScreenState;
-import net.revilodev.boundless.client.editor.QuestEditorModels.EntryRowKind;
-import net.revilodev.boundless.client.editor.QuestEditorModels.DropdownMenuTarget;
-import net.revilodev.boundless.client.editor.QuestEditorModels.ItemPickerTab;
-import net.revilodev.boundless.client.editor.QuestEditorModels.PickerMode;
-import net.revilodev.boundless.client.editor.QuestEditorModels.ValidationSnapshot;
-import net.revilodev.boundless.client.editor.QuestEditorModels.MoveDirection;
-import net.revilodev.boundless.client.editor.QuestEditorModels.NamedEntry;
-import net.revilodev.boundless.client.editor.QuestEditorModels.PackMeta;
-import net.revilodev.boundless.client.editor.QuestEditorModels.ParsedEntry;
-import net.revilodev.boundless.client.editor.QuestEditorModels.PickerPageData;
-import net.revilodev.boundless.client.editor.QuestEditorModels.QuestEntryData;
-import net.revilodev.boundless.client.editor.QuestEditorModels.QuestListIndex;
-import net.revilodev.boundless.client.editor.QuestEditorModels.QuestListItem;
-import net.revilodev.boundless.client.editor.QuestEditorModels.QuestPack;
-import net.revilodev.boundless.client.editor.QuestEditorModels.SubCategoryData;
-import net.revilodev.boundless.client.editor.QuestEditorModels.SuggestionBounds;
-import net.revilodev.boundless.compat.LevelUpCompat;
-import net.revilodev.boundless.quest.QuestData;
-import net.revilodev.boundless.quest.QuestItemSpec;
-import net.revilodev.boundless.quest.QuestPackStorage;
-import org.lwjgl.glfw.GLFW;
-
+import com.mojang.blaze3d.Blaze3D;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.format.DateTimeFormatter;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
-
-@OnlyIn(Dist.CLIENT)
-public final class QuestEditorScreen extends Screen {
-    private static final ResourceLocation PANEL_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/quest_panel.png");
-    private static final ResourceLocation ROW_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget.png");
-    private static final ResourceLocation DUPLICATE_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/duplicate_button.png");
-    private static final ResourceLocation DUPLICATE_TEX_HOVER =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/duplicate_button-hovered.png");
-    private static final ResourceLocation DELETE_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/reject_filter.png");
-    private static final ResourceLocation DELETE_CONFIRM_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/are_you_sure_button.png");
-    private static final ResourceLocation DELETE_CONFIRM_TEX_HOVER =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/are_you_sure_button-hovered.png");
-    private static final ResourceLocation HEADER_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/3-slice-header.png");
-    private static final ResourceLocation UNSAVED_POPUP_BG_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/20x20-9-slice.png");
-    private static final ResourceLocation UNSAVED_EXCLAMATION_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/icon/exclamation.png");
-    private static final ResourceLocation QUEST_TAB_SCROLL_ICON_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/scroll-icon.png");
-    private static final ResourceLocation BUILTIN_PACK_ENABLED_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/popup_confirmation.png");
-    private static final ResourceLocation BUILTIN_PACK_DISABLED_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/popup_reject.png");
-    private static final ResourceLocation PACK_LIST_TYPE_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/icon-list-quest.png");
-    private static final ResourceLocation PACK_TREE_TYPE_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/icon-tree-quest.png");
-
-    // layout and spacing
-    private static final int TOGGLE_SIZE = 20;
-    private static final int SMALL_BTN_SIZE = 20;
-    private static final int SMALL_BTN_GAP = 4;
-    private static final int TAB_W = 35;
-    private static final int TAB_H = 27;
-    private static final int TAB_GAP = 3;
-    private static final int BACK_TAB_H = 17;
-    private static final int SIDE_TAB_X_OFFSET = 4;
-    private static final int BACK_TAB_X_OFFSET = SIDE_TAB_X_OFFSET + 6;
-    private static final int BACK_TAB_BOTTOM_MARGIN = 6;
-    private static final int HEADER_TEX_W = 72;
-    private static final int HEADER_TEX_H = 10;
-    private static final int HEADER_SLICE = 3;
-    private static final int UNSAVED_POPUP_TEX_SIZE = 20;
-    private static final int UNSAVED_POPUP_SLICE = 5;
-    private static final int UNSAVED_EXCLAMATION_W = 4;
-    private static final int UNSAVED_EXCLAMATION_H = 11;
-    private static final int UNSAVED_EXCLAMATION_GAP = 4;
-    private static final int INLINE_FLAG_LABEL_H = 8;
-    private static final int BACKUP_ROW_H = 18;
-    private static final int BACKUP_ROW_GAP = 2;
-    private static final DateTimeFormatter BACKUP_DISPLAY_TIME =
-            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss", Locale.ROOT);
-
-    private static final int PANEL_W = 147;
-    private static final int PANEL_H = 166;
-    private static final int BOTTOM_BAR_H = 24;
-    private static final int FIELD_LABEL_GAP = 2;
-    private static final int FIELD_ROW_GAP = 6;
-    private static final int BOX_H = 20;
-    private static final int BOX_H_TALL = 30;
-    private static final float INPUT_TEXT_SCALE = 0.5f;
-    private static final int FORMAT_BAR_GAP = 3;
-    private static final int FORMAT_BAR_H = 9;
-    private static final int FORMAT_BTN_GAP = 1;
-    private static final int DEP_LOCK_SIZE = 13;
-    private static final int DEP_LOCK_GAP = 2;
-    private static final int DEP_ENTRY_ICON_SPACE = 12;
-    private static final float DEP_ENTRY_ICON_SCALE = 0.625f;
-
-    private static final ResourceLocation IMPORT_PACK_BUTTON_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/import-button.png");
-    private static final ResourceLocation IMPORT_PACK_BUTTON_TEX_HOVER =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/import-button-hovered.png");
-    private static final ResourceLocation PLUS_BUTTON_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/plus_button.png");
-    private static final ResourceLocation PLUS_BUTTON_HOVER_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/plus_button-hovered.png");
-    private static final ResourceLocation PACK_ACTION_NEEDED_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/quest_widget-action-needed.png");
-    private static final ResourceLocation PACK_CHANGED_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_completed.png");
-    private static final int DEFAULT_INPUT_TEXT_COLOR = 0xE0E0E0;
-    private static final int DROPDOWN_INPUT_TEXT_COLOR = 0xFFFFFF;
-    private static final int INVALID_INPUT_TEXT_COLOR = 0xFF4040;
-    private static final String INVALID_ID_TOOLTIP = "Invalid ID";
-
-    // id suggestion popup layout
-    private static final int ID_SUGGESTION_MAX = 5000;
-    private static final int ID_SUGGESTION_VISIBLE_ROWS = 6;
-    private static final int ID_SUGGESTION_ROW_H = 8;
-    private static final long DELETE_HOLD_MS = 2000L;
-    private static final int ENTRY_ROW_H = 14;
-    private static final int ENTRY_ROW_GAP = 2;
-    private static final float ENTRY_INPUT_TEXT_SCALE = 0.5f;
-    private static final int ENTRY_REMOVE_BTN_W = 10;
-    private static final int ENTRY_TYPE_BTN_W = 21;
-    private static final int ENTRY_ITEM_PICK_BTN_W = 12;
-    private static final int ENTRY_COUNT_BTN_W = 12;
-    private static final float ENTRY_COUNT_TEXT_SCALE = 0.55f;
-
-    // shared picker layout
-    private static final int ITEM_PICKER_COLS = 9;
-    private static final int ITEM_PICKER_ROWS = 4;
-    private static final int ITEM_PICKER_CELL = 18;
-    private static final int ITEM_PICKER_W = 172;
-    private static final int ITEM_PICKER_H = 112;
-    private static final int ITEM_PICKER_GRID_X = 5;
-    private static final int ITEM_PICKER_GRID_Y = 19;
-    private static final int ITEM_PICKER_GRID_RIGHT = 163;
-    private static final int ITEM_PICKER_GRID_BOTTOM = 95;
-    private static final int ITEM_PICKER_SEARCH_W = 146;
-    private static final int ITEM_PICKER_SEARCH_H = 12;
-    private static final int ITEM_PICKER_CLOSE_SIZE = 13;
-    private static final float ENTRY_TYPE_TEXT_SCALE = 0.45f;
-
-    private static final String ENTRY_CREATE_PACK = "__create_pack__";
-    private static final String ENTRY_BUILTIN_PACK = "__builtin_pack__";
-    private static final String ENTRY_NEW = "__new__";
-    private static final String ENTRY_CATEGORIES = "__categories__";
-    private static final String ENTRY_SUBCATEGORIES = "__subcategories__";
-    private static final String ENTRY_QUESTS = "__quests__";
-    private static final long PENDING_INIT_TTL_MS = 15000L;
-    private static ScreenState pendingInitState;
-    private static long pendingInitUntil = 0L;
-
-    private final Screen parent;
-    private final Gson gson = new GsonBuilder().setPrettyPrinting().create();
-    private final QuestEditorSuggestionCaches suggestionCaches = new QuestEditorSuggestionCaches();
-
-    private int leftX;
-    private int rightX;
-    private int topY;
-    private int pxLeft;
-    private int pxRight;
-    private int py;
-    private int pw;
-    private int ph;
-    private int listH;
-    private BackButton backButton;
-    private EditBox questSearchBox;
-    private Button createPackButton;
-    private IconButton createEntryButton;
-    private IconButton importQuestPackButton;
-    private EditorTabButton categoriesTabButton;
-    private EditorTabButton subCategoriesTabButton;
-    private EditorTabButton questsTabButton;
-
-    // active editor mode
-    private Mode mode = Mode.PACK_LIST;
-    private EditorType editorType = EditorType.NONE;
-    private QuestPack currentPack;
-    private String selectedEntryId = "";
-
-    // main editor buttons
-    private EditorListWidget leftList;
-    private QuestEditorTreeWidget questTree;
-    private final List<CategoryWorkspaceTab> categoryWorkspaceTabs = new ArrayList<>();
-    private String treeCategoryId = "";
-    private ActionButton saveButton;
-    private Button exportPackButton;
-    private IconButton duplicateButton;
-    private IconButton deleteQuestButton;
-    private List<QuestPackStorage.Snapshot> packBackups = List.of();
-    private final List<BackupRowHitbox> backupRowHitboxes = new ArrayList<>();
-
-    // editor runtime state
-    private float editorScroll = 0f;
-    private String statusMessage = "";
-    private int statusColor = 0xA0A0A0;
-    private boolean deleteConfirmArmed = false;
-    private boolean deleteHoldActive = false;
-    private long deleteHoldStartMs = 0L;
-    private ScreenState pendingState;
-    private final List<FormField> activeFields = new ArrayList<>();
-    private final List<FormField> allFields = new ArrayList<>();
-
-    // pack fields
-    private EditBox packNameBox;
-    private EditBox packNamespaceBox;
-    private EditBox packIconPathBox;
-    private ScaledMultiLineEditBox packDescriptionBox;
-    private PackLayoutSelector packLayoutSelector;
-
-    // category fields
-    private EditBox catIdBox;
-    private EditBox catNameBox;
-    private EditBox catIconBox;
-    private EditBox catDependencyBox;
-    private ToggleButton catAutoCompleteToggle;
-
-    // sub category fields
-    private EditBox subIdBox;
-    private EditBox subCategoryBox;
-    private EditBox subNameBox;
-    private EditBox subIconBox;
-    private ToggleButton subDefaultOpenToggle;
-
-    // quest fields
-    private EditBox questIdBox;
-    private EditBox questNameBox;
-    private EditBox questIconBox;
-    private ScaledMultiLineEditBox questDescriptionBox;
-    private EditBox questCategoryBox;
-    private EditBox questSubCategoryBox;
-    private ScaledMultiLineEditBox questDependenciesBox;
-    private LockToggleButton questDependencyLockToggle;
-    private ToggleButton questOptionalToggle;
-    private ToggleButton questRepeatableToggle;
-    private ToggleButton questAutoCompleteToggle;
-    private ToggleButton questHiddenUnderDependencyToggle;
-    private QuestTreeBackgroundSelector questTreeBackgroundSelector;
-    private int questTreeX = -1;
-    private int questTreeY = -1;
-    private ScaledMultiLineEditBox questCompletionBox;
-    private ScaledMultiLineEditBox questRewardBox;
-    // entry row widgets
-    private final List<ScaledMultiLineEditBox> dependencyEntryBoxes = new ArrayList<>();
-    private final List<ScaledMultiLineEditBox> completionEntryBoxes = new ArrayList<>();
-    private final List<ScaledMultiLineEditBox> rewardEntryBoxes = new ArrayList<>();
-    private final List<EntryRemoveButton> dependencyEntryRemoveButtons = new ArrayList<>();
-    private final List<LockToggleButton> dependencyEntryLockButtons = new ArrayList<>();
-    private final List<EntryRemoveButton> completionEntryRemoveButtons = new ArrayList<>();
-    private final List<EntryRemoveButton> rewardEntryRemoveButtons = new ArrayList<>();
-    private final List<EntryTypeButton> completionEntryTypeButtons = new ArrayList<>();
-    private final List<EntryTypeButton> rewardEntryTypeButtons = new ArrayList<>();
-    private final List<EntryItemPickerButton> completionEntryItemPickerButtons = new ArrayList<>();
-    private final List<EntryItemPickerButton> rewardEntryItemPickerButtons = new ArrayList<>();
-    private final List<EntryCountBox> completionEntryCountBoxes = new ArrayList<>();
-    private final List<EntryCountBox> rewardEntryCountBoxes = new ArrayList<>();
-    // entry row state
-    private final Map<ScaledMultiLineEditBox, String> entryTypeByBox = new HashMap<>();
-    private final Map<ScaledMultiLineEditBox, String> selectedItemIdByBox = new HashMap<>();
-    private final Map<ScaledMultiLineEditBox, List<String>> selectedItemIdsByBox = new HashMap<>();
-    private final Map<ScaledMultiLineEditBox, String> selectedItemComponentsByBox = new HashMap<>();
-    private final Map<ScaledMultiLineEditBox, Integer> entryCountByBox = new HashMap<>();
-    private static final String LEGACY_PACK_TOOLTIP = "Incompatible pack";
-    private boolean syncingEntryRows = false;
-    private boolean entryRowsDirty = false;
-    private final List<TextInsertButton> descriptionFormatButtons = new ArrayList<>();
-    private String questOrderToken = "";
-
-    // loaded file state
-    private Path editingPath;
-    private String loadedQuestType = "";
-    // editor id caches
-    private final Set<String> categoryIdCache = new HashSet<>();
-    private final Set<String> subCategoryIdCache = new HashSet<>();
-    private final Set<String> questIdCache = new HashSet<>();
-    private final Map<String, String> questIconByIdCache = new HashMap<>();
-    private final List<String> categorySuggestionCache = new ArrayList<>();
-    private final List<String> subCategorySuggestionCache = new ArrayList<>();
-    private final List<String> questSuggestionCache = new ArrayList<>();
-    private final List<String> questPackDependencySuggestionCache = new ArrayList<>();
-    private final Map<String, List<String>> subCategoryByCategorySuggestion = new HashMap<>();
-    // staged pack changes
-    private final Map<String, QuestPack> stagedPacks = new LinkedHashMap<>();
-    private final Set<String> stagedDeletedPackNames = new LinkedHashSet<>();
-    private final Set<String> collapsedQuestCategories = new HashSet<>();
-    private final Set<String> collapsedQuestSubCategories = new HashSet<>();
-    // quest list cache
-    private QuestListIndex questListIndexCache;
-    private Path questListIndexPackRoot;
-    // id suggestion state
-    private final List<String> activeIdSuggestions = new ArrayList<>();
-    private EditBox idSuggestionField;
-    private ScaledMultiLineEditBox idSuggestionMultiLineField;
-    private int idSuggestionScroll = 0;
-    private Object lastIdSuggestionSource;
-    private String lastIdSuggestionPrefix = "";
-    private boolean idSuggestionsDirty = true;
-    private boolean suppressIdSuggestions = false;
-    private boolean suppressIdSanitizer = false;
-    private boolean closingEditor = false;
-    // unsaved change state
-    private String savedEditorState;
-    private String pendingDiscardEntryId = "";
-    private Mode pendingDiscardMode;
-    private EditorEntry pendingDiscardEntry;
-    private String questSearchQuery = "";
-    // popup menu state
-    private final QuestEditorPopupMenus popupMenus = new QuestEditorPopupMenus();
-    // item picker state
-    private EntryRowKind itemPickerKind;
-    private int itemPickerRow = -1;
-    private EditBox itemPickerIconTarget;
-    private ItemPickerTab itemPickerTab = ItemPickerTab.CREATIVE;
-    private ValidationSnapshot validationSnapshot;
-    private final QuestEditorItemPickerData itemPickerData = new QuestEditorItemPickerData();
-    private PickerMode pickerMode = PickerMode.ITEMS;
-    private int itemPickerPage = 0;
-    private EditBox itemPickerSearchBox;
-    private boolean itemPickerMultiSelect = false;
-    private final LinkedHashSet<String> itemPickerPendingSelection = new LinkedHashSet<>();
-    private final LinkedHashSet<String> itemPickerOriginalSelection = new LinkedHashSet<>();
-    private String itemPickerSearchQuery = "";
-
-    // pending tooltip state
-    private List<Component> pendingEditorTooltip = List.of();
-    private int pendingEditorTooltipX;
-    private int pendingEditorTooltipY;
-
-    private record BackupRowHitbox(QuestPackStorage.Snapshot snapshot, int x, int y, int width, int height) {
-        boolean contains(double mouseX, double mouseY) {
-            return mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + height;
-        }
-    }
-
-    // create the editor screen
-    public QuestEditorScreen(Screen parent) {
-        super(tr("title"));
-        this.parent = parent;
-    }
-
-    @Override
-    // build the editor layout
-    protected void init() {
-        closeTransientMenus();
-        leftX = (width / 2) - PANEL_W - 2;
-        rightX = (width / 2) + 2;
-        topY = (height / 2) - PANEL_H / 2;
-        pxLeft = leftX + 10;
-        pxRight = rightX + 10;
-        py = topY + 10;
-        pw = 127;
-        int interiorH = PANEL_H - 20;
-        listH = interiorH - BOTTOM_BAR_H;
-        ph = listH;
-
-        leftList = new EditorListWidget(pxLeft, py, pw, listH, this::handleLeftClick, this::handleLeftAction, this::handleLeftSecondaryClick, this::handleEntryMoveAction, QuestEditorItemIcons::iconStackFromId);
-        addRenderableWidget(leftList);
-        questTree = new QuestEditorTreeWidget(pxLeft, py, pw, listH, this::openTreeQuest,
-                this::placeTreeQuest, this::saveTreePosition);
-        questTree.visible = false;
-        questTree.active = false;
-        addRenderableWidget(questTree);
-
-        initFormFields();
-
-        int barY = py + ph + (BOTTOM_BAR_H - 20) / 2;
-        int saveX = pxRight + pw - 68;
-        saveButton = new ActionButton(saveX, barY, 68, 20,
-                tr("save"), this::saveCurrent);
-        addRenderableWidget(saveButton);
-        exportPackButton = Button.builder(tr("export"), button -> exportCurrentPack())
-                .bounds(saveX - 70, barY, 68, 20)
-                .build();
-        exportPackButton.visible = false;
-        exportPackButton.active = false;
-        addRenderableWidget(exportPackButton);
-
-        int deleteQuestX = saveX - SMALL_BTN_GAP - SMALL_BTN_SIZE;
-        int duplicateX = deleteQuestX - SMALL_BTN_GAP - SMALL_BTN_SIZE;
-        duplicateButton = new IconButton(duplicateX, barY, SMALL_BTN_SIZE, DUPLICATE_TEX, DUPLICATE_TEX_HOVER, this::duplicateCurrent);
-        deleteQuestButton = new IconButton(deleteQuestX, barY, SMALL_BTN_SIZE, DELETE_TEX, DELETE_CONFIRM_TEX_HOVER, this::handleDeleteButtonPress);
-        addRenderableWidget(duplicateButton);
-        addRenderableWidget(deleteQuestButton);
-
-        backButton = new BackButton(leftX - TAB_W + BACK_TAB_X_OFFSET, topY + PANEL_H - BACK_TAB_H - BACK_TAB_BOTTOM_MARGIN, this::goBack);
-        addRenderableWidget(backButton);
-        createPackButton = Button.builder(tr("create_new"), button -> openPackCreate())
-                .bounds(pxLeft + 2, barY, pw - SMALL_BTN_SIZE - SMALL_BTN_GAP - 4, 20)
-                .build();
-        addRenderableWidget(createPackButton);
-        createEntryButton = new IconButton(pxLeft + 2, barY, SMALL_BTN_SIZE, PLUS_BUTTON_TEX, PLUS_BUTTON_HOVER_TEX, this::requestCreateEntryForCurrentMode);
-        createEntryButton.visible = false;
-        createEntryButton.active = false;
-        addRenderableWidget(createEntryButton);
-        importQuestPackButton = new IconButton(createPackButton.getX() + createPackButton.getWidth() + 2, barY, SMALL_BTN_SIZE, IMPORT_PACK_BUTTON_TEX, IMPORT_PACK_BUTTON_TEX_HOVER, this::openImportQuestPackDirectory);
-        addRenderableWidget(importQuestPackButton);
-        categoriesTabButton = new EditorTabButton(trs("categories"), "boundless:quest_book", Mode.CATEGORY_LIST, () -> currentPack != null, () -> mode, this::setMode);
-        subCategoriesTabButton = new EditorTabButton(trs("subcategories"), "minecraft:book", Mode.SUBCATEGORY_LIST, () -> currentPack != null, () -> mode, this::setMode);
-        questsTabButton = new EditorTabButton(trs("quests"), QUEST_TAB_SCROLL_ICON_TEX, Mode.QUEST_LIST, () -> currentPack != null, () -> mode, this::setMode);
-        questSearchBox = new EditBox(font, pxLeft + 2, barY, pw - 4, 20, tr("search_quests"));
-        questSearchBox.setMaxLength(128);
-        questSearchBox.setHint(tr("search_quests"));
-        questSearchBox.setValue(questSearchQuery);
-        questSearchBox.setResponder(value -> {
-            questSearchQuery = safe(value);
-            if (mode == Mode.QUEST_LIST) refreshLeftList();
-        });
-        questSearchBox.visible = false;
-        questSearchBox.active = false;
-        addRenderableWidget(questSearchBox);
-
-        if (pendingState != null) {
-            ScreenState state = pendingState;
-            pendingState = null;
-            restoreState(state);
-            return;
-        }
-        ScreenState initState = takePendingInitState();
-        if (initState != null) {
-            restoreState(initState);
-            return;
-        }
-        setMode(Mode.PACK_LIST);
-    }
-
-    // create all reusable form widgets
-    private void initFormFields() {
-        packNameBox = createBox("Pack name", BOX_H);
-        packNamespaceBox = createBox("Namespace", BOX_H);
-        packIconPathBox = createBox("Pack icon path", BOX_H);
-        packIconPathBox.setTextColor(0x00000000);
-        packIconPathBox.setTextColorUneditable(0x00000000);
-        packDescriptionBox = makeMultiBox("Pack description", BOX_H_TALL, false);
-        packLayoutSelector = new PackLayoutSelector();
-        addRenderableWidget(packLayoutSelector);
-
-        catIdBox = createBox("Category id", BOX_H);
-        catNameBox = createBox("Category name", BOX_H);
-        catNameBox.setMaxLength(22);
-        catIconBox = createBox("Category icon", BOX_H);
-        catIconBox.setTextColor(0x00000000);
-        catIconBox.setTextColorUneditable(0x00000000);
-        catDependencyBox = createBox("Unlock quest", BOX_H);
-        catAutoCompleteToggle = createToggle(false);
-
-        subIdBox = createBox("Sub-category id", BOX_H);
-        subCategoryBox = createBox("Parent category id", BOX_H);
-        subNameBox = createBox("Sub-category name", BOX_H);
-        subNameBox.setMaxLength(26);
-        subIconBox = createBox("Sub-category icon", BOX_H);
-        subIconBox.setTextColor(0x00000000);
-        subIconBox.setTextColorUneditable(0x00000000);
-        subDefaultOpenToggle = createToggle(false);
-
-        questIdBox = createBox("Quest id", BOX_H);
-        questNameBox = createBox("Quest name", BOX_H);
-        questIconBox = createBox("Quest icon", BOX_H);
-        questIconBox.setTextColor(0x00000000);
-        questIconBox.setTextColorUneditable(0x00000000);
-        questDescriptionBox = makeMultiBox("Quest description", BOX_H_TALL, true);
-        questCategoryBox = createBox("Quest category", BOX_H);
-        questSubCategoryBox = createBox("Quest sub-category", BOX_H);
-        questDependenciesBox = makeMultiBox("Dependencies", BOX_H_TALL, false);
-        questDependencyLockToggle = makeDepLock(false);
-        questOptionalToggle = createToggle(false);
-        questRepeatableToggle = createToggle(false);
-        questAutoCompleteToggle = createToggle(false);
-        questHiddenUnderDependencyToggle = createToggle(false);
-        questTreeBackgroundSelector = new QuestTreeBackgroundSelector();
-        addRenderableWidget(questTreeBackgroundSelector);
-        questCompletionBox = makeMultiBox("Completion entries", BOX_H_TALL, false);
-        questRewardBox = makeMultiBox("Reward entries", BOX_H_TALL, false);
-        initEntryRowBoxes();
-        initFormatBtns();
-
-        attachPackNameSanitizer(packNameBox);
-        attachIdSanitizer(packNamespaceBox, false);
-        attachIdSanitizer(packIconPathBox, false);
-        attachIdSanitizer(catIdBox, false);
-        attachIdSanitizer(catDependencyBox, false);
-        attachIdSanitizer(subIdBox, false);
-        subCategoryBox.setEditable(false);
-        attachIdSanitizer(questIdBox, false);
-        questCategoryBox.setEditable(false);
-        questSubCategoryBox.setEditable(false);
-        applyDropdownTextColor(subCategoryBox, false);
-        applyDropdownTextColor(questCategoryBox, false);
-        applyDropdownTextColor(questSubCategoryBox, false);
-    }
-
-    // create inline description tools
-    private void initFormatBtns() {
-        descriptionFormatButtons.clear();
-        descriptionFormatButtons.add(createDescriptionInsertButton("<", "__undo__", 0xFF4A4A4A, 9, 0.75f));
-        descriptionFormatButtons.add(createDescriptionInsertButton(">", "__redo__", 0xFF4A4A4A, 9, 0.75f));
-        descriptionFormatButtons.add(createDescriptionInsertButton("X", "/x", 0xFF4A4A4A, 9, 0.75f));
-        descriptionFormatButtons.add(createDescriptionInsertButton("", "/r", 0xFFFF5555, 8));
-        descriptionFormatButtons.add(createDescriptionInsertButton("", "/g", 0xFF55FF55, 8));
-        descriptionFormatButtons.add(createDescriptionInsertButton("", "/b", 0xFF5555FF, 8));
-        descriptionFormatButtons.add(createDescriptionInsertButton("", "/w", 0xFF55FFFF, 8));
-        descriptionFormatButtons.add(createDescriptionInsertButton("", "/y", 0xFFFFFF55, 8));
-        descriptionFormatButtons.add(createDescriptionInsertButton("", "/o", 0xFFFFAA00, 8));
-        descriptionFormatButtons.add(createDescriptionInsertButton("", "/a", 0xFFAAAAAA, 8));
-        descriptionFormatButtons.add(createDescriptionInsertButton("", "/p", 0xFFAA55FF, 8));
-        descriptionFormatButtons.add(createDescriptionInsertButton("B", "/l", 0xFF555555, 9, 0.75f));
-        descriptionFormatButtons.add(createDescriptionInsertButton("I", "/i", 0xFF555555, 9, 0.75f));
-        descriptionFormatButtons.add(createDescriptionInsertButton("E", "/e", 0xFF555555, 9, 0.75f));
-        descriptionFormatButtons.add(createDescriptionInsertButton("H", "/h", 0xFF777733, 9, 0.75f));
-    }
-
-    private TextInsertButton createDescriptionInsertButton(String label, String insertText, int fillColor, int width) {
-        return createDescriptionInsertButton(label, insertText, fillColor, width, 1.0f);
-    }
-
-    private TextInsertButton createDescriptionInsertButton(String label, String insertText, int fillColor, int width, float textScale) {
-        TextInsertButton button = new TextInsertButton(0, 0, width, label, insertText, fillColor, textScale, this::applyDescriptionFormat);
-        button.visible = false;
-        button.active = false;
-        addRenderableWidget(button);
-        return button;
-    }
-
-    // create a shared single line field
-    private EditBox createBox(String hint, int height) {
-        EditBox box = new EditBox(font, 0, 0, pw - 4, height, Component.literal(hint));
-        box.setMaxLength(1024);
-        box.visible = false;
-        box.active = false;
-        addRenderableWidget(box);
-        return box;
-    }
-
-    private ScaledMultiLineEditBox makeMultiBox(String hint, int height) {
-        return makeMultiBox(hint, height, false);
-    }
-
-    // create a shared multiline field
-    private ScaledMultiLineEditBox makeMultiBox(String hint, int height, boolean allowColorFormatting) {
-        ScaledMultiLineEditBox box = new ScaledMultiLineEditBox(font, 0, 0, pw - 4, height, Component.literal(hint), Component.empty(), INPUT_TEXT_SCALE, allowColorFormatting);
-        box.setCharacterLimit(4096);
-        box.visible = false;
-        box.active = false;
-        addRenderableWidget(box);
-        return box;
-    }
-
-    private ToggleButton createToggle(boolean initial) {
-        ToggleButton button = new ToggleButton(0, 0, TOGGLE_SIZE, TOGGLE_SIZE, initial);
-        button.visible = false;
-        button.active = false;
-        addRenderableWidget(button);
-        return button;
-    }
-
-    private LockToggleButton makeDepLock(boolean initial) {
-        LockToggleButton button = new LockToggleButton(0, 0, DEP_LOCK_SIZE, DEP_LOCK_SIZE, initial);
-        button.visible = false;
-        button.active = false;
-        addRenderableWidget(button);
-        return button;
-    }
-
-    // switch the active editor mode
-    private void setMode(Mode next) {
-        if (next == Mode.QUEST_LIST && mode != Mode.QUEST_LIST) {
-            collapsedQuestCategories.clear();
-            collapsedQuestSubCategories.clear();
-        }
-        closeTransientMenus();
-        mode = next;
-        statusMessage = "";
-        editorScroll = 0f;
-        disarmDeleteConfirm();
-        refreshLeftList(false);
-        clearEditor();
-        if (next == Mode.QUEST_LIST && isTreePack() && currentPack != null) {
-            List<NamedEntry> categories = QuestEditorJsonFiles.listCategoryEntries(currentPack);
-            if (!categories.isEmpty()) {
-                treeCategoryId = categories.getFirst().id;
-                refreshQuestTree();
-                CategoryData category = QuestEditorJsonFiles.loadCategory(currentPack, categories.getFirst().id);
-                if (category != null) showCategoryEditor(category, category.path);
-            }
-        }
-        updateLeftPaneLayout();
-        updateBackButtonVisibility();
-    }
-
-    private void refreshLeftList() {
-        refreshLeftList(true);
-    }
-
-    // rebuild the left list for the current mode
-    private void refreshLeftList(boolean preserveScroll) {
-        float previousScroll = 0f;
-        if (preserveScroll && leftList != null) {
-            previousScroll = leftList.getScrollY();
-        }
-        List<EditorEntry> entries = switch (mode) {
-            case PACK_LIST, PACK_CREATE -> buildPackEntries();
-            case PACK_MENU -> buildPackMenuEntries();
-            case CATEGORY_LIST -> buildCategoryEntries();
-            case SUBCATEGORY_LIST -> buildSubCategoryEntries();
-            case QUEST_LIST -> buildQuestEntries();
-        };
-        leftList.setEntries(entries);
-        if (preserveScroll) {
-            leftList.setScrollY(previousScroll);
-        }
-        leftList.setSelectedId(selectedEntryId);
-        refreshPackIdCaches(mode == Mode.QUEST_LIST ? questListIndex() : null);
-        refreshQuestTree();
-        refreshCategoryWorkspaceTabs();
-    }
-
-    private boolean isTreePack() {
-        if (currentPack == null) return false;
-        return "tree".equalsIgnoreCase(QuestEditorPackFiles.readPackMeta(currentPack.root, currentPack.name).layout);
-    }
-
-    private void refreshQuestTree() {
-        if (questTree == null) return;
-        if (mode != Mode.QUEST_LIST || !isTreePack()) {
-            questTree.setQuests(List.of());
-            return;
-        }
-        List<QuestEntryData> quests = new ArrayList<>();
-        for (QuestListItem item : questListIndex().items) {
-            if (item.data != null && (treeCategoryId.isBlank() || treeCategoryId.equals(item.data.category))) quests.add(item.data);
-        }
-        questTree.setQuests(quests);
-    }
-
-    private void refreshCategoryWorkspaceTabs() {
-        for (CategoryWorkspaceTab tab : categoryWorkspaceTabs) {
-            tab.visible = false;
-            tab.active = false;
-        }
-        categoryWorkspaceTabs.clear();
-        if (mode != Mode.QUEST_LIST || !isTreePack() || currentPack == null) return;
-        List<NamedEntry> categories = QuestEditorJsonFiles.listCategoryEntries(currentPack);
-        NamedEntry current = null;
-        for (NamedEntry category : categories) {
-            if (category.id.equals(treeCategoryId)) {
-                current = category;
-                break;
-            }
-        }
-        if (current == null && !categories.isEmpty()) current = categories.getFirst();
-        if (current != null) {
-            treeCategoryId = current.id;
-            CategoryWorkspaceTab tab = new CategoryWorkspaceTab(current, py);
-            categoryWorkspaceTabs.add(tab);
-            addRenderableWidget(tab);
-        }
-        CategoryWorkspaceTab createTab = new CategoryWorkspaceTab(null, py + TAB_H + TAB_GAP);
-        categoryWorkspaceTabs.add(createTab);
-        addRenderableWidget(createTab);
-    }
-
-    private void selectTreeCategory(NamedEntry entry) {
-        if (entry == null || currentPack == null) return;
-        treeCategoryId = entry.id;
-        refreshQuestTree();
-        CategoryData category = QuestEditorJsonFiles.loadCategory(currentPack, entry.id);
-        if (category != null) showCategoryEditor(category, category.path);
-    }
-
-    // build the pack selection list
-    private List<EditorEntry> buildPackEntries() {
-        List<EditorEntry> out = new ArrayList<>();
-        boolean builtinEnabled = Config.enableBuiltinQuestPack();
-        out.add(new EditorEntry(
-                ENTRY_BUILTIN_PACK,
-                trs("builtin_pack"),
-                builtinEnabled ? trs("builtin_pack_enabled_subtitle") : trs("builtin_pack_disabled_subtitle"),
-                "",
-                builtinEnabled ? BUILTIN_PACK_ENABLED_TEX : BUILTIN_PACK_DISABLED_TEX,
-                builtinEnabled ? trs("enabled") : trs("disabled")
-        ));
-
-        for (QuestPack pack : QuestEditorPackFiles.listPacks()) {
-            PackMeta meta = QuestEditorPackFiles.readPackMeta(pack.root, pack.name);
-            String packIconId = QuestEditorPackFiles.cleanIconId(meta.iconPath);
-            boolean legacy = pack.legacy;
-            boolean changed = stagedPacks.containsKey(pack.name);
-            boolean enabled = !legacy && pack.enabled;
-            ResourceLocation actionIcon = enabled ? BUILTIN_PACK_ENABLED_TEX : BUILTIN_PACK_DISABLED_TEX;
-            String actionTooltip = legacy ? trs("legacy_pack") : (enabled ? trs("enabled") : trs("disabled"));
-            ResourceLocation rowTexture = legacy ? PACK_ACTION_NEEDED_TEX : (changed ? PACK_CHANGED_TEX : ROW_TEX);
-            ResourceLocation typeIcon = "tree".equalsIgnoreCase(meta.layout) ? PACK_TREE_TYPE_TEX : PACK_LIST_TYPE_TEX;
-            out.add(EditorEntry.pack(pack.name, pack.name, packIconId, typeIcon, actionIcon, actionTooltip,
-                    legacy ? LEGACY_PACK_TOOLTIP : trs("tooltip.right_click_options"), rowTexture));
-        }
-        return out;
-    }
-
-    // build the pack section menu
-    private List<EditorEntry> buildPackMenuEntries() {
-        List<EditorEntry> out = new ArrayList<>();
-        out.add(new EditorEntry(ENTRY_CATEGORIES, trs("categories"), "", ""));
-        out.add(new EditorEntry(ENTRY_SUBCATEGORIES, trs("subcategories"), "", ""));
-        out.add(new EditorEntry(ENTRY_QUESTS, trs("quests"), "", ""));
-        return out;
-    }
-
-    // build category rows
-    private List<EditorEntry> buildCategoryEntries() {
-        List<EditorEntry> out = new ArrayList<>();
-        if (currentPack == null) return out;
-        for (NamedEntry entry : QuestEditorJsonFiles.listCategoryEntries(currentPack)) {
-            out.add(EditorEntry.movable(entry.id, entry.name, entry.id, entry.icon));
-        }
-        return out;
-    }
-
-    // build sub category rows
-    private List<EditorEntry> buildSubCategoryEntries() {
-        List<EditorEntry> out = new ArrayList<>();
-        if (currentPack == null) return out;
-        for (NamedEntry entry : QuestEditorJsonFiles.listSubCategoryEntries(currentPack)) {
-            out.add(EditorEntry.movable(entry.id, entry.name, entry.id, entry.icon));
-        }
-        return out;
-    }
-
-    // build grouped quest rows
-    private List<EditorEntry> buildQuestEntries() {
-        List<EditorEntry> out = new ArrayList<>();
-        if (currentPack == null) return out;
-        QuestListIndex index = questListIndex();
-        Map<String, Map<String, List<NamedEntry>>> grouped = new LinkedHashMap<>();
-        for (QuestListItem item : index.items) {
-            if (!matchesQuestSearch(item.entry)) continue;
-            QuestEntryData data = item.data;
-            String categoryId = data == null ? "" : safe(data.category);
-            String subCategoryId = data == null ? "" : safe(data.subCategory);
-            grouped.computeIfAbsent(categoryId, k -> new LinkedHashMap<>())
-                    .computeIfAbsent(subCategoryId, k -> new ArrayList<>())
-                    .add(item.entry);
-        }
-
-        for (Map.Entry<String, Map<String, List<NamedEntry>>> categoryEntry : grouped.entrySet()) {
-            String categoryId = safe(categoryEntry.getKey());
-            String categoryName = index.categoryNames.getOrDefault(categoryId, categoryId.isBlank() ? trs("unassigned") : categoryId);
-            boolean categoryCollapsed = collapsedQuestCategories.contains(categoryId);
-            out.add(EditorEntry.categoryHeader(categoryId, categoryName, categoryCollapsed));
-            if (categoryCollapsed) continue;
-
-            for (Map.Entry<String, List<NamedEntry>> subEntry : categoryEntry.getValue().entrySet()) {
-                String subId = safe(subEntry.getKey());
-                String subKey = categoryId + "::" + subId;
-                String subName = index.subCategoryNames.getOrDefault(subKey, subId.isBlank() ? trs("no_subcategory") : subId);
-                boolean subCollapsed = collapsedQuestSubCategories.contains(subKey);
-                out.add(EditorEntry.subCategoryHeader(subKey, subName, subCollapsed));
-                if (subCollapsed) continue;
-                for (NamedEntry quest : subEntry.getValue()) {
-                    QuestEntryData questData = index.questDataByEntryId.get(safe(quest.id));
-                    String invalidReason = questEntryInvalidReason(questData, index.categoryIds, index.subCategoryIds, index.questIds, index.duplicateQuestIds);
-                    boolean invalid = invalidReason != null;
-                    out.add(invalid
-                            ? EditorEntry.quest(quest.id, quest.name, quest.id, quest.icon, PACK_ACTION_NEEDED_TEX, invalidReason)
-                            : EditorEntry.quest(quest.id, quest.name, quest.id, quest.icon));
-                }
-            }
-        }
-        return out;
-    }
-
-    private QuestListIndex questListIndex() {
-        if (currentPack == null) return QuestListIndex.EMPTY;
-        if (questListIndexCache != null && Objects.equals(questListIndexPackRoot, currentPack.root)) {
-            return questListIndexCache;
-        }
-        questListIndexCache = QuestEditorQuestOrdering.buildQuestListIndex(currentPack);
-        questListIndexPackRoot = currentPack.root;
-        return questListIndexCache;
-    }
-
-    private void invalidateQuestListIndex() {
-        questListIndexCache = null;
-        questListIndexPackRoot = null;
-    }
-
-    private boolean isQuestEntryInvalid(QuestEntryData data) {
-        return questEntryInvalidReason(data) != null;
-    }
-
-    private String questEntryInvalidReason(QuestEntryData data) {
-        return questEntryInvalidReason(data, categoryIdCache, subCategoryIdCache, questIdCache, Set.of());
-    }
-
-    private String questEntryInvalidReason(QuestEntryData data, Set<String> categoryIds, Set<String> subCategoryIds, Set<String> questIds, Set<String> duplicateQuestIds) {
-        if (data == null) return null;
-        String id = safe(data.id).trim();
-        if (id.isBlank()) return "Missing quest id";
-        if (duplicateQuestIds != null && duplicateQuestIds.contains(id)) return "Duplicate quest id";
-        String name = safe(data.name).trim();
-        if (name.isBlank()) return "Missing quest name";
-        String category = safe(data.category).trim();
-        if (category.isBlank()) return "Missing quest category";
-        boolean categoryKnown = categoryIds != null && categoryIds.contains(category);
-        boolean categoryKnownGlobally = categoryIdCache.contains(category) || QuestData.categoryById(category).isPresent();
-        if (!categoryKnown && !categoryKnownGlobally) return "Invalid quest category";
-
-        String subCategory = safe(data.subCategory).trim();
-        if (!subCategory.isBlank()) {
-            boolean hasExact = subCategoryIds != null && subCategoryIds.contains(category + "::" + subCategory);
-            boolean hasWildcard = subCategoryIds != null && subCategoryIds.contains("::" + subCategory);
-            if (!hasExact && !hasWildcard) return "Invalid quest sub-category";
-        }
-
-        for (String dep : QuestEditorEntryCodec.extractEntryLines(safe(data.dependencies))) {
-            if (questIds == null || !questIds.contains(dep)) return "Invalid quest dependency";
-        }
-        return null;
-    }
-
-    private boolean matchesQuestSearch(NamedEntry entry) {
-        String query = safe(questSearchQuery).trim().toLowerCase(Locale.ROOT);
-        if (query.isBlank() || entry == null) return true;
-        return safe(entry.id).toLowerCase(Locale.ROOT).contains(query)
-                || safe(entry.name).toLowerCase(Locale.ROOT).contains(query)
-                || safe(entry.sortKey).toLowerCase(Locale.ROOT).contains(query);
-    }
-
-    private void handleLeftClick(EditorEntry entry) {
-        if (entry == null) return;
-        // keep the current editor open while changes are unsaved
-        if (!ENTRY_NEW.equals(entry.id) && Objects.equals(selectedEntryId, entry.id) && hasUnsavedEditorChanges()) {
-            leftList.setSelectedId(selectedEntryId);
-            return;
-        }
-        if (shouldWarnForUnsavedChanges(entry)) {
-            return;
-        }
-        clearPendingDiscardState();
-        selectedEntryId = entry.id;
-        statusMessage = "";
-        leftList.setSelectedId(selectedEntryId);
-
-        switch (mode) {
-            case PACK_LIST, PACK_CREATE -> handlePackEntry(entry);
-            case PACK_MENU -> handlePackMenuEntry(entry);
-            case CATEGORY_LIST -> handleCategoryEntry(entry);
-            case SUBCATEGORY_LIST -> handleSubCategoryEntry(entry);
-            case QUEST_LIST -> handleQuestEntry(entry);
-        }
-    }
-
-    private void handleLeftSecondaryClick(EditorEntry entry) {
-        if (entry == null || mode != Mode.PACK_LIST || ENTRY_BUILTIN_PACK.equals(entry.id)) return;
-        // right click opens pack options instead of the pack contents
-        if (shouldWarnForUnsavedChanges(entry)) {
-            return;
-        }
-        clearPendingDiscardState();
-        QuestPack pack = QuestEditorPackFiles.findPackByName(entry.id);
-        if (pack == null) {
-            statusMessage = trs("status.pack_not_found");
-            statusColor = 0xFF8080;
-            return;
-        }
-        currentPack = pack;
-        invalidateQuestListIndex();
-        selectedEntryId = pack.name;
-        leftList.setSelectedId(selectedEntryId);
-        showPackOptions(pack);
-    }
-
-    private void handleLeftAction(EditorEntry entry) {
-        if (entry == null || mode != Mode.PACK_LIST) return;
-        // action clicks toggle pack enabled state
-        if (ENTRY_BUILTIN_PACK.equals(entry.id)) {
-            boolean next = !Config.enableBuiltinQuestPack();
-            Config.ENABLE_BUILTIN_QUEST_PACK.set(next);
-            Config.SPEC.save();
-            if (isSingleplayerAuthoritySession() || !QuestEditorPackFiles.sendPackEnabled("", next, true)) {
-                QuestEditorPackFiles.reloadLater();
-            }
-            QuestPanelClient.applyConfigChanges();
-            statusMessage = next ? trs("status.builtin_enabled") : trs("status.builtin_disabled");
-            statusColor = 0xA0FFA0;
-            refreshLeftList();
-            return;
-        }
-        QuestPack pack = QuestEditorPackFiles.findPackByName(entry.id);
-        if (pack == null) return;
-        if (pack.legacy) {
-            return;
-        }
-        boolean next = !pack.enabled;
-        if (!QuestEditorPackFiles.setQuestPackEnabled(pack, next)) {
-            setError(trs("error.update_questpack_failed"));
-            return;
-        }
-        if (isSingleplayerAuthoritySession()) {
-            Config.setQuestPackApplied(pack.name, next);
-            QuestEditorPackFiles.reloadLater();
-        } else {
-            Config.setSyncedQuestPackApplied(pack.name, next);
-            if (!QuestEditorPackFiles.sendPack(pack, next)
-                    && !QuestEditorPackFiles.sendPackEnabled(pack.name, next, false)) {
-                Config.setSyncedQuestPackApplied(pack.name, !next);
-                QuestEditorPackFiles.setQuestPackEnabled(pack, !next);
-                setError(trs("error.update_questpack_failed"));
-                return;
-            }
-        }
-        statusMessage = trs(next ? "status.questpack_enabled" : "status.questpack_disabled", pack.name);
-        statusColor = 0xA0FFA0;
-        refreshLeftList();
-    }
-
-    private void handleEntryMoveAction(EditorEntry entry, MoveDirection direction) {
-        if (entry == null || direction == null || currentPack == null) return;
-        if (entry.kind == EditorEntryKind.CATEGORY_HEADER || entry.kind == EditorEntryKind.SUBCATEGORY_HEADER) return;
-
-        // move entries inside the active list
-        try {
-            String successMessageKey = null;
-            if (mode == Mode.QUEST_LIST && entry.kind == EditorEntryKind.QUEST) {
-                invalidateQuestListIndex();
-                QuestOrderResult result = QuestEditorQuestOrdering.moveQuestWithinGroup(currentPack, entry.id, direction, editingPath);
-                editingPath = result.editingPath();
-                if (!result.questOrderToken().isBlank()) questOrderToken = result.questOrderToken();
-                successMessageKey = direction == MoveDirection.UP ? "status.quest_moved_up" : "status.quest_moved_down";
-            } else if (mode == Mode.CATEGORY_LIST && entry.kind == EditorEntryKind.NORMAL && !ENTRY_NEW.equals(entry.id)) {
-                invalidateQuestListIndex();
-                QuestEditorQuestOrdering.moveCategoryByOrder(currentPack, gson, entry.id, direction);
-                successMessageKey = direction == MoveDirection.UP ? "status.category_moved_up" : "status.category_moved_down";
-            } else if (mode == Mode.SUBCATEGORY_LIST && entry.kind == EditorEntryKind.NORMAL && !ENTRY_NEW.equals(entry.id)) {
-                invalidateQuestListIndex();
-                QuestEditorQuestOrdering.moveSubCategoryByOrder(currentPack, gson, entry.id, direction);
-                successMessageKey = direction == MoveDirection.UP ? "status.subcategory_moved_up" : "status.subcategory_moved_down";
-            } else {
-                return;
-            }
-
-            selectedEntryId = entry.id;
-            if (leftList != null) leftList.setSelectedId(selectedEntryId);
-            refreshLeftList();
-            statusMessage = trs(successMessageKey);
-            statusColor = 0xA0FFA0;
-        } catch (IOException e) {
-            if (mode == Mode.CATEGORY_LIST) {
-                setError(trs("error.reorder_category_failed"));
-            } else if (mode == Mode.SUBCATEGORY_LIST) {
-                setError(trs("error.reorder_subcategory_failed"));
-            } else {
-                setError(trs("error.reorder_quest_failed"));
-            }
-        }
-    }
-
-    // open the pack creation form
-    private void openPackCreate() {
-        setMode(Mode.PACK_CREATE);
-        showPackCreate();
-    }
-
-    private void requestCreateEntryForCurrentMode() {
-        if (mode == Mode.QUEST_LIST && isTreePack()) {
-            questTree.setPlacing(true);
-            return;
-        }
-        // create the correct entry type for the active tab
-        EditorEntry entry = switch (mode) {
-            case CATEGORY_LIST -> new EditorEntry(ENTRY_NEW, trs("create_new_category"), "", "");
-            case SUBCATEGORY_LIST -> new EditorEntry(ENTRY_NEW, trs("create_new_subcategory"), "", "");
-            case QUEST_LIST -> new EditorEntry(ENTRY_NEW, trs("create_new_quest"), "", "");
-            default -> null;
-        };
-        if (entry != null) handleLeftClick(entry);
-    }
-
-    // choose the create action for the current list
-    private Component createEntryTooltip() {
-        if (mode == Mode.QUEST_LIST && isTreePack()) return Component.literal("Place new quest");
-        return switch (mode) {
-            case CATEGORY_LIST -> tr("tooltip.create_category");
-            case SUBCATEGORY_LIST -> tr("tooltip.create_subcategory");
-            case QUEST_LIST -> tr("tooltip.create_quest");
-            default -> tr("tooltip.create_entry");
-        };
-    }
-
-    private void openTreeQuest(QuestEntryData treeQuest) {
-        if (treeQuest == null || currentPack == null) return;
-        QuestEntryData data = QuestEditorJsonFiles.loadQuest(currentPack, treeQuest.id);
-        if (data == null) return;
-        selectedEntryId = data.id;
-        if (leftList != null) leftList.setSelectedId(data.id);
-        showQuestEditor(data, data.path);
-    }
-
-    private void placeTreeQuest(Integer x, Integer y) {
-        if (questTree == null) return;
-        QuestEntryData data = new QuestEntryData();
-        data.treeX = Integer.toString(x == null ? 0 : x);
-        data.treeY = Integer.toString(y == null ? 0 : y);
-        data.treeBackground = "square";
-        data.category = treeCategoryId;
-        data.dependencies = String.join("\n", questTree.placementDependencies());
-        questTree.setPlacing(false);
-        showQuestEditor(data, null);
-    }
-
-    private void saveTreePosition(QuestEntryData quest, int x, int y) {
-        if (quest == null || quest.path == null) return;
-        JsonObject obj = QuestEditorJsonFiles.readJson(quest.path);
-        if (obj == null) return;
-        obj.addProperty("tree_x", x);
-        obj.addProperty("tree_y", y);
-        try {
-            QuestPackStorage.writeJsonAtomically(gson, obj, quest.path);
-            stageCurrentPackChange("Quest position staged");
-        } catch (IOException e) {
-            setError("Failed to save quest position");
-        }
-    }
-
-    // open the selected pack workspace
-    private void handlePackEntry(EditorEntry entry) {
-        if (ENTRY_BUILTIN_PACK.equals(entry.id)) {
-            statusMessage = trs("status.use_builtin_toggle");
-            statusColor = 0xA0A0A0;
-            return;
-        }
-
-        currentPack = QuestEditorPackFiles.findPackByName(entry.id);
-        invalidateQuestListIndex();
-        if (currentPack == null) {
-            statusMessage = trs("status.pack_not_found");
-            statusColor = 0xFF8080;
-            return;
-        }
-        if (currentPack.legacy) {
-            return;
-        }
-        if (!QuestEditorPackFiles.ensurePack(currentPack)) {
-            setError(trs("error.open_pack_failed"));
-            return;
-        }
-        String refreshedNamespace = QuestEditorPackFiles.findNamespace(currentPack.root);
-        if (refreshedNamespace != null && !refreshedNamespace.isBlank()
-                && !refreshedNamespace.equals(currentPack.namespace)) {
-        currentPack = new QuestPack(currentPack.name, refreshedNamespace, currentPack.root, currentPack.legacy, currentPack.enabled);
-        invalidateQuestListIndex();
-        }
-        setMode(isTreePack() ? Mode.QUEST_LIST : Mode.CATEGORY_LIST);
-    }
-
-    // switch between pack sections
-    private void handlePackMenuEntry(EditorEntry entry) {
-        if (ENTRY_CATEGORIES.equals(entry.id)) {
-            setMode(Mode.CATEGORY_LIST);
-            return;
-        }
-        if (ENTRY_SUBCATEGORIES.equals(entry.id)) {
-            setMode(Mode.SUBCATEGORY_LIST);
-            return;
-        }
-        if (ENTRY_QUESTS.equals(entry.id)) {
-            setMode(Mode.QUEST_LIST);
-        }
-    }
-
-    // open the selected category form
-    private void handleCategoryEntry(EditorEntry entry) {
-        if (ENTRY_NEW.equals(entry.id)) {
-            showCategoryEditor(new CategoryData(), null);
-            return;
-        }
-        if (currentPack == null) return;
-        CategoryData data = QuestEditorJsonFiles.loadCategory(currentPack, entry.id);
-        if (data == null) {
-            statusMessage = trs("status.category_load_failed");
-            statusColor = 0xFF8080;
-            return;
-        }
-        showCategoryEditor(data, data.path);
-    }
-
-    // open the selected sub category form
-    private void handleSubCategoryEntry(EditorEntry entry) {
-        if (ENTRY_NEW.equals(entry.id)) {
-            showSubCategoryEditor(new SubCategoryData(), null);
-            return;
-        }
-        if (currentPack == null) return;
-        SubCategoryData data = QuestEditorJsonFiles.loadSubCategory(currentPack, entry.id);
-        if (data == null) {
-            statusMessage = trs("status.subcategory_load_failed");
-            statusColor = 0xFF8080;
-            return;
-        }
-        showSubCategoryEditor(data, data.path);
-    }
-
-    // open quest rows and toggle grouped headers
-    private void handleQuestEntry(EditorEntry entry) {
-        if (entry.kind == EditorEntryKind.CATEGORY_HEADER) {
-            if (!collapsedQuestCategories.add(entry.id)) collapsedQuestCategories.remove(entry.id);
-            refreshLeftList();
-            return;
-        }
-        if (entry.kind == EditorEntryKind.SUBCATEGORY_HEADER) {
-            if (!collapsedQuestSubCategories.add(entry.id)) collapsedQuestSubCategories.remove(entry.id);
-            refreshLeftList();
-            return;
-        }
-        if (ENTRY_NEW.equals(entry.id)) {
-            showQuestEditor(new QuestEntryData(), null);
-            return;
-        }
-        if (currentPack == null) return;
-        QuestEntryData data = QuestEditorJsonFiles.loadQuest(currentPack, entry.id);
-        if (data == null) {
-            statusMessage = trs("status.quest_load_failed");
-            statusColor = 0xFF8080;
-            return;
-        }
-        showQuestEditor(data, data.path);
-    }
-
-    // show the new pack form
-    private void showPackCreate() {
-        editorType = EditorType.PACK_CREATE;
-        editingPath = null;
-        packNameBox.setValue("");
-        packIconPathBox.setValue("");
-        packLayoutSelector.setTreeLayout(false);
-
-        setActiveFields(List.of(
-                field("Display", packNameBox),
-                field("Questpack type", packLayoutSelector)
-        ));
-        saveButton.setMessage(tr("create"));
-        saveButton.visible = true;
-        saveButton.active = true;
-        markCurrentEditorUnsaved();
-        updateBackButtonVisibility();
-    }
-
-    // show pack rename and icon options
-    private void showPackOptions(QuestPack pack) {
-        if (pack == null) return;
-        editorType = EditorType.PACK_OPTIONS;
-        editingPath = null;
-
-        PackMeta meta = QuestEditorPackFiles.readPackMeta(pack.root, pack.name);
-        packNameBox.setValue(safe(pack.name));
-        packIconPathBox.setValue(safe(meta.iconPath));
-        refreshPackBackups(pack);
-
-        List<FormField> fields = new ArrayList<>();
-        fields.add(field("Display", packNameBox));
-        setActiveFields(fields);
-        saveButton.setMessage(tr("save"));
-        saveButton.visible = true;
-        saveButton.active = true;
-        if (exportPackButton != null) {
-            exportPackButton.visible = true;
-            exportPackButton.active = true;
-        }
-        markCurrentEditorLoaded(true);
-        updateBackButtonVisibility();
-    }
-
-    // show category editing fields
-    private void showCategoryEditor(CategoryData data, Path sourcePath) {
-        editorType = EditorType.CATEGORY;
-        editingPath = sourcePath;
-
-        catIdBox.setValue(safe(data.id));
-        catNameBox.setValue(safe(data.name));
-        catIconBox.setValue(safe(data.icon));
-        catDependencyBox.setValue(safe(data.dependency));
-        catAutoCompleteToggle.setState(parseBool(data.autoComplete, false));
-
-        if (isTreePack()) {
-            setActiveFields(List.of(
-                    field(trs("field.id"), catIdBox),
-                    field("Display", catNameBox)
-            ));
-        } else {
-            setActiveFields(List.of(
-                    field(trs("field.id"), catIdBox),
-                    field("Display", catNameBox),
-                    field("Unlock quest", catDependencyBox),
-                    field(trs("field.auto_complete") + " (" + trs("tooltip.auto_complete_category") + ")", catAutoCompleteToggle)
-            ));
-        }
-        saveButton.setMessage(tr("save"));
-        saveButton.visible = true;
-        saveButton.active = true;
-        markCurrentEditorLoaded(sourcePath != null);
-        updateBackButtonVisibility();
-    }
-
-    private void showSubCategoryEditor(SubCategoryData data, Path sourcePath) {
-        editorType = EditorType.SUBCATEGORY;
-        editingPath = sourcePath;
-
-        subIdBox.setValue(safe(data.id));
-        setDropdownBoxValue(subCategoryBox, safe(data.category));
-        subNameBox.setValue(safe(data.name));
-        subIconBox.setValue(safe(data.icon));
-        subDefaultOpenToggle.setState(parseBool(data.defaultOpen, true));
-
-        setActiveFields(List.of(
-                field(trs("field.id"), subIdBox),
-                field(trs("field.category_id"), subCategoryBox),
-                field("Display", subNameBox),
-                field(trs("field.default_open") + " (" + trs("tooltip.default_open") + ")", subDefaultOpenToggle)
-        ));
-        saveButton.setMessage(tr("save"));
-        saveButton.visible = true;
-        saveButton.active = true;
-        markCurrentEditorLoaded(sourcePath != null);
-        updateBackButtonVisibility();
-    }
-
-    private void showQuestEditor(QuestEntryData data, Path sourcePath) {
-        editorType = EditorType.QUEST;
-        editingPath = sourcePath;
-        disarmDeleteConfirm();
-
-        // copy quest data into the active form
-        questIdBox.setValue(safe(data.id));
-        questNameBox.setValue(safe(data.name));
-        questIconBox.setValue(safe(data.icon).isBlank() ? "boundless:quest_book" : safe(data.icon));
-        questDescriptionBox.setValue(safe(data.description));
-        setDropdownBoxValue(questCategoryBox, safe(data.category));
-        setDropdownBoxValue(questSubCategoryBox, safe(data.subCategory));
-        setEntryRowsFromRaw(EntryRowKind.DEPENDENCY, safe(data.dependencies));
-        setDependencyLockState(parseBool(data.lockAfterDependency, false));
-        questOptionalToggle.setState(parseBool(data.optional, false));
-        questRepeatableToggle.setState(parseBool(data.repeatable, false));
-        questAutoCompleteToggle.setState(parseBool(data.autoComplete, false));
-        questHiddenUnderDependencyToggle.setState(parseBool(data.hiddenUnderDependency, false));
-        questTreeX = parseInt(data.treeX, -1);
-        questTreeY = parseInt(data.treeY, -1);
-        questTreeBackgroundSelector.setBackground(data.treeBackground);
-        setEntryRowsFromRaw(EntryRowKind.COMPLETION, QuestEditorEntryCodec.completionJsonToEntries(safe(data.completionJson)));
-        setEntryRowsFromRaw(EntryRowKind.REWARD, QuestEditorEntryCodec.rewardJsonToEntries(safe(data.rewardJson)));
-        loadedQuestType = safe(data.type);
-
-        questDescriptionBox.scrollToTop();
-        questCompletionBox.scrollToTop();
-        questRewardBox.scrollToTop();
-        questOrderToken = QuestEditorNaming.orderFromPath(sourcePath);
-
-        applyQuestEditorFields();
-        saveButton.setMessage(tr("save"));
-        saveButton.visible = true;
-        saveButton.active = true;
-        markCurrentEditorLoaded(sourcePath != null);
-        updateBackButtonVisibility();
-    }
-
-    private void applyQuestEditorFields() {
-        float previousScroll = editorScroll;
-        List<FormField> fields = new ArrayList<>();
-        fields.add(field(trs("field.id_required"), questIdBox));
-        fields.add(field("Display *", questNameBox));
-        fields.add(field(trs("field.description"), questDescriptionBox));
-        fields.add(field(trs("field.category_required"), questCategoryBox));
-        if (!dropdownBoxValue(questCategoryBox).isBlank()) {
-            fields.add(field(trs("field.subcategory"), questSubCategoryBox));
-        } else if (questSubCategoryBox != null) {
-            setDropdownBoxValue(questSubCategoryBox, "");
-        }
-        fields.add(field(trs("field.dependencies"), questDependenciesBox));
-        fields.add(field("Quest node background", questTreeBackgroundSelector));
-        fields.add(field(trs("field.flags"), questOptionalToggle));
-        fields.add(field(trs("field.completion"), questCompletionBox));
-        fields.add(field(trs("field.reward"), questRewardBox));
-        setActiveFields(fields);
-        editorScroll = previousScroll;
-    }
-    private void saveCurrent() {
-        if (currentPack == null && editorType != EditorType.PACK_CREATE) return;
-        statusMessage = "";
-        statusColor = 0xA0A0A0;
-
-        if (editorType == EditorType.PACK_CREATE) {
-            savePackCreate();
-            return;
-        }
-        if (editorType == EditorType.PACK_OPTIONS) {
-            savePackOptions();
-            return;
-        }
-        if (editorType == EditorType.CATEGORY) {
-            saveCategory();
-            return;
-        }
-        if (editorType == EditorType.SUBCATEGORY) {
-            saveSubCategory();
-            return;
-        }
-        if (editorType == EditorType.QUEST) {
-            saveQuest();
-        }
-    }
-
-    private void savePackCreate() {
-        String name = QuestEditorNaming.cleanPackName(packNameBox.getValue());
-        if (!Objects.equals(name, safe(packNameBox.getValue()))) {
-            packNameBox.setValue(name);
-        }
-        String namespace = QuestEditorPackFiles.namespaceFromPackName(name);
-        if (!QuestEditorPackFiles.hasPackNameContent(name)) {
-            setError("Pack name required");
-            return;
-        }
-        if (QuestEditorPackFiles.isInvalidPackFolderName(name)) {
-            setError("Invalid pack name");
-            return;
-        }
-        if (QuestEditorPackFiles.isInvalidNamespace(namespace)) {
-            setError("Invalid namespace");
-            return;
-        }
-
-        Path root = QuestEditorPackFiles.packsRoot().resolve(name);
-        if (Files.exists(root)) {
-            setError("Pack already exists");
-            return;
-        }
-
-        try {
-            Files.createDirectories(root.getParent());
-            Files.createDirectories(root);
-            String iconPath = QuestEditorPackFiles.cleanIconId(packIconPathBox.getValue());
-            String layout = packLayoutSelector.isTreeLayout() ? "tree" : "list";
-            QuestEditorPackFiles.writePackMeta(root, name, "Boundless Quest Pack: " + name, iconPath, layout, true);
-            QuestPack pack = new QuestPack(name, namespace, root, false, true);
-            pack.ensureDirs();
-            currentPack = pack;
-            QuestEditorPackFiles.backupPack(currentPack, "created");
-            if ("tree".equals(layout)) {
-                setMode(Mode.QUEST_LIST);
-                showCategoryEditor(new CategoryData(), null);
-            } else {
-                setMode(Mode.CATEGORY_LIST);
-            }
-            stagePackChange(pack, "Pack staged");
-        } catch (Exception e) {
-            setError("Failed to create pack");
-        }
-    }
-
-    private void savePackOptions() {
-        if (currentPack == null) return;
-
-        String requestedName = QuestEditorNaming.cleanPackName(packNameBox.getValue());
-        if (!Objects.equals(requestedName, safe(packNameBox.getValue()))) {
-            packNameBox.setValue(requestedName);
-        }
-        String requestedNamespace = QuestEditorPackFiles.namespaceFromPackName(requestedName);
-        if (!QuestEditorPackFiles.hasPackNameContent(requestedName)) {
-            setError("Pack name required");
-            return;
-        }
-        if (QuestEditorPackFiles.isInvalidPackFolderName(requestedName)) {
-            setError("Invalid pack name");
-            return;
-        }
-
-        Path oldRoot = currentPack.root;
-        String oldName = currentPack.name;
-        String oldNamespace = currentPack.namespace;
-        Path newRoot = oldRoot;
-        if (!requestedName.equals(oldName)) {
-            newRoot = QuestEditorPackFiles.packsRoot().resolve(requestedName);
-            if (Files.exists(newRoot)) {
-                setError("Pack already exists");
-                return;
-            }
-        }
-
-        try {
-            if (!requestedName.equals(oldName)) {
-                Files.move(oldRoot, newRoot);
-            }
-            if (!Objects.equals(currentPack.namespace, requestedNamespace) && !currentPack.namespace.isBlank()) {
-                Path dataRoot = newRoot.resolve("data");
-                Path oldNamespaceDir = dataRoot.resolve(currentPack.namespace);
-                Path newNamespaceDir = dataRoot.resolve(requestedNamespace);
-                if (Files.exists(oldNamespaceDir) && Files.exists(newNamespaceDir)) {
-                    setError("Generated namespace already exists");
-                    return;
-                }
-                if (Files.exists(oldNamespaceDir) && !Files.exists(newNamespaceDir)) {
-                    Files.createDirectories(dataRoot);
-                    Files.move(oldNamespaceDir, newNamespaceDir);
-                }
-            }
-            String description = "Boundless Quest Pack: " + requestedName;
-            String iconPath = QuestEditorPackFiles.cleanIconId(packIconPathBox.getValue());
-            PackMeta meta = QuestEditorPackFiles.readPackMeta(newRoot, requestedName);
-            QuestEditorPackFiles.writePackMeta(newRoot, requestedName, description, iconPath, meta.layout, currentPack.enabled);
-            currentPack = new QuestPack(requestedName, requestedNamespace, newRoot, currentPack.legacy, currentPack.enabled);
-            invalidateQuestListIndex();
-            currentPack.ensureDirs();
-            selectedEntryId = currentPack.name;
-            leftList.setSelectedId(selectedEntryId);
-            if (!requestedName.equals(oldName)) {
-                stagedPacks.remove(oldName);
-                stagedDeletedPackNames.remove(oldName);
-                QuestEditorPackFiles.deleteAppliedPackArtifactsSafe(oldName);
-            }
-            stagePackChange(currentPack, "Pack options saved");
-            QuestEditorPackFiles.backupPack(currentPack, "saved");
-            refreshLeftList();
-            showPackOptions(currentPack);
-            markCurrentEditorSaved();
-        } catch (IOException e) {
-            setError("Failed to save pack options");
-        }
-    }
-
-    private void saveCategory() {
-        String id = safe(catIdBox.getValue()).trim();
-        if (id.isBlank()) {
-            setError("Category id required");
-            return;
-        }
-        selectedEntryId = id;
-        if (isTreePack()) treeCategoryId = id;
-        JsonObject obj = buildCategoryJson(id);
-        if (obj == null) return;
-        Path target = currentPack.categoriesDir.resolve(id + ".json");
-        saveJson(obj, target, editingPath);
-        if (isTreePack() && editingPath != null) {
-            QuestEditorPackFiles.mirrorPackDirectorySafe(currentPack, isSingleplayerAuthoritySession());
-            Minecraft.getInstance().execute(() -> {
-                QuestData.loadClient(true);
-                QuestPanelClient.applyConfigChanges();
-            });
-        }
-    }
-
-    private void saveSubCategory() {
-        String id = safe(subIdBox.getValue()).trim();
-        if (id.isBlank()) {
-            setError("Sub-category id required");
-            return;
-        }
-        selectedEntryId = id;
-        JsonObject obj = buildSubCategoryJson(id);
-        if (obj == null) return;
-        Path target = currentPack.subCategoriesDir.resolve(id + ".json");
-        saveJson(obj, target, editingPath);
-    }
-
-    private JsonObject buildCategoryJson(String id) {
-        return QuestEditorJsonBuilder.buildCategory(
-                id,
-                catNameBox.getValue(),
-                catIconBox.getValue(),
-                resolveCategoryOrder(id),
-                catDependencyBox.getValue(),
-                catAutoCompleteToggle.isOn(),
-                this::setError
-        );
-    }
-
-    private JsonObject buildSubCategoryJson(String id) {
-        return QuestEditorJsonBuilder.buildSubCategory(
-                id,
-                dropdownBoxValue(subCategoryBox),
-                subNameBox.getValue(),
-                subIconBox.getValue(),
-                resolveSubCategoryOrder(id),
-                subDefaultOpenToggle.isOn(),
-                this::setError
-        );
-    }
-
-    private int resolveCategoryOrder(String categoryId) {
-        int existing = QuestEditorJsonFiles.readOrderFromPath(editingPath, -1);
-        if (existing >= 0) return existing;
-        if (currentPack == null) return 0;
-        int max = -1;
-        for (NamedEntry entry : QuestEditorJsonFiles.listCategoryEntries(currentPack)) {
-            if (entry == null || entry.id == null || entry.id.equals(categoryId)) continue;
-            int order = QuestEditorJsonFiles.readOrderFromPath(entry.path, -1);
-            if (order > max) max = order;
-        }
-        return Math.max(0, max + 1);
-    }
-
-    private int resolveSubCategoryOrder(String subCategoryId) {
-        int existing = QuestEditorJsonFiles.readOrderFromPath(editingPath, -1);
-        if (existing >= 0) return existing;
-        if (currentPack == null) return 0;
-        int max = -1;
-        for (NamedEntry entry : QuestEditorJsonFiles.listSubCategoryEntries(currentPack)) {
-            if (entry == null || entry.id == null || entry.id.equals(subCategoryId)) continue;
-            int order = QuestEditorJsonFiles.readOrderFromPath(entry.path, -1);
-            if (order > max) max = order;
-        }
-        return Math.max(0, max + 1);
-    }
-
-    private void saveQuest() {
-        String id = safe(questIdBox.getValue()).trim();
-        selectedEntryId = id;
-        JsonObject obj = buildQuestJson(id);
-        if (obj == null) return;
-        String orderToken = questOrderTokenForSave(id);
-        Path target = currentPack.questsDir.resolve(QuestEditorQuestOrdering.questFileBaseName(id, orderToken) + ".json");
-        boolean creatingNewQuest = editingPath == null;
-        questOrderToken = orderToken;
-        saveJson(obj, target, editingPath);
-        if (creatingNewQuest && editingPath != null) {
-            stagedPacks.remove(currentPack.name);
-            stagedDeletedPackNames.remove(currentPack.name);
-            QuestEditorPackFiles.mirrorPackDirectorySafe(currentPack, isSingleplayerAuthoritySession());
-            Minecraft.getInstance().execute(() -> {
-                QuestData.loadClient(true);
-                QuestPanelClient.applyConfigChanges();
-            });
-            statusMessage = trs("status.quest_saved");
-            statusColor = 0xA0FFA0;
-        }
-    }
-
-    private JsonObject buildQuestJson(String id) {
-        syncEntryBackingValues();
-        QuestBuildFields fields = new QuestBuildFields();
-        fields.id = id;
-        fields.duplicateQuestId = isDuplicateQuestId(safe(id).trim());
-        fields.name = questNameBox.getValue();
-        fields.icon = questIconBox.getValue();
-        fields.description = questDescriptionBox.getValue();
-        fields.category = dropdownBoxValue(questCategoryBox);
-        fields.subCategory = dropdownBoxValue(questSubCategoryBox);
-        fields.optional = questOptionalToggle.isOn();
-        fields.repeatable = questRepeatableToggle.isOn();
-        fields.autoComplete = questAutoCompleteToggle.isOn();
-        fields.hiddenUnderDependency = questHiddenUnderDependencyToggle.isOn();
-        fields.lockAfterDependency = dependencyLockState();
-        fields.loadedQuestType = loadedQuestType;
-        fields.dependencies = collectDependencyEntries();
-        fields.completionRaw = questCompletionBox.getValue();
-        fields.rewardRaw = questRewardBox.getValue();
-        fields.treeX = questTreeX;
-        fields.treeY = questTreeY;
-        fields.treeBackground = questTreeBackgroundSelector.background();
-        return QuestEditorJsonBuilder.buildQuest(fields, this::setError);
-    }
-
-    private void saveJson(JsonObject obj, Path target, Path original) {
-        try {
-            QuestPackStorage.writeJsonAtomically(gson, obj, target);
-            if (original != null && !original.equals(target)) {
-                QuestPackStorage.archiveReplacedFile(currentPack == null ? null : currentPack.root,
-                        currentPack == null ? null : currentPack.name,
-                        original,
-                        "renamed");
-                Files.deleteIfExists(original);
-            }
-            editingPath = target;
-            markCurrentEditorSaved();
-            stageCurrentPackChange("Saved to staging");
-            QuestEditorPackFiles.backupPack(currentPack, "saved");
-            refreshLeftList();
-            QuestPanelClient.applyConfigChanges();
-        } catch (IOException e) {
-            setError("Save failed: " + safe(e.getMessage()));
-        }
-    }
-
-    private void duplicateCurrentPackAsIs() {
-        if (currentPack == null) return;
-        try {
-            if (!QuestEditorPackFiles.ensurePack(currentPack)) {
-                setError("Failed to open pack");
-                return;
-            }
-            PackMeta meta = QuestEditorPackFiles.readPackMeta(currentPack.root, currentPack.name);
-            String duplicateName = nextAvailablePackName(currentPack.name);
-            Path target = QuestEditorPackFiles.packsRoot().resolve(duplicateName);
-            QuestEditorPackFiles.mirrorDirectory(currentPack.root, target);
-            QuestEditorPackFiles.writePackMeta(target, duplicateName, safe(meta.description), safe(meta.iconPath), meta.layout, meta.enabled);
-            QuestPack duplicated = new QuestPack(duplicateName, currentPack.namespace, target, false, currentPack.enabled);
-            duplicated.ensureDirs();
-            currentPack = duplicated;
-            QuestEditorPackFiles.backupPack(currentPack, "duplicated");
-            invalidateQuestListIndex();
-            selectedEntryId = duplicated.name;
-            stagePackChange(duplicated, "Pack duplicated");
-            refreshLeftList();
-            leftList.setSelectedId(selectedEntryId);
-            showPackOptions(duplicated);
-            markCurrentEditorSaved();
-        } catch (IOException e) {
-            setError("Pack duplication failed");
-        }
-    }
-
-    private void openPackDirectory() {
-        try {
-            if (currentPack == null || !QuestEditorPackFiles.ensurePack(currentPack)) {
-                setError("Failed to open pack");
-                return;
-            }
-            Path folder = currentPack.root;
-            Files.createDirectories(folder);
-            Util.getPlatform().openFile(folder.toFile());
-        } catch (Exception e) {
-            setError("Failed to open folder");
-        }
-    }
-
-    private void openImportQuestPackDirectory() {
-        Path importRoot = Config.boundlessConfigRoot();
-        try {
-            Files.createDirectories(importRoot);
-            Util.getPlatform().openFile(importRoot.toFile());
-            statusMessage = trs("status.place_questpacks");
-            statusColor = 0xA0A0A0;
-        } catch (Exception e) {
-            setError("Failed to open import directory");
-        }
-    }
-
-    private void duplicateQuest() {
-        if (currentPack == null || editorType != EditorType.QUEST) return;
-        String baseId = safe(questIdBox.getValue()).trim();
-        if (baseId.isBlank()) {
-            setError("Quest id required");
-            return;
-        }
-
-        String newId = nextAvailableQuestId(baseId);
-        JsonObject obj = buildQuestJson(newId);
-        if (obj == null) return;
-
-        selectedEntryId = newId;
-        String orderToken = QuestEditorNaming.nextOrder(currentPack);
-        Path target = currentPack.questsDir.resolve(QuestEditorQuestOrdering.questFileBaseName(newId, orderToken) + ".json");
-        saveJson(obj, target, null);
-        QuestEntryData data = QuestEditorJsonFiles.loadQuest(currentPack, newId);
-        if (data != null) {
-            showQuestEditor(data, data.path);
-        }
-    }
-
-    private void duplicateCategory() {
-        if (currentPack == null || editorType != EditorType.CATEGORY) return;
-        String baseId = safe(catIdBox.getValue()).trim();
-        if (baseId.isBlank()) {
-            setError("Category id required");
-            return;
-        }
-        String newId = nextAvailableCategoryId(baseId);
-        JsonObject obj = buildCategoryJson(newId);
-        if (obj == null) return;
-        selectedEntryId = newId;
-        saveJson(obj, currentPack.categoriesDir.resolve(newId + ".json"), null);
-        CategoryData data = QuestEditorJsonFiles.loadCategory(currentPack, newId);
-        if (data != null) showCategoryEditor(data, data.path);
-    }
-
-    private void duplicateSubCategory() {
-        if (currentPack == null || editorType != EditorType.SUBCATEGORY) return;
-        String baseId = safe(subIdBox.getValue()).trim();
-        if (baseId.isBlank()) {
-            setError("Sub-category id required");
-            return;
-        }
-        String newId = nextAvailableSubCategoryId(baseId);
-        JsonObject obj = buildSubCategoryJson(newId);
-        if (obj == null) return;
-        selectedEntryId = newId;
-        saveJson(obj, currentPack.subCategoriesDir.resolve(newId + ".json"), null);
-        SubCategoryData data = QuestEditorJsonFiles.loadSubCategory(currentPack, newId);
-        if (data != null) showSubCategoryEditor(data, data.path);
-    }
-
-    private void duplicateCurrent() {
-        if (mode == Mode.PACK_MENU && currentPack != null) {
-            duplicateCurrentPackAsIs();
-            return;
-        }
-        switch (editorType) {
-            case QUEST -> duplicateQuest();
-            case CATEGORY -> duplicateCategory();
-            case SUBCATEGORY -> duplicateSubCategory();
-            case PACK_OPTIONS -> duplicateCurrentPackAsIs();
-            default -> {}
-        }
-    }
-
-    private void deleteQuest() {
-        if (currentPack == null || editorType != EditorType.QUEST) return;
-        String id = safe(questIdBox.getValue()).trim();
-        if (id.isBlank()) {
-            setError("Quest id required");
-            return;
-        }
-
-        Path target = editingPath != null ? editingPath : currentPack.questsDir.resolve(id + ".json");
-        try {
-            boolean deleted = Files.deleteIfExists(target);
-            disarmDeleteConfirm();
-            selectedEntryId = "";
-            clearEditor();
-            refreshLeftList();
-            if (deleted) {
-                stageCurrentPackChange("Deletion staged");
-            } else {
-                statusMessage = trs("status.nothing_to_delete");
-                statusColor = 0xA0A0A0;
-            }
-        } catch (IOException e) {
-            setError("Delete failed");
-        }
-    }
-
-    private void deleteCategory() {
-        if (currentPack == null || editorType != EditorType.CATEGORY) return;
-        String id = safe(catIdBox.getValue()).trim();
-        if (id.isBlank()) {
-            setError("Category id required");
-            return;
-        }
-
-        Path target = editingPath != null ? editingPath : currentPack.categoriesDir.resolve(id + ".json");
-        try {
-            boolean deleted = Files.deleteIfExists(target);
-            disarmDeleteConfirm();
-            selectedEntryId = "";
-            clearEditor();
-            refreshLeftList();
-            if (deleted) {
-                stageCurrentPackChange("Deletion staged");
-            } else {
-                statusMessage = trs("status.nothing_to_delete");
-                statusColor = 0xA0A0A0;
-            }
-        } catch (IOException e) {
-            setError("Delete failed");
-        }
-    }
-
-    private void deleteSubCategory() {
-        if (currentPack == null || editorType != EditorType.SUBCATEGORY) return;
-        String id = safe(subIdBox.getValue()).trim();
-        if (id.isBlank()) {
-            setError("Sub-category id required");
-            return;
-        }
-
-        Path target = editingPath != null ? editingPath : currentPack.subCategoriesDir.resolve(id + ".json");
-        try {
-            boolean deleted = Files.deleteIfExists(target);
-            disarmDeleteConfirm();
-            selectedEntryId = "";
-            clearEditor();
-            refreshLeftList();
-            if (deleted) {
-                stageCurrentPackChange("Deletion staged");
-            } else {
-                statusMessage = trs("status.nothing_to_delete");
-                statusColor = 0xA0A0A0;
-            }
-        } catch (IOException e) {
-            setError("Delete failed");
-        }
-    }
-
-    private void deleteCurrent() {
-        if (mode == Mode.PACK_MENU && currentPack != null) {
-            deletePack(currentPack);
-            return;
-        }
-        switch (editorType) {
-            case QUEST -> deleteQuest();
-            case CATEGORY -> deleteCategory();
-            case SUBCATEGORY -> deleteSubCategory();
-            case PACK_OPTIONS -> deletePack(resolveCurrentPackForDelete());
-            default -> {}
-        }
-    }
-
-    private QuestPack resolveCurrentPackForDelete() {
-        if (currentPack != null) return currentPack;
-        String selected = safe(selectedEntryId).trim();
-        if (!selected.isBlank()) {
-            QuestPack bySelected = QuestEditorPackFiles.findPackByName(selected);
-            if (bySelected != null) return bySelected;
-        }
-        if (packNameBox != null) {
-            String byName = safe(packNameBox.getValue()).trim();
-            if (!byName.isBlank()) return QuestEditorPackFiles.findPackByName(byName);
-        }
-        return null;
-    }
-
-    private void handleDeleteButtonPress() {
-        if (mode != Mode.PACK_MENU
-                && editorType != EditorType.QUEST
-                && editorType != EditorType.CATEGORY
-                && editorType != EditorType.SUBCATEGORY
-                && editorType != EditorType.PACK_OPTIONS) {
-            disarmDeleteConfirm();
-            return;
-        }
-        if (!deleteConfirmArmed) {
-            deleteConfirmArmed = true;
-            deleteHoldActive = false;
-            updateDeleteButtonTexture();
-            statusMessage = trs("status.hold_delete_confirm");
-            statusColor = 0xFFD080;
-            return;
-        }
-        deleteHoldActive = true;
-        deleteHoldStartMs = Util.getMillis();
-    }
-
-    private void disarmDeleteConfirm() {
-        deleteHoldActive = false;
-        if (!deleteConfirmArmed) return;
-        deleteConfirmArmed = false;
-        updateDeleteButtonTexture();
-    }
-
-    private void updateDeleteButtonTexture() {
-        if (deleteQuestButton != null) {
-            if (deleteConfirmArmed) {
-                deleteQuestButton.setTextures(DELETE_CONFIRM_TEX, DELETE_CONFIRM_TEX_HOVER);
-            } else {
-                deleteQuestButton.setTextures(DELETE_TEX, DELETE_CONFIRM_TEX_HOVER);
-            }
-        }
-    }
-
-    private void updateDeleteHold(double mouseX, double mouseY) {
-        if (!deleteHoldActive) return;
-        if (deleteQuestButton == null || !deleteQuestButton.visible || !deleteQuestButton.active || !deleteQuestButton.isMouseOver(mouseX, mouseY)) {
-            deleteHoldActive = false;
-            return;
-        }
-        if (Util.getMillis() - deleteHoldStartMs >= DELETE_HOLD_MS) {
-            disarmDeleteConfirm();
-            deleteCurrent();
-        }
-    }
-
-    private float deleteHoldProgress() {
-        if (!deleteHoldActive) return 0f;
-        return Math.min(1f, (Util.getMillis() - deleteHoldStartMs) / (float) DELETE_HOLD_MS);
-    }
-
-    private void renderDeleteHoldProgress(GuiGraphics gg) {
-        float progress = deleteHoldProgress();
-        if (progress <= 0f || deleteQuestButton == null || !deleteQuestButton.visible) return;
-        int x0 = deleteQuestButton.getX() + 2;
-        int y0 = deleteQuestButton.getY() + deleteQuestButton.getHeight() - 4;
-        int w = Math.round((deleteQuestButton.getWidth() - 4) * progress);
-        gg.fill(x0, y0, x0 + w, y0 + 2, 0xFFFF3030);
-    }
-
-    private String nextAvailableQuestId(String baseId) {
-        if (currentPack == null) return baseId;
-        String base = safe(baseId).trim();
-        if (base.isBlank()) return baseId;
-        return QuestEditorNaming.nextCopyId(base, currentPack.questsDir);
-    }
-
-    private String nextAvailableCategoryId(String baseId) {
-        if (currentPack == null) return baseId;
-        String base = safe(baseId).trim();
-        if (base.isBlank()) return baseId;
-        return QuestEditorNaming.nextCopyId(base, currentPack.categoriesDir);
-    }
-
-    private String nextAvailableSubCategoryId(String baseId) {
-        if (currentPack == null) return baseId;
-        String base = safe(baseId).trim();
-        if (base.isBlank()) return baseId;
-        return QuestEditorNaming.nextCopyId(base, currentPack.subCategoriesDir);
-    }
-
-    private String nextAvailablePackName(String baseName) {
-        return QuestEditorNaming.nextCopyPack(baseName);
-    }
-
-    private void deletePack(QuestPack pack) {
-        if (pack == null) return;
-        try {
-            if (Files.exists(pack.root)) {
-                QuestEditorPackFiles.deleteDirectory(pack.root);
-            }
-            currentPack = null;
-            invalidateQuestListIndex();
-            selectedEntryId = "";
-            setMode(Mode.PACK_LIST);
-            stagePackDeletion(pack, "Pack deletion staged");
-        } catch (IOException e) {
-            setError("Delete failed");
-        }
-    }
-
-    private int componentStart(String raw) {
-        String value = safe(raw);
-        int brace = value.indexOf('{');
-        int bracket = value.indexOf('[');
-        if (brace < 0) return bracket;
-        if (bracket < 0) return brace;
-        return Math.min(brace, bracket);
-    }
-
-    private boolean applyChanges() {
-        ScreenState state = captureState();
-        if (state != null) {
-            pendingState = state;
-            stashPendingInitState(state);
-        }
-        boolean mirrored = QuestEditorPackFiles.mirrorPackDirectorySafe(currentPack, isSingleplayerAuthoritySession());
-        Minecraft.getInstance().execute(() -> {
-            if (pendingState != null) {
-                ScreenState restore = pendingState;
-                pendingState = null;
-                restoreState(restore);
-            }
-            QuestData.loadClient(true);
-        });
-        return mirrored;
-    }
-
-    private void stageCurrentPackChange(String message) {
-        stagePackChange(currentPack, message);
-    }
-
-    private void stagePackChange(QuestPack pack, String message) {
-        if (pack == null || pack.name == null || pack.name.isBlank()) return;
-        // keep staged pack edits until the screen closes
-        invalidateQuestListIndex();
-        stagedDeletedPackNames.remove(pack.name);
-        stagedPacks.put(pack.name, pack);
-        statusMessage = message;
-        statusColor = 0xA0FFA0;
-    }
-
-    private void stagePackDeletion(QuestPack pack, String message) {
-        if (pack == null || pack.name == null || pack.name.isBlank()) return;
-        invalidateQuestListIndex();
-        stagedPacks.remove(pack.name);
-        stagedDeletedPackNames.add(pack.name);
-        statusMessage = message;
-        statusColor = 0xA0FFA0;
-    }
-
-    private boolean hasStagedChanges() {
-        return !stagedPacks.isEmpty() || !stagedDeletedPackNames.isEmpty();
-    }
-
-    private void applyStagedChangesOnClose() {
-        if (!hasStagedChanges()) return;
-        Minecraft mc = Minecraft.getInstance();
-        QuestPack selectedPack = currentPack;
-        boolean changed = false;
-        boolean singleplayerAuthority = isSingleplayerAuthoritySession();
-
-        // apply staged deletes before staged writes
-        for (String packName : new ArrayList<>(stagedDeletedPackNames)) {
-            if (!singleplayerAuthority) {
-                QuestEditorPackFiles.sendDeleteQuestPackToServer(packName);
-            }
-            changed |= QuestEditorPackFiles.deleteAppliedPackArtifactsSafe(packName);
-        }
-        for (QuestPack pack : new ArrayList<>(stagedPacks.values())) {
-            if (pack == null) continue;
-            currentPack = pack;
-            changed |= QuestEditorPackFiles.mirrorPackDirectorySafe(currentPack, singleplayerAuthority);
-            if (selectedPack == null) {
-                selectedPack = pack;
-            }
-        }
-
-        currentPack = selectedPack;
-        stagedPacks.clear();
-        stagedDeletedPackNames.clear();
-        if (!changed) return;
-
-        if (singleplayerAuthority) {
-            QuestEditorPackFiles.reloadLater();
-        }
-        mc.execute(() -> QuestData.loadClient(true));
-    }
-
-    private boolean isSingleplayerAuthoritySession() {
-        Minecraft mc = Minecraft.getInstance();
-        return mc != null && mc.getSingleplayerServer() != null;
-    }
-
-    private void exportCurrentPack() {
-        if (currentPack == null || currentPack.root == null || !Files.isDirectory(currentPack.root)) {
-            setError("No questpack to export");
-            return;
-        }
-        try {
-            Path zipPath = QuestEditorPackFiles.nextZipPath(currentPack);
-            QuestEditorPackFiles.zipDirectory(currentPack.root, zipPath);
-            statusMessage = trs("status.exported", zipPath.getFileName());
-            statusColor = 0xA0FFA0;
-            QuestEditorPackFiles.openParentFolder(zipPath);
-        } catch (Exception e) {
-            setError("Failed to export questpack");
-        }
-    }
-
-    private void refreshPackBackups(QuestPack pack) {
-        if (pack == null || pack.name == null || pack.name.isBlank()) {
-            packBackups = List.of();
-            return;
-        }
-        try {
-            packBackups = QuestPackStorage.listSnapshotDetails(pack.name);
-        } catch (IOException ignored) {
-            packBackups = List.of();
-        }
-    }
-
-    private void confirmRestoreBackup(QuestPackStorage.Snapshot snapshot) {
-        if (snapshot == null || currentPack == null) return;
-        ScreenState returnState = captureState();
-        String timestamp = BACKUP_DISPLAY_TIME.format(snapshot.createdAt());
-        Minecraft minecraft = Minecraft.getInstance();
-        minecraft.setScreen(new ConfirmScreen(confirmed -> {
-            pendingState = returnState;
-            minecraft.setScreen(this);
-            if (confirmed) restoreBackup(snapshot);
-        }, Component.literal(trs("backup.restore_confirm_title")),
-                Component.literal(trs("backup.restore_confirm_message", timestamp))));
-    }
-
-    private void restoreBackup(QuestPackStorage.Snapshot snapshot) {
-        QuestPack pack = currentPack;
-        if (pack == null || snapshot == null) return;
-        boolean previousEnabled = pack.enabled;
-        try {
-            QuestPackStorage.restoreSnapshot(pack.root, pack.name, snapshot.path());
-            PackMeta restoredMeta = QuestEditorPackFiles.readPackMeta(pack.root, pack.name);
-            if (isSingleplayerAuthoritySession()) {
-                Config.setQuestPackApplied(pack.name, restoredMeta.enabled);
-                QuestEditorPackFiles.reloadLater();
-            } else {
-                Config.setSyncedQuestPackApplied(pack.name, restoredMeta.enabled);
-                if (!QuestEditorPackFiles.sendPack(pack, restoredMeta.enabled)) {
-                    Config.setSyncedQuestPackApplied(pack.name, previousEnabled);
-                    throw new IOException("Failed to upload restored questpack");
-                }
-            }
-            currentPack = QuestEditorPackFiles.findPackByName(pack.name);
-            if (currentPack == null) currentPack = pack;
-            invalidateQuestListIndex();
-            QuestData.loadClient(true);
-            QuestPanelClient.applyConfigChanges();
-            showPackOptions(currentPack);
-            refreshLeftList();
-            statusMessage = trs("status.backup_restored", BACKUP_DISPLAY_TIME.format(snapshot.createdAt()));
-            statusColor = 0xA0FFA0;
-        } catch (Exception ignored) {
-            setError(trs("error.restore_backup_failed"));
-        }
-    }
-
-    private void clearEditor() {
-        closeTransientMenus();
-        editorType = EditorType.NONE;
-        editingPath = null;
-        loadedQuestType = "";
-        disarmDeleteConfirm();
-        clearPendingDiscardState();
-        savedEditorState = null;
-        packBackups = List.of();
-        backupRowHitboxes.clear();
-        setActiveFields(List.of());
-        saveButton.visible = false;
-        saveButton.active = false;
-        if (exportPackButton != null) {
-            exportPackButton.visible = false;
-            exportPackButton.active = false;
-        }
-        updateBackButtonVisibility();
-    }
-
-    private void closeTransientMenus() {
-        popupMenus.close();
-        if (isItemPickerOpen()) {
-            closeItemPicker();
-        }
-    }
-
-    private void setActiveFields(List<FormField> fields) {
-        for (FormField f : allFields) {
-            f.widget.visible = false;
-            f.widget.active = false;
-        }
-        if (questRepeatableToggle != null) {
-            questRepeatableToggle.visible = false;
-            questRepeatableToggle.active = false;
-        }
-        if (questAutoCompleteToggle != null) {
-            questAutoCompleteToggle.visible = false;
-            questAutoCompleteToggle.active = false;
-        }
-        if (questHiddenUnderDependencyToggle != null) {
-            questHiddenUnderDependencyToggle.visible = false;
-            questHiddenUnderDependencyToggle.active = false;
-        }
-        if (questDependencyLockToggle != null) {
-            questDependencyLockToggle.visible = false;
-            questDependencyLockToggle.active = false;
-        }
-        if (packIconPathBox != null) {
-            packIconPathBox.visible = false;
-            packIconPathBox.active = false;
-        }
-        if (catIconBox != null) {
-            catIconBox.visible = false;
-            catIconBox.active = false;
-        }
-        if (subIconBox != null) {
-            subIconBox.visible = false;
-            subIconBox.active = false;
-        }
-        if (questIconBox != null) {
-            questIconBox.visible = false;
-            questIconBox.active = false;
-        }
-        for (LockToggleButton button : dependencyEntryLockButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) {
-            box.visible = false;
-            box.active = false;
-        }
-        for (ScaledMultiLineEditBox box : completionEntryBoxes) {
-            box.visible = false;
-            box.active = false;
-        }
-        for (ScaledMultiLineEditBox box : rewardEntryBoxes) {
-            box.visible = false;
-            box.active = false;
-        }
-        for (EntryRemoveButton button : completionEntryRemoveButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-        for (EntryRemoveButton button : dependencyEntryRemoveButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-        for (EntryRemoveButton button : rewardEntryRemoveButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-        for (EntryTypeButton button : completionEntryTypeButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-        for (EntryTypeButton button : rewardEntryTypeButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-        for (EntryItemPickerButton button : completionEntryItemPickerButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-        for (EntryItemPickerButton button : rewardEntryItemPickerButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-        for (EntryCountBox box : completionEntryCountBoxes) {
-            box.visible = false;
-            box.active = false;
-        }
-        for (EntryCountBox box : rewardEntryCountBoxes) {
-            box.visible = false;
-            box.active = false;
-        }
-        hideDescriptionFormatterButtons();
-        activeFields.clear();
-        activeFields.addAll(fields);
-        for (FormField f : activeFields) {
-            if (!allFields.contains(f)) allFields.add(f);
-            f.widget.visible = true;
-            f.widget.active = true;
-        }
-        entryRowsDirty = true;
-        editorScroll = 0f;
-    }
-
-    private void hideDescriptionFormatterButtons() {
-        for (TextInsertButton button : descriptionFormatButtons) {
-            button.visible = false;
-            button.active = false;
-        }
-    }
-
-    private void initEntryRowBoxes() {
-        resetEntryRows(EntryRowKind.DEPENDENCY, List.of());
-        resetEntryRows(EntryRowKind.COMPLETION, List.of());
-        resetEntryRows(EntryRowKind.REWARD, List.of());
-        syncEntryBackingValues();
-    }
-
-    private ScaledMultiLineEditBox createEntryRowBox(EntryRowKind kind) {
-        String hint = switch (kind) {
-            case DEPENDENCY -> "boundless:quest_id";
-            case REWARD, COMPLETION -> "";
-        };
-        ScaledMultiLineEditBox box = new ScaledMultiLineEditBox(font, 0, 0, pw - 4, ENTRY_ROW_H,
-                Component.literal(hint), Component.empty(), ENTRY_INPUT_TEXT_SCALE, false);
-        box.setCharacterLimit(4096);
-        box.setValueListener(v -> {
-            if (syncingEntryRows) return;
-            entryRowsDirty = true;
-            syncEntryBackingValues();
-        });
-        box.visible = false;
-        box.active = false;
-        addRenderableWidget(box);
-        return box;
-    }
-
-    private List<ScaledMultiLineEditBox> entryRows(EntryRowKind kind) {
-        return switch (kind) {
-            case DEPENDENCY -> dependencyEntryBoxes;
-            case COMPLETION -> completionEntryBoxes;
-            case REWARD -> rewardEntryBoxes;
-        };
-    }
-
-    private List<EntryRemoveButton> entryRemoveButtons(EntryRowKind kind) {
-        return switch (kind) {
-            case DEPENDENCY -> dependencyEntryRemoveButtons;
-            case COMPLETION -> completionEntryRemoveButtons;
-            case REWARD -> rewardEntryRemoveButtons;
-        };
-    }
-
-    private List<EntryTypeButton> entryTypeButtons(EntryRowKind kind) {
-        return switch (kind) {
-            case DEPENDENCY -> List.of();
-            case COMPLETION -> completionEntryTypeButtons;
-            case REWARD -> rewardEntryTypeButtons;
-        };
-    }
-
-    private List<EntryItemPickerButton> entryItemPickerButtons(EntryRowKind kind) {
-        return switch (kind) {
-            case DEPENDENCY -> List.of();
-            case COMPLETION -> completionEntryItemPickerButtons;
-            case REWARD -> rewardEntryItemPickerButtons;
-        };
-    }
-
-    private List<EntryCountBox> entryCountBoxes(EntryRowKind kind) {
-        return switch (kind) {
-            case DEPENDENCY -> List.of();
-            case COMPLETION -> completionEntryCountBoxes;
-            case REWARD -> rewardEntryCountBoxes;
-        };
-    }
-
-    private void resetEntryRows(EntryRowKind kind, List<String> lines) {
-        List<ScaledMultiLineEditBox> target = entryRows(kind);
-        List<EntryRemoveButton> removeButtons = entryRemoveButtons(kind);
-        syncingEntryRows = true;
-        try {
-            for (ScaledMultiLineEditBox box : target) {
-                selectedItemIdByBox.remove(box);
-                selectedItemIdsByBox.remove(box);
-                selectedItemComponentsByBox.remove(box);
-                entryCountByBox.remove(box);
-                entryTypeByBox.remove(box);
-                removeWidget(box);
-            }
-            target.clear();
-            for (EntryRemoveButton button : removeButtons) {
-                removeWidget(button);
-            }
-            removeButtons.clear();
-            if (kind == EntryRowKind.DEPENDENCY) {
-                for (LockToggleButton button : dependencyEntryLockButtons) {
-                    removeWidget(button);
-                }
-                dependencyEntryLockButtons.clear();
-            } else {
-                for (EntryTypeButton button : entryTypeButtons(kind)) removeWidget(button);
-                entryTypeButtons(kind).clear();
-                for (EntryItemPickerButton button : entryItemPickerButtons(kind)) removeWidget(button);
-                entryItemPickerButtons(kind).clear();
-                for (EntryCountBox box : entryCountBoxes(kind)) removeWidget(box);
-                entryCountBoxes(kind).clear();
-            }
-            List<String> normalized = new ArrayList<>();
-            if (lines != null) {
-                for (String line : lines) {
-                    String v = safe(line).trim();
-                    if (!v.isBlank()) normalized.add(v);
-                }
-            }
-            if (normalized.isEmpty()) normalized.add("");
-            for (String line : normalized) {
-                ScaledMultiLineEditBox box = createEntryRowBox(kind);
-                if (kind != EntryRowKind.DEPENDENCY) {
-                    ParsedEntry parsed = QuestEditorEntryCodec.parseEntry(line);
-                    String normalizedType = QuestEditorEntryTypes.normalize(kind, parsed == null ? "" : parsed.type);
-                    entryTypeByBox.put(box, normalizedType);
-                    entryCountByBox.put(box, parsed == null ? 1 : Math.max(1, parsed.count));
-                    if (parsed != null && QuestEditorEntryTypes.hasRowBrowser(kind, normalizedType)) {
-                        List<String> normalizedAcceptedIds = new ArrayList<>();
-                        boolean itemSelection = "collect".equals(normalizedType)
-                                || "submit".equals(normalizedType)
-                                || "item".equals(normalizedType);
-                        String components = "";
-                        for (String parsedId : parsed.acceptedIds) {
-                            String itemId = itemSelection
-                                    ? QuestEditorEntryCodec.normalizeItemIdWithComponents(parsedId, true)
-                                    : QuestEditorEntryCodec.normalizeNamespacedId(parsedId, false);
-                            if (itemId.isBlank() || normalizedAcceptedIds.contains(itemId)) continue;
-                            if (itemSelection && parsed.acceptedIds.size() == 1) {
-                                int compStart = componentStart(itemId);
-                                if (compStart > 0) components = itemId.substring(compStart).trim();
-                            }
-                            normalizedAcceptedIds.add(itemId);
-                        }
-                        String itemId = normalizedAcceptedIds.isEmpty() ? "" : QuestItemSpec.stripComponents(normalizedAcceptedIds.get(0));
-                        selectedItemIdByBox.put(box, itemId);
-                        selectedItemIdsByBox.put(box, List.copyOf(normalizedAcceptedIds));
-                        if (!components.isBlank()) selectedItemComponentsByBox.put(box, components);
-                        else selectedItemComponentsByBox.remove(box);
-                        box.setValue(displayNameForEntrySelection(kind, box, normalizedAcceptedIds));
-                    } else {
-                        selectedItemComponentsByBox.remove(box);
-                        box.setValue(entryRowDisplayValue(kind, normalizedType, parsed, line));
-                    }
-                } else {
-                    box.setValue(line);
-                }
-                target.add(box);
-            }
-            ensureTrailingEmptyRow(kind);
-            syncEntryRemoveButtons(kind);
-            if (kind == EntryRowKind.DEPENDENCY) syncDependencyEntryLockButtons();
-        } finally {
-            syncingEntryRows = false;
-        }
-    }
-
-    private void normalizeEntryRows(EntryRowKind kind) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        syncingEntryRows = true;
-        try {
-            for (int i = rows.size() - 1; i >= 0; i--) {
-                ScaledMultiLineEditBox box = rows.get(i);
-                boolean blank = safe(box.getValue()).trim().isBlank();
-                if (!blank) continue;
-                boolean isLast = i == rows.size() - 1;
-                if (!isLast && !box.isFocused()) {
-                    removeWidget(box);
-                    rows.remove(i);
-                }
-            }
-            ensureTrailingEmptyRow(kind);
-        } finally {
-            syncingEntryRows = false;
-        }
-    }
-
-    private void ensureTrailingEmptyRow(EntryRowKind kind) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        if (rows.isEmpty()) {
-            rows.add(createEntryRowBox(kind));
-            syncEntryRemoveButtons(kind);
-            return;
-        }
-        ScaledMultiLineEditBox last = rows.get(rows.size() - 1);
-        if (!safe(last.getValue()).trim().isBlank()) {
-            rows.add(createEntryRowBox(kind));
-        }
-        while (rows.size() > 1) {
-            ScaledMultiLineEditBox prev = rows.get(rows.size() - 2);
-            if (!safe(prev.getValue()).trim().isBlank() || prev.isFocused()) break;
-            removeWidget(prev);
-            rows.remove(rows.size() - 2);
-        }
-        syncEntryRemoveButtons(kind);
-        if (kind == EntryRowKind.DEPENDENCY) syncDependencyEntryLockButtons();
-    }
-
-    private String entryRowDisplayValue(EntryRowKind kind, String type, ParsedEntry parsed, String rawLine) {
-        return QuestEditorEntryRows.displayValue(kind, type, parsed, rawLine);
-    }
-
-    private boolean usesCompactEntryBody(EntryRowKind kind, String type) {
-        return QuestEditorEntryRows.usesCompactBody(kind, type);
-    }
-
-    private void syncEntryRemoveButtons(EntryRowKind kind) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        List<EntryRemoveButton> buttons = entryRemoveButtons(kind);
-        while (buttons.size() < rows.size()) {
-            EntryRemoveButton button = new EntryRemoveButton(kind, this::removeEntryRow);
-            button.visible = false;
-            button.active = false;
-            buttons.add(button);
-            addRenderableWidget(button);
-        }
-        while (buttons.size() > rows.size()) {
-            EntryRemoveButton last = buttons.remove(buttons.size() - 1);
-            removeWidget(last);
-        }
-        if (kind != EntryRowKind.DEPENDENCY) {
-            List<EntryTypeButton> typeButtons = entryTypeButtons(kind);
-            while (typeButtons.size() < rows.size()) {
-                int rowIndex = typeButtons.size();
-                EntryTypeButton button = new EntryTypeButton(kind, rowIndex, this::openTypeMenu, this::entryTypeButtonLabel);
-                button.visible = false;
-                button.active = false;
-                typeButtons.add(button);
-                addRenderableWidget(button);
-            }
-        while (typeButtons.size() > rows.size()) removeWidget(typeButtons.remove(typeButtons.size() - 1));
-            for (int i = 0; i < typeButtons.size(); i++) typeButtons.get(i).setRow(i);
-
-            List<EntryItemPickerButton> pickerButtons = entryItemPickerButtons(kind);
-            for (EntryItemPickerButton button : pickerButtons) removeWidget(button);
-            pickerButtons.clear();
-            for (int i = 0; i < rows.size(); i++) {
-                EntryItemPickerButton button = new EntryItemPickerButton(kind, i, (entryKind, row) -> {
-                    openItemPicker(entryKind, row);
-                    return true;
-                }, this::selectedItemForRow, this::entryPickerButtonType);
-                button.visible = false;
-                button.active = false;
-                pickerButtons.add(button);
-                addRenderableWidget(button);
-            }
-            List<EntryCountBox> countBoxes = entryCountBoxes(kind);
-            while (countBoxes.size() < rows.size()) {
-                int rowIndex = countBoxes.size();
-                EntryCountBox box = new EntryCountBox(font, kind, rowIndex, this::handleEntryCountChanged);
-                box.visible = false;
-                box.active = false;
-                countBoxes.add(box);
-                addRenderableWidget(box);
-            }
-            while (countBoxes.size() > rows.size()) removeWidget(countBoxes.remove(countBoxes.size() - 1));
-            syncEntryCountBoxes(kind);
-        }
-    }
-
-    private String entryTypeButtonLabel(EntryRowKind kind, int row) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        if (row < 0 || row >= rows.size()) return "";
-        return QuestEditorEntryTypes.label(effectiveRowType(kind, rows.get(row)));
-    }
-
-    private String entryPickerButtonType(EntryRowKind kind, int row) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        return row >= 0 && row < rows.size() ? effectiveRowType(kind, rows.get(row)) : "";
-    }
-
-    private void handleEntryCountChanged(EntryRowKind kind, int row, int count) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        if (row >= 0 && row < rows.size()) {
-            entryCountByBox.put(rows.get(row), count);
-            entryRowsDirty = true;
-            syncEntryBackingValues();
-        }
-    }
-
-    private void syncEntryCountBoxes(EntryRowKind kind) {
-        if (kind == EntryRowKind.DEPENDENCY) return;
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        List<EntryCountBox> countBoxes = entryCountBoxes(kind);
-        int limit = Math.min(rows.size(), countBoxes.size());
-        for (int i = 0; i < limit; i++) {
-            EntryCountBox countBox = countBoxes.get(i);
-            ScaledMultiLineEditBox row = rows.get(i);
-            countBox.setRow(i);
-            int count = entryCount(row);
-            entryCountByBox.put(row, count);
-            if (!countBox.isFocused()) {
-                countBox.setValueSilently(Integer.toString(count));
-            }
-        }
-    }
-
-    private void syncDependencyEntryLockButtons() {
-        while (dependencyEntryLockButtons.size() < dependencyEntryBoxes.size()) {
-            LockToggleButton button = makeDepLock(dependencyLockState());
-            dependencyEntryLockButtons.add(button);
-        }
-        while (dependencyEntryLockButtons.size() > dependencyEntryBoxes.size()) {
-            LockToggleButton last = dependencyEntryLockButtons.remove(dependencyEntryLockButtons.size() - 1);
-            removeWidget(last);
-        }
-        boolean state = dependencyLockState();
-        for (LockToggleButton button : dependencyEntryLockButtons) {
-            button.setState(state);
-        }
-    }
-
-    private boolean dependencyLockState() {
-        if (!dependencyEntryLockButtons.isEmpty()) return dependencyEntryLockButtons.get(0).isOn();
-        return questDependencyLockToggle != null && questDependencyLockToggle.isOn();
-    }
-
-    private void setDependencyLockState(boolean state) {
-        if (questDependencyLockToggle != null) questDependencyLockToggle.setState(state);
-        for (LockToggleButton button : dependencyEntryLockButtons) {
-            button.setState(state);
-        }
-    }
-
-    private void removeEntryRow(EntryRowKind kind, EntryRemoveButton button) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        List<EntryRemoveButton> buttons = entryRemoveButtons(kind);
-        int idx = buttons.indexOf(button);
-        if (idx < 0 || idx >= rows.size()) return;
-
-        if (rows.size() <= 1) {
-            rows.get(0).setValue("");
-            rows.get(0).setCursorPosition(0);
-            rows.get(0).setFocused(true);
-            entryRowsDirty = true;
-            syncEntryBackingValues();
-            return;
-        }
-
-        ScaledMultiLineEditBox removed = rows.remove(idx);
-        selectedItemIdByBox.remove(removed);
-        selectedItemIdsByBox.remove(removed);
-        selectedItemComponentsByBox.remove(removed);
-        entryCountByBox.remove(removed);
-        entryTypeByBox.remove(removed);
-        removeWidget(removed);
-        EntryRemoveButton removedButton = buttons.remove(idx);
-        removeWidget(removedButton);
-        if (kind != EntryRowKind.DEPENDENCY) {
-            List<EntryTypeButton> typeButtons = entryTypeButtons(kind);
-            if (idx < typeButtons.size()) removeWidget(typeButtons.remove(idx));
-            List<EntryItemPickerButton> pickerButtons = entryItemPickerButtons(kind);
-            if (idx < pickerButtons.size()) removeWidget(pickerButtons.remove(idx));
-            List<EntryCountBox> countBoxes = entryCountBoxes(kind);
-            if (idx < countBoxes.size()) removeWidget(countBoxes.remove(idx));
-        }
-
-        ensureTrailingEmptyRow(kind);
-        if (!rows.isEmpty()) {
-            int next = Math.min(idx, rows.size() - 1);
-            rows.get(next).setFocused(true);
-        }
-        entryRowsDirty = true;
-        syncEntryBackingValues();
-    }
-
-    private void setEntryRowsFromRaw(EntryRowKind kind, String raw) {
-        resetEntryRows(kind, QuestEditorEntryCodec.extractEntryLines(raw));
-        syncEntryBackingValues();
-    }
-
-    private String entryRowsToRaw(EntryRowKind kind) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        List<String> out = new ArrayList<>();
-        for (ScaledMultiLineEditBox box : rows) {
-            String v = composeEntryRowLine(kind, box).trim();
-            if (!v.isBlank()) out.add(v);
-        }
-        return String.join("\n", out);
-    }
-
-    private String composeEntryRowLine(EntryRowKind kind, ScaledMultiLineEditBox box) {
-        return QuestEditorEntryRows.composeLine(kind, box, rowMaps());
-    }
-
-    private ParsedEntry rowParsedBody(EntryRowKind kind, ScaledMultiLineEditBox box, String raw) {
-        return QuestEditorEntryRows.parsedBody(kind, box, raw, rowMaps());
-    }
-
-    private boolean rowContainsExplicitType(EntryRowKind kind, String raw) {
-        return QuestEditorEntryRows.containsExplicitType(kind, raw);
-    }
-
-    private String bodyWithEntryCount(String body, int count) {
-        return QuestEditorEntryRows.bodyWithCount(body, count);
-    }
-
-    private String entryBodyWithoutType(String raw) {
-        return QuestEditorEntryRows.bodyWithoutType(raw);
-    }
-
-    private String effectiveRowType(EntryRowKind kind, ScaledMultiLineEditBox box) {
-        return QuestEditorEntryRows.effectiveType(kind, box, rowMaps());
-    }
-
-    private int entryCount(ScaledMultiLineEditBox box) {
-        return QuestEditorEntryRows.count(box, rowMaps());
-    }
-
-    private List<String> collectDependencyEntries() {
-        List<String> out = new ArrayList<>();
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) {
-            String value = safe(box.getValue()).trim();
-            if (!value.isBlank()) out.add(value);
-        }
-        return out;
-    }
-
-    private int entryRowsHeight(EntryRowKind kind) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        if (rows.isEmpty()) return ENTRY_ROW_H;
-        int total = 0;
-        for (ScaledMultiLineEditBox row : rows) {
-            if (total > 0) total += ENTRY_ROW_GAP;
-            total += entryRowHeight(kind, row);
-        }
-        return Math.max(ENTRY_ROW_H, total);
-    }
-
-    private int entryRowHeight(EntryRowKind kind, ScaledMultiLineEditBox box) {
-        if (kind == EntryRowKind.DEPENDENCY || box == null) return ENTRY_ROW_H;
-        int content = (int) Math.ceil(Math.max(1, box.getLineCount()) * Math.max(1.0, box.getLineHeight())) + 4;
-        int maxHeight = Math.max(ENTRY_ROW_H, ph - (font.lineHeight + FIELD_LABEL_GAP + FIELD_ROW_GAP + 6));
-        return Math.max(ENTRY_ROW_H, Math.min(maxHeight, content));
-    }
-
-    private void updateEntryRowFocusDisplays(EntryRowKind kind) {
-        if (kind == EntryRowKind.DEPENDENCY) return;
-        boolean wasSyncing = syncingEntryRows;
-        syncingEntryRows = true;
-        try {
-            for (ScaledMultiLineEditBox box : entryRows(kind)) {
-                if (box == null) continue;
-                String itemId = safe(selectedItemIdByBox.get(box)).trim();
-                if (itemId.isBlank()) continue;
-                List<String> acceptedIds = selectedIdsForRow(box);
-                String next = box.isFocused()
-                        ? (acceptedIds.size() > 1
-                            ? "[" + String.join(" | ", acceptedIds) + "]"
-                            : itemId + safe(selectedItemComponentsByBox.get(box)).trim())
-                        : displayNameForEntrySelection(kind, box, acceptedIds);
-                if (safe(box.getValue()).equals(next)) continue;
-                int cursor = box.getCursorPosition();
-                box.setValue(next);
-                box.setCursorPosition(Math.min(cursor, next.length()));
-            }
-        } finally {
-            syncingEntryRows = wasSyncing;
-        }
-    }
-
-    private String displayNameForEntryRow(EntryRowKind kind, ScaledMultiLineEditBox box, String itemId) {
-        return QuestEditorEntryRows.displayNameForRow(kind, box, itemId, rowMaps());
-    }
-
-    private String displayNameForEntrySelection(EntryRowKind kind, ScaledMultiLineEditBox box, List<String> ids) {
-        return QuestEditorEntryRows.displayNameForSelection(kind, box, ids, rowMaps());
-    }
-
-    private List<String> selectedIdsForRow(ScaledMultiLineEditBox box) {
-        return QuestEditorEntryRows.selectedIds(box, rowMaps());
-    }
-
-    private boolean shouldExpandFocusedEntryRow(EntryRowKind kind, ScaledMultiLineEditBox box) {
-        return QuestEditorEntryRows.shouldExpandFocused(kind, box);
-    }
-
-    private RowMaps rowMaps() {
-        return new RowMaps(entryTypeByBox, entryCountByBox, selectedItemIdByBox, selectedItemIdsByBox, selectedItemComponentsByBox);
-    }
-
-    private int layoutEntryRows(EntryRowKind kind, int x, int y, int width, int clipTop, int clipBottom) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        List<EntryRemoveButton> removeButtons = entryRemoveButtons(kind);
-        boolean dependency = kind == EntryRowKind.DEPENDENCY;
-        boolean typed = kind == EntryRowKind.COMPLETION || kind == EntryRowKind.REWARD;
-        int iconSpace = dependency ? DEP_ENTRY_ICON_SPACE : 0;
-        int typeSpace = typed ? (ENTRY_TYPE_BTN_W + 2) : 0;
-        int lockSpace = dependency ? (DEP_LOCK_SIZE + DEP_LOCK_GAP) : 0;
-        int cursorY = y;
-        List<LockToggleButton> lockButtons = dependency ? dependencyEntryLockButtons : List.of();
-        List<EntryTypeButton> typeButtons = typed ? entryTypeButtons(kind) : List.of();
-        List<EntryItemPickerButton> pickerButtons = typed ? entryItemPickerButtons(kind) : List.of();
-        List<EntryCountBox> countBoxes = typed ? entryCountBoxes(kind) : List.of();
-        for (int i = 0; i < rows.size(); i++) {
-            ScaledMultiLineEditBox box = rows.get(i);
-            EntryRemoveButton removeButton = i < removeButtons.size() ? removeButtons.get(i) : null;
-            LockToggleButton lockButton = dependency && i < lockButtons.size() ? lockButtons.get(i) : null;
-            EntryTypeButton typeButton = typed && i < typeButtons.size() ? typeButtons.get(i) : null;
-            EntryItemPickerButton pickerButton = typed && i < pickerButtons.size() ? pickerButtons.get(i) : null;
-            EntryCountBox countBox = typed && i < countBoxes.size() ? countBoxes.get(i) : null;
-            String rowType = effectiveRowType(kind, box);
-            box.setPlaceholder(Component.literal(QuestEditorEntryTypes.placeholder(kind, rowType)));
-            boolean canPickItem = typed && QuestEditorEntryTypes.hasRowBrowser(kind, rowType);
-            boolean hasCount = typed && QuestEditorEntryTypes.rowHasCount(kind, rowType);
-            boolean expanded = shouldExpandFocusedEntryRow(kind, box);
-            int pickerSpace = canPickItem ? (ENTRY_ITEM_PICK_BTN_W + 2) : 0;
-            int countSpace = hasCount ? (ENTRY_COUNT_BTN_W + 2) : 0;
-            int effectiveTypeSpace = expanded ? 0 : typeSpace;
-            int effectivePickerSpace = expanded ? 0 : pickerSpace;
-            int effectiveCountSpace = expanded ? 0 : countSpace;
-            int effectiveRemoveSpace = expanded ? 0 : ENTRY_REMOVE_BTN_W;
-            box.setX(x + iconSpace + effectiveTypeSpace + effectivePickerSpace);
-            box.setY(cursorY);
-            box.setWidth(Math.max(10, width - effectiveRemoveSpace - 2 - lockSpace - iconSpace - effectiveTypeSpace - effectivePickerSpace - effectiveCountSpace));
-            int rowHeight = entryRowHeight(kind, box);
-            box.setHeight(rowHeight);
-            boolean inside = cursorY + rowHeight > clipTop && cursorY < clipBottom;
-            box.visible = inside;
-            box.active = inside;
-            if (typeButton != null) {
-                typeButton.setPosition(x + iconSpace, cursorY);
-                typeButton.setWidth(ENTRY_TYPE_BTN_W);
-                typeButton.setHeight(ENTRY_ROW_H);
-                typeButton.visible = inside && !expanded;
-                typeButton.active = inside && !expanded;
-            }
-            if (pickerButton != null) {
-                pickerButton.setRow(i);
-                int pickerX = x + iconSpace + typeSpace;
-                pickerButton.setPosition(pickerX, cursorY);
-                pickerButton.setWidth(ENTRY_ITEM_PICK_BTN_W);
-                pickerButton.setHeight(ENTRY_ROW_H);
-                pickerButton.visible = inside && canPickItem && !expanded;
-                pickerButton.active = inside && canPickItem && !expanded;
-            }
-            if (countBox != null) {
-                countBox.setRow(i);
-                int countX = x + width - ENTRY_REMOVE_BTN_W - 2 - lockSpace - ENTRY_COUNT_BTN_W;
-                countBox.setPosition(countX, cursorY);
-                countBox.setWidth(ENTRY_COUNT_BTN_W);
-                countBox.setHeight(ENTRY_ROW_H);
-                if (!countBox.isFocused()) {
-                    countBox.setValueSilently(Integer.toString(entryCount(box)));
-                }
-                countBox.visible = inside && hasCount && !expanded;
-                countBox.active = inside && hasCount && !expanded;
-            }
-            if (removeButton != null) {
-                removeButton.setPosition(x + width - ENTRY_REMOVE_BTN_W - lockSpace, cursorY);
-                removeButton.setWidth(ENTRY_REMOVE_BTN_W);
-                removeButton.setHeight(ENTRY_ROW_H);
-                removeButton.visible = inside && !expanded;
-                removeButton.active = inside && !expanded;
-            }
-            if (dependency && lockButton != null) {
-                int lockX = x + width - DEP_LOCK_SIZE;
-                int lockY = cursorY;
-                lockButton.setX(lockX);
-                lockButton.setY(lockY);
-                lockButton.setSize(DEP_LOCK_SIZE, rowHeight);
-                lockButton.visible = inside;
-                lockButton.active = inside;
-            }
-            cursorY += rowHeight + ENTRY_ROW_GAP;
-        }
-        if (dependency) {
-            for (int i = rows.size(); i < lockButtons.size(); i++) {
-                LockToggleButton lockButton = lockButtons.get(i);
-                lockButton.visible = false;
-                lockButton.active = false;
-            }
-        }
-        return Math.max(ENTRY_ROW_H, cursorY - y - ENTRY_ROW_GAP);
-    }
-
-    private void renderDependencyRowIcons(GuiGraphics gg) {
-        if (dependencyEntryBoxes.isEmpty()) return;
-        int clipLeft = pxRight + 2;
-        int clipRight = pxRight + pw - 2;
-        int clipTop = py;
-        int clipBottom = py + ph;
-        gg.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) {
-            if (box == null || !box.visible) continue;
-            String dependencyId = safe(box.getValue()).trim();
-            if (dependencyId.isBlank()) continue;
-            ItemStack icon = dependencyIconStack(dependencyId);
-            if (icon.isEmpty()) continue;
-            int iconX = box.getX() - DEP_ENTRY_ICON_SPACE + 1;
-            int iconY = box.getY() + Math.max(0, (box.getHeight() - Math.round(16f * DEP_ENTRY_ICON_SCALE)) / 2);
-            gg.pose().pushPose();
-            gg.pose().translate(iconX, iconY, 0.0f);
-            gg.pose().scale(DEP_ENTRY_ICON_SCALE, DEP_ENTRY_ICON_SCALE, 1.0f);
-            gg.renderItem(icon, 0, 0);
-            gg.pose().popPose();
-        }
-        gg.disableScissor();
-    }
-
-    private void setEntryRowsColor(EntryRowKind kind, boolean invalid) {
-        for (ScaledMultiLineEditBox box : entryRows(kind)) {
-            box.setTextColor(invalid ? INVALID_INPUT_TEXT_COLOR : DEFAULT_INPUT_TEXT_COLOR);
-        }
-    }
-
-    private void syncEntryBackingValues() {
-        normalizeCommandRewardRows();
-        if (questDependenciesBox != null) questDependenciesBox.setValue(entryRowsToRaw(EntryRowKind.DEPENDENCY));
-        if (questCompletionBox != null) questCompletionBox.setValue(entryRowsToRaw(EntryRowKind.COMPLETION));
-        if (questRewardBox != null) questRewardBox.setValue(entryRowsToRaw(EntryRowKind.REWARD));
-        validationSnapshot = null;
-        invalidateIdSuggestions();
-    }
-
-    private void normalizeCommandRewardRows() {
-        if (rewardEntryBoxes.isEmpty()) return;
-        boolean wasSyncing = syncingEntryRows;
-        syncingEntryRows = true;
-        try {
-            for (ScaledMultiLineEditBox box : rewardEntryBoxes) {
-                if (box == null) continue;
-                String raw = safe(box.getValue());
-                String normalized = ensureCommandRewardMetadata(raw);
-                if (normalized.equals(raw)) continue;
-                int cursor = box.getCursorPosition();
-                box.setValue(normalized);
-                box.setCursorPosition(Math.min(cursor, normalized.length()));
-            }
-        } finally {
-            syncingEntryRows = wasSyncing;
-        }
-    }
-
-    private String ensureCommandRewardMetadata(String raw) {
-        String line = safe(raw).trim();
-        if (line.isBlank()) return raw;
-        int colon = line.indexOf(':');
-        if (colon <= 0) return raw;
-        String type = line.substring(0, colon).trim().toLowerCase(Locale.ROOT);
-        if (!"command".equals(type)) return raw;
-        String payload = line.substring(colon + 1).trim();
-        CommandReward parsed = QuestEditorEntryCodec.parseCommandReward(payload);
-        if (parsed.command.isBlank()) return raw;
-
-        boolean hasTitle = hasCommandRewardKey(payload, "title");
-        boolean hasIcon = hasCommandRewardKey(payload, "icon");
-        if (hasTitle && hasIcon) return raw;
-
-        StringBuilder out = new StringBuilder(line);
-        if (!hasTitle) out.append(" | title: \"\"");
-        if (!hasIcon) out.append(" | icon: \"\"");
-        return out.toString();
-    }
-
-    private boolean hasCommandRewardKey(String payload, String key) {
-        if (payload == null || payload.isBlank() || key == null || key.isBlank()) return false;
-        String keyPrefix = key.toLowerCase(Locale.ROOT) + ":";
-        String[] segments = payload.split("\\|");
-        for (String segment : segments) {
-            String trimmed = safe(segment).trim().toLowerCase(Locale.ROOT);
-            if (trimmed.startsWith(keyPrefix)) return true;
-        }
-        return false;
-    }
-
-    private FormField field(String label, AbstractWidget widget) {
-        FormField field = new FormField(label, widget);
-        if (!allFields.contains(field)) allFields.add(field);
-        return field;
-    }
-
-    private static Component tr(String key, Object... args) {
-        return Component.translatable("ui.boundless.editor." + key, args);
-    }
-
-    private static String trs(String key, Object... args) {
-        return tr(key, args).getString();
-    }
-
-    private void setError(String msg) {
-        statusMessage = msg;
-        statusColor = 0xFF8080;
-    }
-
-    private void applyDescriptionFormat(String formatCode) {
-        if (questDescriptionBox == null) return;
-        if ("__undo__".equals(formatCode)) {
-            questDescriptionBox.undo();
-            questDescriptionBox.setFocused(true);
-            markCurrentEditorUnsaved();
-            return;
-        }
-        if ("__redo__".equals(formatCode)) {
-            questDescriptionBox.redo();
-            questDescriptionBox.setFocused(true);
-            markCurrentEditorUnsaved();
-            return;
-        }
-        questDescriptionBox.insertText(formatCode);
-        questDescriptionBox.setFocused(true);
-        markCurrentEditorUnsaved();
-    }
-
-    private boolean shouldWarnForUnsavedChanges(EditorEntry entry) {
-        if (entry == null || !hasUnsavedEditorChanges()) return false;
-        if ((mode == Mode.PACK_LIST && editorType != EditorType.PACK_OPTIONS) || mode == Mode.PACK_MENU) return false;
-        if (!ENTRY_NEW.equals(entry.id) && Objects.equals(selectedEntryId, entry.id)) return false;
-        if (pendingDiscardMode == mode && Objects.equals(pendingDiscardEntryId, entry.id)) {
-            return false;
-        }
-        pendingDiscardMode = mode;
-        pendingDiscardEntryId = entry.id;
-        pendingDiscardEntry = entry;
-        statusMessage = "";
-        statusColor = 0xFFD080;
-        leftList.setSelectedId(selectedEntryId);
-        return true;
-    }
-
-    private void clearPendingDiscardState() {
-        pendingDiscardEntryId = "";
-        pendingDiscardMode = null;
-        pendingDiscardEntry = null;
-    }
-
-    private void markCurrentEditorLoaded(boolean existingEntry) {
-        clearPendingDiscardState();
-        savedEditorState = currentEditorStateSignature();
-    }
-
-    private void markCurrentEditorUnsaved() {
-        clearPendingDiscardState();
-        savedEditorState = null;
-    }
-
-    private void markCurrentEditorSaved() {
-        clearPendingDiscardState();
-        savedEditorState = currentEditorStateSignature();
-    }
-
-    private boolean hasUnsavedEditorChanges() {
-        if (editorType == EditorType.NONE) return false;
-        String current = currentEditorStateSignature();
-        return savedEditorState == null || !savedEditorState.equals(current);
-    }
-
-    private String currentEditorStateSignature() {
-        SignatureFields fields = new SignatureFields();
-        fields.packName = safe(packNameBox == null ? "" : packNameBox.getValue());
-        fields.packNamespace = safe(packNamespaceBox == null ? "" : packNamespaceBox.getValue());
-        fields.packIconPath = safe(packIconPathBox == null ? "" : packIconPathBox.getValue());
-        fields.packDescription = safe(packDescriptionBox == null ? "" : packDescriptionBox.getValue());
-        fields.packTreeLayout = packLayoutSelector != null && packLayoutSelector.isTreeLayout();
-        fields.categoryId = safe(catIdBox == null ? "" : catIdBox.getValue());
-        fields.categoryName = safe(catNameBox == null ? "" : catNameBox.getValue());
-        fields.categoryIcon = safe(catIconBox == null ? "" : catIconBox.getValue());
-        fields.categoryDependency = safe(catDependencyBox == null ? "" : catDependencyBox.getValue());
-        fields.categoryAutoComplete = catAutoCompleteToggle != null && catAutoCompleteToggle.isOn();
-        fields.subCategoryId = safe(subIdBox == null ? "" : subIdBox.getValue());
-        fields.subCategoryParent = safe(subCategoryBox == null ? "" : subCategoryBox.getValue());
-        fields.subCategoryName = safe(subNameBox == null ? "" : subNameBox.getValue());
-        fields.subCategoryIcon = safe(subIconBox == null ? "" : subIconBox.getValue());
-        fields.subCategoryDefaultOpen = subDefaultOpenToggle != null && subDefaultOpenToggle.isOn();
-        fields.questId = safe(questIdBox == null ? "" : questIdBox.getValue());
-        fields.questOrderToken = safe(questOrderToken);
-        fields.questName = safe(questNameBox == null ? "" : questNameBox.getValue());
-        fields.questIcon = safe(questIconBox == null ? "" : questIconBox.getValue());
-        fields.questDescription = safe(questDescriptionBox == null ? "" : questDescriptionBox.getValue());
-        fields.questCategory = safe(questCategoryBox == null ? "" : questCategoryBox.getValue());
-        fields.questSubCategory = safe(questSubCategoryBox == null ? "" : questSubCategoryBox.getValue());
-        fields.questDependencies = safe(questDependenciesBox == null ? "" : questDependenciesBox.getValue());
-        fields.questDependencyLock = dependencyLockState();
-        fields.questOptional = questOptionalToggle != null && questOptionalToggle.isOn();
-        fields.questRepeatable = questRepeatableToggle != null && questRepeatableToggle.isOn();
-        fields.questAutoComplete = questAutoCompleteToggle != null && questAutoCompleteToggle.isOn();
-        fields.questHiddenUnderDependency = questHiddenUnderDependencyToggle != null && questHiddenUnderDependencyToggle.isOn();
-        fields.questCompletion = safe(questCompletionBox == null ? "" : questCompletionBox.getValue());
-        fields.questReward = safe(questRewardBox == null ? "" : questRewardBox.getValue());
-        fields.loadedQuestType = safe(loadedQuestType);
-        return QuestEditorStateSignatures.signature(editorType, fields);
-    }
-
-    private String safe(String v) {
-        return v == null ? "" : v;
-    }
-
-    private void attachIdSanitizer(EditBox box, boolean commaSeparated) {
-        if (box == null) return;
-        box.setResponder(value -> {
-            if (suppressIdSanitizer) return;
-            String normalized = QuestEditorNaming.cleanId(value, commaSeparated);
-            if (normalized.equals(value)) return;
-            int cursor = box.getCursorPosition();
-            suppressIdSanitizer = true;
-            box.setValue(normalized);
-            box.setCursorPosition(Math.min(cursor, normalized.length()));
-            box.setHighlightPos(box.getCursorPosition());
-            suppressIdSanitizer = false;
-        });
-    }
-
-    private void attachPackNameSanitizer(EditBox box) {
-        if (box == null) return;
-        box.setResponder(value -> {
-            if (suppressIdSanitizer) return;
-            String normalized = QuestEditorNaming.cleanPackName(value);
-            if (normalized.equals(value)) return;
-            int cursor = box.getCursorPosition();
-            suppressIdSanitizer = true;
-            box.setValue(normalized);
-            box.setCursorPosition(Math.min(cursor, normalized.length()));
-            box.setHighlightPos(box.getCursorPosition());
-            suppressIdSanitizer = false;
-        });
-    }
-
-    private boolean parseBool(String raw, boolean def) {
-        if (raw == null) return def;
-        String v = raw.trim().toLowerCase(Locale.ROOT);
-        if (v.isBlank()) return def;
-        if (v.equals("true")) return true;
-        if (v.equals("false")) return false;
-        return def;
-    }
-
-    private ItemStack dependencyIconStack(String dependencyId) {
-        String id = safe(dependencyId).trim();
-        if (id.isBlank()) return ItemStack.EMPTY;
-        String iconId = safe(questIconByIdCache.get(id)).trim();
-        if (!iconId.isBlank()) {
-            ItemStack stack = QuestEditorItemIcons.iconStackFromId(iconId);
-            if (!stack.isEmpty()) return stack;
-        }
-        return ItemStack.EMPTY;
-    }
-
-    private String questOrderTokenForSave(String questId) {
-        String token = safe(questOrderToken).trim();
-        if (!token.isBlank()) return token;
-
-        String id = safe(questId).trim();
-        if (id.isBlank()) return "";
-
-        if (editingPath != null) {
-            String fromPath = QuestEditorNaming.orderFromPath(editingPath);
-            if (!fromPath.isBlank()) return fromPath;
-        }
-
-        return QuestEditorNaming.nextOrder(currentPack);
-    }
-
-    private ScreenState captureState() {
-        if (leftList == null) return null;
-        syncEntryBackingValues();
-        ScreenState state = new ScreenState();
-        state.mode = mode;
-        state.editorType = editorType;
-        state.currentPack = currentPack;
-        state.selectedEntryId = selectedEntryId;
-        state.editingPath = editingPath;
-        state.loadedQuestType = loadedQuestType;
-        state.questOrderToken = questOrderToken;
-        state.editorScroll = editorScroll;
-        state.leftScroll = leftList.getScrollY();
-        state.statusMessage = statusMessage;
-        state.statusColor = statusColor;
-        state.deleteConfirmArmed = deleteConfirmArmed;
-        state.savedEditorState = savedEditorState;
-        state.pendingDiscardEntryId = pendingDiscardEntryId;
-        state.pendingDiscardMode = pendingDiscardMode;
-        state.questSearchQuery = questSearchQuery;
-
-        state.packName = safe(packNameBox == null ? "" : packNameBox.getValue());
-        state.packNamespace = safe(packNamespaceBox == null ? "" : packNamespaceBox.getValue());
-        state.packIconPath = safe(packIconPathBox == null ? "" : packIconPathBox.getValue());
-        state.packDescription = safe(packDescriptionBox == null ? "" : packDescriptionBox.getValue());
-        state.packTreeLayout = packLayoutSelector != null && packLayoutSelector.isTreeLayout();
-
-        state.catId = safe(catIdBox == null ? "" : catIdBox.getValue());
-        state.catName = safe(catNameBox == null ? "" : catNameBox.getValue());
-        state.catIcon = safe(catIconBox == null ? "" : catIconBox.getValue());
-        state.catDependency = safe(catDependencyBox == null ? "" : catDependencyBox.getValue());
-        state.catAutoComplete = catAutoCompleteToggle != null && catAutoCompleteToggle.isOn();
-
-        state.subId = safe(subIdBox == null ? "" : subIdBox.getValue());
-        state.subCategory = safe(subCategoryBox == null ? "" : subCategoryBox.getValue());
-        state.subName = safe(subNameBox == null ? "" : subNameBox.getValue());
-        state.subIcon = safe(subIconBox == null ? "" : subIconBox.getValue());
-        state.subDefaultOpen = subDefaultOpenToggle != null && subDefaultOpenToggle.isOn();
-
-        state.questId = safe(questIdBox == null ? "" : questIdBox.getValue());
-        state.questName = safe(questNameBox == null ? "" : questNameBox.getValue());
-        state.questIcon = safe(questIconBox == null ? "" : questIconBox.getValue());
-        state.questDescription = safe(questDescriptionBox == null ? "" : questDescriptionBox.getValue());
-        state.questCategory = safe(questCategoryBox == null ? "" : questCategoryBox.getValue());
-        state.questSubCategory = safe(questSubCategoryBox == null ? "" : questSubCategoryBox.getValue());
-        state.questDependencies = safe(questDependenciesBox == null ? "" : questDependenciesBox.getValue());
-        state.questLockAfterDependency = dependencyLockState();
-        state.questOptional = questOptionalToggle != null && questOptionalToggle.isOn();
-        state.questRepeatable = questRepeatableToggle != null && questRepeatableToggle.isOn();
-        state.questAutoComplete = questAutoCompleteToggle != null && questAutoCompleteToggle.isOn();
-        state.questHiddenUnderDependency = questHiddenUnderDependencyToggle != null && questHiddenUnderDependencyToggle.isOn();
-        state.questCompletion = safe(questCompletionBox == null ? "" : questCompletionBox.getValue());
-        state.questReward = safe(questRewardBox == null ? "" : questRewardBox.getValue());
-        return state;
-    }
-
-    private void restoreState(ScreenState state) {
-        if (state == null) {
-            setMode(Mode.PACK_LIST);
-            return;
-        }
-        String preservedStatusMessage = statusMessage;
-        int preservedStatusColor = statusColor;
-        currentPack = state.currentPack;
-        selectedEntryId = state.selectedEntryId == null ? "" : state.selectedEntryId;
-        mode = state.mode == null ? Mode.PACK_LIST : state.mode;
-        questOrderToken = state.questOrderToken == null ? "" : state.questOrderToken;
-        if (preservedStatusMessage == null || preservedStatusMessage.isBlank()) {
-            statusMessage = state.statusMessage == null ? "" : state.statusMessage;
-            statusColor = state.statusColor;
-        } else {
-            statusMessage = preservedStatusMessage;
-            statusColor = preservedStatusColor;
-        }
-        deleteConfirmArmed = state.deleteConfirmArmed;
-        savedEditorState = state.savedEditorState;
-        pendingDiscardEntryId = state.pendingDiscardEntryId == null ? "" : state.pendingDiscardEntryId;
-        pendingDiscardMode = state.pendingDiscardMode;
-        questSearchQuery = state.questSearchQuery == null ? "" : state.questSearchQuery;
-        if (questSearchBox != null) questSearchBox.setValue(questSearchQuery);
-        updateDeleteButtonTexture();
-        refreshLeftList();
-        leftList.setScrollY(state.leftScroll);
-
-        switch (state.editorType) {
-            case PACK_CREATE -> {
-                showPackCreate();
-                packNameBox.setValue(state.packName);
-                packNamespaceBox.setValue(state.packNamespace);
-                packLayoutSelector.setTreeLayout(state.packTreeLayout);
-            }
-            case PACK_OPTIONS -> {
-                if (currentPack != null) {
-                    showPackOptions(currentPack);
-                    packNameBox.setValue(state.packName);
-                    packIconPathBox.setValue(state.packIconPath);
-                    packDescriptionBox.setValue(state.packDescription);
-                } else {
-                    clearEditor();
-                }
-            }
-            case CATEGORY -> {
-                CategoryData data = new CategoryData();
-                data.id = state.catId;
-                data.name = state.catName;
-                data.icon = state.catIcon;
-                data.dependency = state.catDependency;
-                data.autoComplete = state.catAutoComplete ? "true" : "false";
-                showCategoryEditor(data, state.editingPath);
-            }
-            case SUBCATEGORY -> {
-                SubCategoryData data = new SubCategoryData();
-                data.id = state.subId;
-                data.category = state.subCategory;
-                data.name = state.subName;
-                data.icon = state.subIcon;
-                data.defaultOpen = state.subDefaultOpen ? "true" : "false";
-                showSubCategoryEditor(data, state.editingPath);
-            }
-            case QUEST -> {
-                QuestEntryData data = new QuestEntryData();
-                data.id = state.questId;
-                data.name = state.questName;
-                data.icon = state.questIcon;
-                data.description = state.questDescription;
-                data.category = state.questCategory;
-                data.subCategory = state.questSubCategory;
-                data.dependencies = state.questDependencies;
-                data.lockAfterDependency = state.questLockAfterDependency ? "true" : "false";
-                data.optional = state.questOptional ? "true" : "false";
-                data.repeatable = state.questRepeatable ? "true" : "false";
-                data.autoComplete = state.questAutoComplete ? "true" : "false";
-                data.hiddenUnderDependency = state.questHiddenUnderDependency ? "true" : "false";
-                data.type = state.loadedQuestType;
-                data.completionJson = state.questCompletion;
-                data.rewardJson = state.questReward;
-                showQuestEditor(data, state.editingPath);
-                setEntryRowsFromRaw(EntryRowKind.COMPLETION, safe(state.questCompletion));
-                setEntryRowsFromRaw(EntryRowKind.REWARD, safe(state.questReward));
-            }
-            case NONE -> clearEditor();
-        }
-
-        loadedQuestType = state.loadedQuestType == null ? "" : state.loadedQuestType;
-        editingPath = state.editingPath;
-        editorScroll = state.editorScroll;
-        updateBackButtonVisibility();
-    }
-
-    private String optString(JsonObject obj, String key, String def) {
-        if (obj == null || !obj.has(key) || !obj.get(key).isJsonPrimitive()) return def;
-        return obj.get(key).getAsString();
-    }
-
-    private String optStringFlexible(JsonObject obj, String key, String def) {
-        if (obj == null || !obj.has(key)) return def;
-        JsonElement el = obj.get(key);
-        if (el == null || el.isJsonNull()) return def;
-        if (el.isJsonPrimitive()) return el.getAsString();
-        return def;
-    }
-
-    private static void stashPendingInitState(ScreenState state) {
-        pendingInitState = state;
-        pendingInitUntil = Util.getMillis() + PENDING_INIT_TTL_MS;
-    }
-
-    private static ScreenState takePendingInitState() {
-        if (pendingInitState == null) return null;
-        long now = Util.getMillis();
-        if (now > pendingInitUntil) {
-            pendingInitState = null;
-            pendingInitUntil = 0L;
-            return null;
-        }
-        ScreenState state = pendingInitState;
-        pendingInitState = null;
-        pendingInitUntil = 0L;
-        return state;
-    }
-
-    private static void clearPendingInitState() {
-        pendingInitState = null;
-        pendingInitUntil = 0L;
-    }
-    @Override
-    public void renderBackground(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-    }
-
-    @Override
-    public void render(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-        pendingEditorTooltip = List.of();
-        updateLeftPaneLayout();
-        if (editorType == EditorType.PACK_CREATE || editorType == EditorType.PACK_OPTIONS) {
-        }
-        updateDeleteHold(mouseX, mouseY);
-        gg.fill(0, 0, this.width, this.height, 0xA0000000);
-        gg.blit(PANEL_TEX, leftX, topY, 0, 0, PANEL_W, PANEL_H, PANEL_W, PANEL_H);
-        gg.blit(PANEL_TEX, rightX, topY, 0, 0, PANEL_W, PANEL_H, PANEL_W, PANEL_H);
-
-        renderEditorFields(gg, mouseX, mouseY);
-        renderPanelHeader(gg, leftX, panelHeaderTitle());
-        renderSideTabs(gg, mouseX, mouseY);
-
-        boolean leftVisible = leftList != null && leftList.visible;
-        boolean treeVisible = questTree != null && questTree.visible;
-        boolean backVisible = backButton != null && backButton.visible;
-        boolean saveVisible = saveButton != null && saveButton.visible;
-        boolean exportVisible = exportPackButton != null && exportPackButton.visible;
-        boolean duplicateVisible = duplicateButton != null && duplicateButton.visible;
-        boolean deleteQuestVisible = deleteQuestButton != null && deleteQuestButton.visible;
-        boolean questSearchVisible = questSearchBox != null && questSearchBox.visible;
-        boolean createEntryVisible = createEntryButton != null && createEntryButton.visible;
-        if (leftList != null) leftList.visible = false;
-        if (questTree != null) questTree.visible = false;
-        if (backButton != null) backButton.visible = false;
-        if (saveButton != null) saveButton.visible = false;
-        if (exportPackButton != null) exportPackButton.visible = false;
-        if (duplicateButton != null) duplicateButton.visible = false;
-        if (deleteQuestButton != null) deleteQuestButton.visible = false;
-        if (questSearchBox != null) questSearchBox.visible = false;
-        if (createEntryButton != null) createEntryButton.visible = false;
-
-        gg.enableScissor(pxRight, py, pxRight + pw, py + ph);
-        super.render(gg, mouseX, mouseY, partialTick);
-        gg.disableScissor();
-
-        if (leftList != null) leftList.visible = leftVisible;
-        if (questTree != null) questTree.visible = treeVisible;
-        if (backButton != null) backButton.visible = backVisible;
-        if (saveButton != null) saveButton.visible = saveVisible;
-        if (exportPackButton != null) exportPackButton.visible = exportVisible;
-        if (duplicateButton != null) duplicateButton.visible = duplicateVisible;
-        if (deleteQuestButton != null) deleteQuestButton.visible = deleteQuestVisible;
-        if (questSearchBox != null) questSearchBox.visible = questSearchVisible;
-        if (createEntryButton != null) createEntryButton.visible = createEntryVisible;
-
-        if (leftList != null && leftList.visible) leftList.render(gg, mouseX, mouseY, partialTick);
-        if (questTree != null && questTree.visible) questTree.render(gg, mouseX, mouseY, partialTick);
-        for (CategoryWorkspaceTab tab : categoryWorkspaceTabs) {
-            if (tab.visible) tab.render(gg, mouseX, mouseY, partialTick);
-        }
-        if (backButton != null && backButton.visible) backButton.render(gg, mouseX, mouseY, partialTick);
-        if (saveButton != null && saveButton.visible) saveButton.render(gg, mouseX, mouseY, partialTick);
-        if (exportPackButton != null && exportPackButton.visible) exportPackButton.render(gg, mouseX, mouseY, partialTick);
-        if (duplicateButton != null && duplicateButton.visible) duplicateButton.render(gg, mouseX, mouseY, partialTick);
-        if (deleteQuestButton != null && deleteQuestButton.visible) deleteQuestButton.render(gg, mouseX, mouseY, partialTick);
-        renderDeleteHoldProgress(gg);
-        if (questSearchBox != null && questSearchBox.visible) questSearchBox.render(gg, mouseX, mouseY, partialTick);
-        if (createEntryButton != null && createEntryButton.visible) createEntryButton.render(gg, mouseX, mouseY, partialTick);
-        if (createPackButton != null && createPackButton.visible) createPackButton.render(gg, mouseX, mouseY, partialTick);
-        if (importQuestPackButton != null && importQuestPackButton.visible) importQuestPackButton.render(gg, mouseX, mouseY, partialTick);
-        renderIconOverlays(gg);
-        if (!isItemPickerOpen() && leftList != null) leftList.renderHoverTooltipOnTop(gg);
-        if (!isItemPickerOpen()) renderTabTooltip(gg, mouseX, mouseY);
-        renderTypeMenu(gg, mouseX, mouseY);
-        renderDropdownMenu(gg, mouseX, mouseY);
-        renderItemPicker(gg, mouseX, mouseY);
-
-        if (!statusMessage.isBlank()) {
-            int msgW = font.width(statusMessage);
-            int msgX = (this.width - msgW) / 2;
-            gg.drawString(font, statusMessage, msgX, topY + PANEL_H + 8, statusColor, false);
-        }
-        renderSavedState(gg);
-        renderIdSuggestions(gg, mouseX, mouseY);
-        renderUnsavedChangesPopup(gg, mouseX, mouseY);
-        renderPendingEditorTooltip(gg);
-    }
-
-    private void queueEditorTooltip(Component tooltip, int mouseX, int mouseY) {
-        if (tooltip == null || tooltip.getString().isBlank()) return;
-        queueEditorTooltip(List.of(tooltip), mouseX, mouseY);
-    }
-
-    private void queueEditorTooltip(List<Component> tooltip, int mouseX, int mouseY) {
-        if (tooltip == null || tooltip.isEmpty()) return;
-        List<Component> wrapped = new ArrayList<>();
-        for (Component line : tooltip) {
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.function.IntConsumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractButton;
+import net.minecraft.client.gui.components.AbstractSliderButton;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.InputWithModifiers;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.texture.TextureAtlasSprite;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.FormattedCharSequence;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.EmptyBlockGetter;
+import net.minecraft.world.level.ItemLike;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.state.BlockState;
+import net.revilodev.boundless.Config;
+import net.revilodev.boundless.client.QuestCategoryBackgroundRenderer;
+import net.revilodev.boundless.client.QuestMediaRenderer;
+import net.revilodev.boundless.client.QuestPanelBackgroundRenderer;
+import net.revilodev.boundless.client.QuestTextFormatting;
+import net.revilodev.boundless.client.editor.QuestEditorControls;
+import net.revilodev.boundless.client.editor.QuestEditorCustomIcons;
+import net.revilodev.boundless.client.editor.QuestEditorEmojis;
+import net.revilodev.boundless.client.editor.QuestEditorEntryCodec;
+import net.revilodev.boundless.client.editor.QuestEditorEntryTypes;
+import net.revilodev.boundless.client.editor.QuestEditorItemIcons;
+import net.revilodev.boundless.client.editor.QuestEditorItemPickerData;
+import net.revilodev.boundless.client.editor.QuestEditorItemPickerRenderer;
+import net.revilodev.boundless.client.editor.QuestEditorJsonFiles;
+import net.revilodev.boundless.client.editor.QuestEditorModels;
+import net.revilodev.boundless.client.editor.QuestEditorRowControls;
+import net.revilodev.boundless.client.editor.QuestEditorSuggestionRenderer;
+import net.revilodev.boundless.client.editor.QuestEditorTooltips;
+import net.revilodev.boundless.client.editor.QuestEditorTreeWidget;
+import net.revilodev.boundless.client.editor.QuestEditorValidation;
+import net.revilodev.boundless.client.editor.QuestNativeDialogs;
+import net.revilodev.boundless.client.editor.ScaledMultiLineEditBox;
+import net.revilodev.boundless.compat.LevelUpCompat;
+import net.revilodev.boundless.quest.QuestData;
+import net.revilodev.boundless.quest.QuestItemSpec;
+import net.revilodev.boundless.quest.QuestPackStorage;
+
+public final class QuestEditorScreen extends QuestEditor {
+   private static final Identifier LANGUAGE_ICON = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/icons/language.png");
+
+   public QuestEditorScreen(Screen parent) {
+      super(parent);
+   }
+
+   public QuestEditorScreen(Screen parent, QuestData.Quest quest) {
+      super(parent, quest);
+   }
+
+   @Override
+   protected QuestEditorScreen.CategoryWorkspaceTab createCategoryWorkspaceTab(QuestEditorModels.NamedEntry category, int y) {
+      return new QuestEditorScreen.CategoryWorkspaceTab(category, y);
+   }
+
+   @Override
+   protected QuestEditorScreen.LanguageToggleButton createLanguageToggleButton(boolean description) {
+      return new QuestEditorScreen.LanguageToggleButton(description);
+   }
+
+   @Override
+   protected QuestEditorScreen.TranslationRow createTranslationRow(boolean description, String locale) {
+      return new QuestEditorScreen.TranslationRow(description, locale);
+   }
+
+   public void extractBackground(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTick) {
+   }
+
+   public void extractRenderState(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTick) {
+      mouseX = Math.round(mouseX / this.uiScale);
+      mouseY = Math.round(mouseY / this.uiScale);
+      gg.pose().pushMatrix();
+      gg.pose().scale(this.uiScale, this.uiScale);
+      this.pendingEditorTooltip = List.of();
+      this.updateLeftPaneLayout();
+      if (this.editorType != QuestEditorModels.EditorType.PACK_CREATE && this.editorType == QuestEditorModels.EditorType.PACK_OPTIONS) {
+      }
+
+      this.updateDeleteHold(mouseX, mouseY);
+      gg.fill(0, 0, this.width, this.height, -1610612736);
+      QuestPanelBackgroundRenderer.render(gg, PANEL_TEX, this.leftX, this.topY, this.panelWidth, this.panelHeight);
+      QuestPanelBackgroundRenderer.render(gg, PANEL_TEX, this.rightX, this.topY, this.editorPanelWidth, this.panelHeight);
+      this.renderListPackBackground(gg);
+      gg.enableScissor(this.pxRight, this.py, this.pxRight + this.pw, this.py + this.ph);
+      this.renderEditorFields(gg, mouseX, mouseY);
+      gg.disableScissor();
+      this.renderPanelHeader(gg, this.leftX, this.panelHeaderTitle());
+      this.renderSideTabs(gg, mouseX, mouseY);
+      boolean leftVisible = this.leftList != null && this.leftList.visible;
+      boolean treeVisible = this.questTree != null && this.questTree.visible;
+      boolean backVisible = this.backButton != null && this.backButton.visible;
+      boolean saveVisible = this.saveButton != null && this.saveButton.visible;
+      if (this.exportPackButton != null && this.exportPackButton.visible) {
+         boolean exportVisible = true;
+      } else {
+         boolean exportVisible = false;
+      }
+
+      boolean duplicateVisible = this.duplicateButton != null && this.duplicateButton.visible;
+      boolean deleteQuestVisible = this.deleteQuestButton != null && this.deleteQuestButton.visible;
+      boolean questSearchVisible = this.questSearchBox != null && this.questSearchBox.visible;
+      boolean createEntryVisible = this.createEntryButton != null && this.createEntryButton.visible;
+      boolean treeMoveVisible = this.treeMoveButton != null && this.treeMoveButton.visible;
+      boolean treeDeleteVisible = this.treeDeleteButton != null && this.treeDeleteButton.visible;
+      boolean treeConnectorVisible = this.treeConnectorButton != null && this.treeConnectorButton.visible;
+      boolean treeExpandVisible = this.treeExpandButton != null && this.treeExpandButton.visible;
+      if (this.leftList != null) {
+         this.leftList.visible = false;
+      }
+
+      if (this.questTree != null) {
+         this.questTree.visible = false;
+      }
+
+      if (this.backButton != null) {
+         this.backButton.visible = false;
+      }
+
+      if (this.saveButton != null) {
+         this.saveButton.visible = false;
+      }
+
+      if (this.duplicateButton != null) {
+         this.duplicateButton.visible = false;
+      }
+
+      if (this.deleteQuestButton != null) {
+         this.deleteQuestButton.visible = false;
+      }
+
+      if (this.questSearchBox != null) {
+         this.questSearchBox.visible = false;
+      }
+
+      if (this.createEntryButton != null) {
+         this.createEntryButton.visible = false;
+      }
+
+      if (this.treeMoveButton != null) {
+         this.treeMoveButton.visible = false;
+      }
+
+      if (this.treeDeleteButton != null) {
+         this.treeDeleteButton.visible = false;
+      }
+
+      if (this.treeConnectorButton != null) {
+         this.treeConnectorButton.visible = false;
+      }
+
+      if (this.treeExpandButton != null) {
+         this.treeExpandButton.visible = false;
+      }
+
+      gg.enableScissor(this.pxRight, this.py, this.pxRight + this.pw, this.py + this.ph);
+      super.extractRenderState(gg, mouseX, mouseY, partialTick);
+      gg.disableScissor();
+      if (this.leftList != null) {
+         this.leftList.visible = leftVisible;
+      }
+
+      if (this.questTree != null) {
+         this.questTree.visible = treeVisible;
+      }
+
+      if (this.backButton != null) {
+         this.backButton.visible = backVisible;
+      }
+
+      if (this.saveButton != null) {
+         this.saveButton.visible = saveVisible;
+      }
+
+      if (this.duplicateButton != null) {
+         this.duplicateButton.visible = duplicateVisible;
+      }
+
+      if (this.deleteQuestButton != null) {
+         this.deleteQuestButton.visible = deleteQuestVisible;
+      }
+
+      if (this.questSearchBox != null) {
+         this.questSearchBox.visible = questSearchVisible;
+      }
+
+      if (this.createEntryButton != null) {
+         this.createEntryButton.visible = createEntryVisible;
+      }
+
+      if (this.treeMoveButton != null) {
+         this.treeMoveButton.visible = treeMoveVisible;
+      }
+
+      if (this.treeDeleteButton != null) {
+         this.treeDeleteButton.visible = treeDeleteVisible;
+      }
+
+      if (this.treeConnectorButton != null) {
+         this.treeConnectorButton.visible = treeConnectorVisible;
+      }
+
+      if (this.treeExpandButton != null) {
+         this.treeExpandButton.visible = treeExpandVisible;
+      }
+
+      if (this.leftList != null && this.leftList.visible) {
+         this.leftList.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.questTree != null && this.questTree.visible) {
+         this.questTree.setTooltipSuppressed(this.isTreeTooltipCovered(mouseX, mouseY) || this.hasForegroundOverlay());
+         this.questTree.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.treeExpandButton != null && this.treeExpandButton.visible) {
+         this.treeExpandButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      gg.pose().pushMatrix();
+      gg.nextStratum();
+
+      for (QuestEditorScreen.CategoryWorkspaceTab tab : this.categoryWorkspaceTabs) {
+         if (tab.visible) {
+            tab.extractRenderState(gg, mouseX, mouseY, partialTick);
+         }
+      }
+
+      if (this.categoryWorkspaceUpButton != null && this.categoryWorkspaceUpButton.visible) {
+         this.categoryWorkspaceUpButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.categoryWorkspaceDownButton != null && this.categoryWorkspaceDownButton.visible) {
+         this.categoryWorkspaceDownButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.backButton != null && this.backButton.visible) {
+         this.backButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.duplicateButton != null && this.duplicateButton.visible) {
+         this.duplicateButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.deleteQuestButton != null && this.deleteQuestButton.visible) {
+         this.deleteQuestButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      this.renderDeleteHoldProgress(gg);
+      if (this.questSearchBox != null && this.questSearchBox.visible) {
+         this.questSearchBox.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.createEntryButton != null && this.createEntryButton.visible) {
+         this.createEntryButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.treeMoveButton != null && this.treeMoveButton.visible) {
+         this.treeMoveButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.treeDeleteButton != null && this.treeDeleteButton.visible) {
+         this.treeDeleteButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.treeConnectorButton != null && this.treeConnectorButton.visible) {
+         this.treeConnectorButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.createPackButton != null && this.createPackButton.visible) {
+         this.createPackButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.importQuestPackButton != null && this.importQuestPackButton.visible) {
+         this.importQuestPackButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      if (this.saveButton != null && this.saveButton.visible) {
+         this.saveButton.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      gg.pose().popMatrix();
+      this.renderIconOverlays(gg);
+      this.renderTypeMenu(gg, mouseX, mouseY);
+      this.renderDropdownMenu(gg, mouseX, mouseY);
+      this.renderItemPicker(gg, mouseX, mouseY);
+      this.renderEmojiButtonIcon(gg);
+      this.renderEmojiPicker(gg, mouseX, mouseY);
+      if (!this.statusMessage.isBlank()) {
+         int msgW = this.font.width(this.statusMessage);
+         int msgX = (this.width - msgW) / 2;
+         gg.text(this.font, this.statusMessage, msgX, this.topY + this.panelHeight + 8, QuestTextFormatting.opaque(this.statusColor), false);
+      }
+
+      this.renderSavedState(gg);
+      this.renderIdSuggestions(gg, mouseX, mouseY);
+      this.renderUnsavedChangesPopup(gg, mouseX, mouseY);
+      if (!this.hasForegroundOverlay()) {
+         if (this.leftList != null) {
+            this.leftList.renderHoverTooltipOnTop(gg);
+         }
+
+         this.renderTabTooltip(gg, mouseX, mouseY);
+         this.renderPendingEditorTooltip(gg);
+      } else {
+         this.pendingEditorTooltip = List.of();
+      }
+
+      gg.pose().popMatrix();
+   }
+
+   @Override
+   protected void queueEditorTooltip(Component tooltip, int mouseX, int mouseY) {
+      if (tooltip != null && !tooltip.getString().isBlank()) {
+         this.queueEditorTooltip(List.of(tooltip), mouseX, mouseY);
+      }
+   }
+
+   protected void queueEditorTooltip(List<Component> tooltip, int mouseX, int mouseY) {
+      if (tooltip != null && !tooltip.isEmpty()) {
+         List<Component> wrapped = new ArrayList<>();
+
+         for (Component line : tooltip) {
             String remaining = line.getString();
+
             while (!remaining.isBlank()) {
-                String part = font.plainSubstrByWidth(remaining, 160);
-                int split = part.length() < remaining.length() ? part.lastIndexOf(' ') : -1;
-                if (split > 0) part = part.substring(0, split);
-                if (part.isBlank()) part = remaining.substring(0, Math.min(1, remaining.length()));
-                wrapped.add(Component.literal(part));
-                remaining = remaining.substring(part.length()).trim();
+               String part = this.font.plainSubstrByWidth(remaining, 160);
+               int split = part.length() < remaining.length() ? part.lastIndexOf(32) : -1;
+               if (split > 0) {
+                  part = part.substring(0, split);
+               }
+
+               if (part.isBlank()) {
+                  part = remaining.substring(0, Math.min(1, remaining.length()));
+               }
+
+               wrapped.add(Component.literal(part));
+               remaining = remaining.substring(part.length()).trim();
             }
-        }
-        pendingEditorTooltip = wrapped;
-        pendingEditorTooltipX = mouseX;
-        pendingEditorTooltipY = mouseY;
-    }
+         }
 
-    private void renderPendingEditorTooltip(GuiGraphics gg) {
-        if (pendingEditorTooltip == null || pendingEditorTooltip.isEmpty()) return;
-        gg.pose().pushPose();
-        gg.pose().translate(0f, 0f, 650f);
-        gg.renderComponentTooltip(font, pendingEditorTooltip, pendingEditorTooltipX, pendingEditorTooltipY);
-        gg.pose().popPose();
-        pendingEditorTooltip = List.of();
-    }
+         this.pendingEditorTooltip = wrapped;
+         this.pendingEditorTooltipX = mouseX;
+         this.pendingEditorTooltipY = mouseY;
+      }
+   }
 
-    private void updateLeftPaneLayout() {
-        if (leftList != null) {
-            leftList.setBounds(pxLeft, py, pw, listH);
-        }
-        boolean showTree = mode == Mode.QUEST_LIST && isTreePack();
-        if (questTree != null) {
-            questTree.setX(pxLeft);
-            questTree.setY(py);
-            questTree.setWidth(pw);
-            questTree.setHeight(listH);
-            questTree.visible = showTree;
-            questTree.active = showTree;
-        }
-        if (leftList != null) {
-            leftList.visible = !showTree;
-            leftList.active = !showTree;
-        }
-        if (backButton != null) {
-            backButton.setX(leftX - TAB_W + BACK_TAB_X_OFFSET);
-            backButton.setY(topY + PANEL_H - BACK_TAB_H - BACK_TAB_BOTTOM_MARGIN);
-        }
-        int barY = py + ph + (BOTTOM_BAR_H - 20) / 2;
-        if (createPackButton != null) {
-            createPackButton.setX(pxLeft + 2);
-            createPackButton.setY(barY);
-            createPackButton.setWidth(pw - SMALL_BTN_SIZE - SMALL_BTN_GAP - 4);
-            createPackButton.visible = mode == Mode.PACK_LIST;
-            createPackButton.active = mode == Mode.PACK_LIST;
-        }
-        if (importQuestPackButton != null && createPackButton != null) {
-            importQuestPackButton.setX(createPackButton.getX() + createPackButton.getWidth() + 2);
-            importQuestPackButton.setY(createPackButton.getY());
-            importQuestPackButton.visible = mode == Mode.PACK_LIST;
-            importQuestPackButton.active = mode == Mode.PACK_LIST;
-        }
-        boolean createEntryVisible = canCreateEntryInCurrentMode();
-        if (createEntryButton != null) {
-            createEntryButton.setX(pxLeft + 2);
-            createEntryButton.setY(barY);
-            createEntryButton.visible = createEntryVisible;
-            createEntryButton.active = createEntryVisible;
-        }
-        if (questSearchBox != null) {
-            questSearchBox.visible = false;
-            questSearchBox.active = false;
-        }
-        layoutTabButtons();
-    }
+   protected void renderPendingEditorTooltip(GuiGraphicsExtractor gg) {
+      if (this.pendingEditorTooltip != null && !this.pendingEditorTooltip.isEmpty()) {
+         gg.pose().pushMatrix();
+         gg.nextStratum();
+         QuestEditorTooltips.renderComponents(gg, this.font, this.pendingEditorTooltip, this.pendingEditorTooltipX, this.pendingEditorTooltipY);
+         gg.pose().popMatrix();
+         this.pendingEditorTooltip = List.of();
+      }
+   }
 
-    private boolean canCreateEntryInCurrentMode() {
-        return mode == Mode.CATEGORY_LIST || mode == Mode.SUBCATEGORY_LIST || mode == Mode.QUEST_LIST;
-    }
-
-    private void layoutTabButtons() {
-        layoutTabButton(categoriesTabButton, 0, 0);
-        layoutTabButton(subCategoriesTabButton, 0, 0);
-        layoutTabButton(questsTabButton, 0, 0);
-    }
-
-    private void layoutTabButton(EditorTabButton button, int x, int y) {
-        if (button == null) return;
-        button.setX(x);
-        button.setY(y);
-        button.visible = false;
-        button.active = false;
-    }
-
-    private void renderSideTabs(GuiGraphics gg, int mouseX, int mouseY) {
-        if (categoriesTabButton != null && categoriesTabButton.visible) categoriesTabButton.render(gg, mouseX, mouseY, 0f);
-        if (subCategoriesTabButton != null && subCategoriesTabButton.visible) subCategoriesTabButton.render(gg, mouseX, mouseY, 0f);
-        if (questsTabButton != null && questsTabButton.visible) questsTabButton.render(gg, mouseX, mouseY, 0f);
-    }
-
-    private void renderTabTooltip(GuiGraphics gg, int mouseX, int mouseY) {
-        if (categoriesTabButton != null && categoriesTabButton.visible && categoriesTabButton.isMouseOver(mouseX, mouseY)) {
-            gg.renderTooltip(font, Component.literal(categoriesTabButton.tooltip()), mouseX, mouseY);
-            return;
-        }
-        if (subCategoriesTabButton != null && subCategoriesTabButton.visible && subCategoriesTabButton.isMouseOver(mouseX, mouseY)) {
-            gg.renderTooltip(font, Component.literal(subCategoriesTabButton.tooltip()), mouseX, mouseY);
-            return;
-        }
-        if (questsTabButton != null && questsTabButton.visible && questsTabButton.isMouseOver(mouseX, mouseY)) {
-            gg.renderTooltip(font, Component.literal(questsTabButton.tooltip()), mouseX, mouseY);
-            return;
-        }
-        if (importQuestPackButton != null && importQuestPackButton.visible && importQuestPackButton.isMouseOver(mouseX, mouseY)) {
-            gg.renderTooltip(font, tr("tooltip.import_questpacks"), mouseX, mouseY);
-            return;
-        }
-        if (createEntryButton != null && createEntryButton.visible && createEntryButton.isMouseOver(mouseX, mouseY)) {
-            gg.renderTooltip(font, createEntryTooltip(), mouseX, mouseY);
-            return;
-        }
-        if (duplicateButton != null && duplicateButton.visible && duplicateButton.isMouseOver(mouseX, mouseY)) {
-            gg.renderTooltip(font, tr("tooltip.duplicate"), mouseX, mouseY);
-            return;
-        }
-        if (deleteQuestButton != null && deleteQuestButton.visible && deleteQuestButton.isMouseOver(mouseX, mouseY)) {
-            gg.renderTooltip(font, deleteConfirmArmed ? tr("tooltip.hold_delete") : tr("tooltip.delete"), mouseX, mouseY);
-        }
-        if (backButton != null && backButton.visible && backButton.isMouseOver(mouseX, mouseY)) {
-            gg.renderTooltip(font, tr("tooltip.back"), mouseX, mouseY);
-        }
-    }
-
-    private boolean isUnsavedChangesPopupOpen() {
-        return pendingDiscardMode != null && !pendingDiscardEntryId.isBlank();
-    }
-
-    private void renderUnsavedChangesPopup(GuiGraphics gg, int mouseX, int mouseY) {
-        if (!isUnsavedChangesPopupOpen()) return;
-        String message = trs("popup.unsaved_changes");
-        String save = trs("popup.save");
-        String discard = trs("popup.discard");
-        int popupW = Math.max(116, font.width(message) + 22);
-        int popupH = 48;
-        int x = (this.width - popupW) / 2;
-        int y = (this.height - popupH) / 2;
-        gg.pose().pushPose();
-        gg.pose().translate(0, 0, 700);
-        gg.fill(0, 0, this.width, this.height, 0x70000000);
-        renderNineSlice(gg, UNSAVED_POPUP_BG_TEX, x, y, popupW, popupH, UNSAVED_POPUP_TEX_SIZE, UNSAVED_POPUP_TEX_SIZE, UNSAVED_POPUP_SLICE);
-        int messageW = font.width(message);
-        int messageGroupW = UNSAVED_EXCLAMATION_W + UNSAVED_EXCLAMATION_GAP + messageW;
-        int messageX = x + (popupW - messageGroupW) / 2 + UNSAVED_EXCLAMATION_W + UNSAVED_EXCLAMATION_GAP;
-        int iconX = messageX - UNSAVED_EXCLAMATION_GAP - UNSAVED_EXCLAMATION_W;
-        int messageY = y + 10;
-        int iconY = messageY + (font.lineHeight - UNSAVED_EXCLAMATION_H) / 2;
-        gg.blit(UNSAVED_EXCLAMATION_TEX, iconX, iconY, 0, 0, UNSAVED_EXCLAMATION_W, UNSAVED_EXCLAMATION_H, UNSAVED_EXCLAMATION_W, UNSAVED_EXCLAMATION_H);
-        gg.drawString(font, message, messageX, messageY, 0x000000, false);
-
-        int gap = 18;
-        int saveX = x + popupW / 2 - font.width(save) - gap / 2;
-        int discardX = x + popupW / 2 + gap / 2;
-        int actionY = y + 30;
-        int saveColor = isInsideText(mouseX, mouseY, saveX, actionY, save) ? 0x208020 : 0x000000;
-        int discardColor = isInsideText(mouseX, mouseY, discardX, actionY, discard) ? 0xA02020 : 0x000000;
-        gg.drawString(font, save, saveX, actionY, saveColor, false);
-        gg.drawString(font, discard, discardX, actionY, discardColor, false);
-        gg.pose().popPose();
-    }
-
-    private void renderNineSlice(GuiGraphics gg, ResourceLocation texture, int x, int y, int width, int height, int texW, int texH, int slice) {
-        int centerTexW = texW - slice * 2;
-        int centerTexH = texH - slice * 2;
-        int centerW = Math.max(0, width - slice * 2);
-        int centerH = Math.max(0, height - slice * 2);
-
-        gg.blit(texture, x, y, 0, 0, slice, slice, texW, texH);
-        gg.blit(texture, x + slice + centerW, y, texW - slice, 0, slice, slice, texW, texH);
-        gg.blit(texture, x, y + slice + centerH, 0, texH - slice, slice, slice, texW, texH);
-        gg.blit(texture, x + slice + centerW, y + slice + centerH, texW - slice, texH - slice, slice, slice, texW, texH);
-
-        if (centerW > 0) {
-            gg.blit(texture, x + slice, y, centerW, slice, slice, 0, centerTexW, slice, texW, texH);
-            gg.blit(texture, x + slice, y + slice + centerH, centerW, slice, slice, texH - slice, centerTexW, slice, texW, texH);
-        }
-        if (centerH > 0) {
-            gg.blit(texture, x, y + slice, slice, centerH, 0, slice, slice, centerTexH, texW, texH);
-            gg.blit(texture, x + slice + centerW, y + slice, slice, centerH, texW - slice, slice, slice, centerTexH, texW, texH);
-        }
-        if (centerW > 0 && centerH > 0) {
-            gg.blit(texture, x + slice, y + slice, centerW, centerH, slice, slice, centerTexW, centerTexH, texW, texH);
-        }
-    }
-
-    private boolean isInsideText(double mouseX, double mouseY, int x, int y, String text) {
-        return mouseX >= x && mouseX <= x + font.width(text) && mouseY >= y && mouseY <= y + font.lineHeight;
-    }
-
-    private void renderPanelHeader(GuiGraphics gg, int panelX, String title) {
-        String text = safe(title);
-        if (text.isBlank()) return;
-        int textW = font.width(text);
-        int headerW = Math.max(22, textW + 10);
-        int x = panelX + 5;
-        int y = topY - 7;
-        renderThreeSliceHeader(gg, x, y, headerW);
-        gg.drawString(font, text, x + (headerW - textW) / 2, y + 4, 0x404040, false);
-    }
-
-    private void renderThreeSliceHeader(GuiGraphics gg, int x, int y, int width) {
-        int middleW = Math.max(0, width - HEADER_SLICE * 2);
-        gg.blit(HEADER_TEX, x, y, 0, 0, HEADER_SLICE, HEADER_TEX_H, HEADER_TEX_W, HEADER_TEX_H);
-        if (middleW > 0) {
-            for (int i = 0; i < middleW; i++) {
-                gg.blit(HEADER_TEX, x + HEADER_SLICE + i, y, HEADER_SLICE, 0, 1, HEADER_TEX_H, HEADER_TEX_W, HEADER_TEX_H);
+   protected void renderListPackBackground(GuiGraphicsExtractor graphics) {
+      if (this.currentPack != null && !this.isTreePack() && this.isListSearchMode() && this.leftList != null && this.leftList.visible) {
+         String categoryId = this.listBackgroundCategoryId();
+         QuestEditorModels.CategoryData category = categoryId.isBlank() ? null : this.categoryData(categoryId);
+         if (category == null) {
+            List<QuestEditorModels.NamedEntry> categories = this.categoryEntries();
+            if (!categories.isEmpty()) {
+               category = this.categoryData(categories.getFirst().id);
             }
-        }
-        gg.blit(HEADER_TEX, x + HEADER_SLICE + middleW, y, HEADER_TEX_W - HEADER_SLICE, 0, HEADER_SLICE, HEADER_TEX_H, HEADER_TEX_W, HEADER_TEX_H);
-    }
+         }
 
-    private String panelHeaderTitle() {
-        return switch (mode) {
-            case PACK_LIST -> trs("header.quest_packs");
-            case PACK_CREATE -> trs("header.create_pack");
-            case CATEGORY_LIST -> trs("header.categories");
-            case SUBCATEGORY_LIST -> trs("header.subcategories");
-            case QUEST_LIST -> trs("header.quests");
-            case PACK_MENU -> trs("header.quest_packs");
-        };
-    }
+         String background = category == null ? "" : category.background;
+         float tileScale = category == null ? 0.5F : this.parseFloat(category.backgroundTileScale, 0.5F);
+         boolean darkening = category != null && this.parseBool(category.backgroundDarkening, false);
+         float opacity = category == null ? 0.0F : this.parseFloat(category.backgroundDarkeningOpacity, 0.45F);
+         if (this.editorType == QuestEditorModels.EditorType.CATEGORY && this.catIdBox != null && categoryId.equals(this.safe(this.catIdBox.getValue()).trim())
+            )
+          {
+            background = this.encodedCategoryBackground();
+            tileScale = this.catBackgroundScaleSlider == null ? 0.5F : this.catBackgroundScaleSlider.getScale();
+            opacity = this.catBackgroundOpacitySlider == null ? 0.0F : this.catBackgroundOpacitySlider.getOpacity();
+            darkening = opacity > 0.0F;
+         }
 
-    private void renderSavedState(GuiGraphics gg) {
-        if (editorType == EditorType.NONE || saveButton == null || !saveButton.visible) return;
-        String text = hasUnsavedEditorChanges() ? trs("state.unsaved") : trs("state.saved");
-        int color = hasUnsavedEditorChanges() ? 0x7A5A20 : 0x4F7A4F;
-        int textW = font.width(text);
-        int headerW = Math.max(22, textW + 10);
-        int x = pxRight + pw - headerW - 2;
-        int y = py - font.lineHeight - 8;
-        renderThreeSliceHeader(gg, x, y, headerW);
-        gg.drawString(font, text, x + (headerW - textW) / 2, y + 4, color, false);
-    }
+         QuestCategoryBackgroundRenderer.render(
+            graphics, background, darkening, opacity, tileScale, this.leftX + 8, this.topY + 8, this.panelWidth - 17, this.panelHeight - 17
+         );
+      }
+   }
 
-    private void renderIconOverlays(GuiGraphics gg) {
-        int clipLeft = pxRight + 2;
-        int clipRight = pxRight + pw - 2;
-        int clipTop = py;
-        int clipBottom = py + ph;
+   protected String listBackgroundCategoryId() {
+      if (this.editorType == QuestEditorModels.EditorType.CATEGORY && this.catIdBox != null) {
+         return this.safe(this.catIdBox.getValue()).trim();
+      } else if (this.mode == QuestEditorModels.Mode.QUEST_LIST && !this.treeCategoryId.isBlank()) {
+         return this.treeCategoryId;
+      } else if (this.editorType == QuestEditorModels.EditorType.SUBCATEGORY && this.subCategoryBox != null) {
+         return this.dropdownBoxValue(this.subCategoryBox);
+      } else if (this.editorType == QuestEditorModels.EditorType.QUEST && this.questCategoryBox != null) {
+         return this.dropdownBoxValue(this.questCategoryBox);
+      } else if (this.currentPack == null || this.selectedEntryId.isBlank() || "__new__".equals(this.selectedEntryId)) {
+         return "";
+      } else if (this.mode == QuestEditorModels.Mode.CATEGORY_LIST) {
+         return this.selectedEntryId;
+      } else if (this.mode == QuestEditorModels.Mode.SUBCATEGORY_LIST) {
+         QuestEditorModels.SubCategoryData subCategory = QuestEditorJsonFiles.loadSubCategory(this.currentPack, this.selectedEntryId);
+         return subCategory == null ? "" : this.safe(subCategory.category).trim();
+      } else if (this.mode == QuestEditorModels.Mode.QUEST_LIST) {
+         QuestEditorModels.QuestEntryData quest = this.questListIndex().questDataByEntryId.get(this.selectedEntryId);
+         return quest == null ? "" : this.safe(quest.category).trim();
+      } else {
+         return "";
+      }
+   }
 
-        gg.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
-        renderIconOverlay(gg, packIconPathBox);
-        renderIconOverlay(gg, questIconBox);
-        renderIconOverlay(gg, catIconBox);
-        renderIconOverlay(gg, subIconBox);
-        // no extra reward fields
-        gg.disableScissor();
-    }
+   @Override
+   protected void updateLeftPaneLayout() {
+      if (this.leftList != null) {
+         this.leftList.setBounds(this.pxLeft, this.py, this.leftPw, this.listH);
+      }
 
-    private void renderIconOverlay(GuiGraphics gg, EditBox box) {
-        if (box == null || !box.visible) return;
+      boolean showTree = this.mode == QuestEditorModels.Mode.QUEST_LIST && this.isTreePack();
+      if (this.questTree != null) {
+         this.questTree.setX(this.leftX + 8);
+         this.questTree.setY(this.topY + 8);
+         this.questTree.setWidth(this.panelWidth - 17);
+         this.questTree.setHeight(this.panelHeight - 17);
+         this.questTree.visible = showTree;
+         this.questTree.active = showTree;
+         if (this.questTree.tool() != this.treeTool) {
+            this.questTree.setTool(this.treeTool);
+         }
+      }
 
-        ItemStack stack = QuestEditorItemIcons.iconStackFromId(box.getValue());
-        if (!stack.isEmpty()) {
-            int iconX = box.getWidth() <= 20 ? box.getX() + 2 : box.getX() + box.getWidth() - 18;
-            int iconY = box.getY() + (box.getHeight() - 16) / 2;
-            gg.renderItem(stack, iconX, iconY);
-        }
+      if (this.leftList != null) {
+         this.leftList.visible = !showTree;
+         this.leftList.active = !showTree;
+      }
 
-        if (!box.isFocused()) return;
-        String value = box.getValue();
-        if (value == null || value.isBlank()) return;
+      if (this.backButton != null) {
+         this.backButton.setX(this.leftX - 35 + 10);
+         this.backButton.setY(this.topY + this.panelHeight - 17 - 6);
+      }
 
-        String suggestion = suggestionCaches.computeIconSuggestion(value);
-        if (suggestion == null || suggestion.isBlank()) return;
-        String valueLower = value.toLowerCase(Locale.ROOT);
-        String suggestionLower = suggestion.toLowerCase(Locale.ROOT);
-        if (!suggestionLower.startsWith(valueLower)) return;
-        if (suggestion.length() <= value.length()) return;
+      int barY = this.py + this.ph + 2;
+      if (this.saveButton != null) {
+         this.saveButton
+            .setX(
+               this.editorType == QuestEditorModels.EditorType.PACK_CREATE
+                  ? this.pxRight + (this.pw - this.saveButton.getWidth()) / 2
+                  : this.pxRight + this.pw - 68
+            );
+         this.saveButton.setY(barY);
+      }
 
-        String remainder = suggestion.substring(value.length());
-        int textX = box.getX() + 4 + font.width(value);
-        int textY = box.getY() + (box.getHeight() - font.lineHeight) / 2 + 1;
-        gg.drawString(font, remainder, textX, textY, 0x808080, false);
-    }
+      if (this.createPackButton != null) {
+         this.createPackButton.setX(this.pxLeft + 2);
+         this.createPackButton.setY(barY);
+         this.createPackButton.setWidth(this.leftPw - 20 - 4 - 4);
+         this.createPackButton.visible = this.mode == QuestEditorModels.Mode.PACK_LIST;
+         this.createPackButton.active = this.mode == QuestEditorModels.Mode.PACK_LIST;
+      }
 
-    private void renderIdSuggestions(GuiGraphics gg, int mouseX, int mouseY) {
-        updateIdSuggestions();
-        if (activeIdSuggestions.isEmpty()) return;
-        QuestEditorSuggestionRenderer.render(new QuestEditorSuggestionRenderer.RenderRequest(
-                gg,
-                font,
-                activeIdSuggestions,
-                idSuggestionScroll,
-                suggestionBounds(),
-                pxRight + 1,
-                py + 1,
-                pxRight + pw - 1,
-                py + ph - 1
-        ));
-    }
+      if (this.importQuestPackButton != null && this.createPackButton != null) {
+         this.importQuestPackButton.setX(this.createPackButton.getX() + this.createPackButton.getWidth() + 2);
+         this.importQuestPackButton.setY(this.createPackButton.getY());
+         this.importQuestPackButton.visible = this.mode == QuestEditorModels.Mode.PACK_LIST;
+         this.importQuestPackButton.active = this.mode == QuestEditorModels.Mode.PACK_LIST;
+      }
 
-    private void updateIdSuggestions() {
-        EditBox focused = focusedIdSuggestionField();
-        ScaledMultiLineEditBox focusedMulti = focusedMultiIdSuggestionField();
-        if (suppressIdSuggestions || (focused == null && focusedMulti == null)) {
-            clearIdSuggestions();
-            return;
-        }
-        Object source = focused != null ? focused : focusedMulti;
-        String prefix = focused != null
-                ? idSuggestionPrefix(focused).toLowerCase(Locale.ROOT)
-                : multiLineSuggestionPrefix(focusedMulti).toLowerCase(Locale.ROOT);
-        if (!idSuggestionsDirty
-                && Objects.equals(lastIdSuggestionSource, source)
-                && Objects.equals(lastIdSuggestionPrefix, prefix)) {
-            return;
-        }
+      boolean createEntryVisible = this.canCreateEntryInCurrentMode();
+      if (this.createEntryButton != null) {
+         this.createEntryButton.setX(this.isTreePack() ? this.pxLeft + 2 + 20 + 4 : this.pxLeft + 2);
+         this.createEntryButton.setY(barY);
+         this.createEntryButton.visible = createEntryVisible;
+         this.createEntryButton.active = createEntryVisible;
+      }
 
-        idSuggestionField = focused;
-        idSuggestionMultiLineField = focusedMulti;
-        lastIdSuggestionSource = source;
-        lastIdSuggestionPrefix = prefix;
-        idSuggestionsDirty = false;
-        activeIdSuggestions.clear();
+      if (this.treeMoveButton != null) {
+         this.treeMoveButton.setX(this.pxLeft + 2);
+         this.treeMoveButton.setY(barY);
+         this.treeMoveButton.visible = showTree;
+         this.treeMoveButton.active = showTree;
+      }
 
-        List<String> all = focused != null ? idSuggestionValuesForField(focused) : idSuggestionValuesForMultiField(focusedMulti);
-        if (all.isEmpty()) return;
+      if (this.treeDeleteButton != null) {
+         this.treeDeleteButton.setX(this.pxLeft + 2 + 48);
+         this.treeDeleteButton.setY(barY);
+         this.treeDeleteButton.visible = showTree;
+         this.treeDeleteButton.active = showTree;
+      }
 
-        for (String id : all) {
-            if (id == null || id.isBlank()) continue;
-            if (!prefix.isBlank() && !matchesIdPrefix(id, prefix)) continue;
-            activeIdSuggestions.add(id);
-            if (activeIdSuggestions.size() >= ID_SUGGESTION_MAX) break;
-        }
-        idSuggestionScroll = Mth.clamp(idSuggestionScroll, 0, Math.max(0, activeIdSuggestions.size() - ID_SUGGESTION_VISIBLE_ROWS));
-    }
+      if (this.treeConnectorButton != null) {
+         this.treeConnectorButton.setX(this.pxLeft + 2 + 72);
+         this.treeConnectorButton.setY(barY);
+         this.treeConnectorButton.visible = showTree;
+         this.treeConnectorButton.active = showTree;
+      }
 
-    private void clearIdSuggestions() {
-        idSuggestionField = null;
-        idSuggestionMultiLineField = null;
-        lastIdSuggestionSource = null;
-        lastIdSuggestionPrefix = "";
-        idSuggestionsDirty = true;
-        activeIdSuggestions.clear();
-    }
+      if (this.treeExpandButton != null) {
+         this.treeExpandButton.setX(this.questTree.getX() + this.questTree.getWidth() - 40);
+         this.treeExpandButton.setY(this.questTree.getY() + 3);
+         boolean showExpand = showTree && Config.expandTreeToggle();
+         this.treeExpandButton.visible = showExpand;
+         this.treeExpandButton.active = showExpand;
+      }
 
-    private void invalidateIdSuggestions() {
-        idSuggestionsDirty = true;
-    }
+      if (this.originButton != null) {
+         this.originButton.setX(this.pxRight + this.pw - 10 - 2);
+         this.originButton.setTextures(this.questTreeOrigin ? ORIGIN_HOVER_TEX : ORIGIN_TEX, ORIGIN_HOVER_TEX);
+      }
 
-    private EditBox focusedIdSuggestionField() {
-        if (packIconPathBox != null && packIconPathBox.visible && packIconPathBox.isFocused()) return packIconPathBox;
-        if (questIconBox != null && questIconBox.visible && questIconBox.isFocused()) return questIconBox;
-        if (catIconBox != null && catIconBox.visible && catIconBox.isFocused()) return catIconBox;
-        if (subIconBox != null && subIconBox.visible && subIconBox.isFocused()) return subIconBox;
-        if (catDependencyBox != null && catDependencyBox.visible && catDependencyBox.isFocused()) return catDependencyBox;
-        return null;
-    }
+      if (this.questSearchBox != null) {
+         boolean showQuestSearch = this.isListSearchMode() && this.currentPack != null && !this.isTreePack();
+         int searchX = this.pxLeft + 2 + 20 + 4;
+         this.questSearchBox.setX(searchX);
+         this.questSearchBox.setY(barY);
+         this.questSearchBox.setWidth(this.leftPw - 4 - 20 - 4);
+         this.questSearchBox.visible = showQuestSearch;
+         this.questSearchBox.active = showQuestSearch;
+         this.questSearchBox.setHint(tr("search"));
+      }
 
-    private ScaledMultiLineEditBox focusedMultiIdSuggestionField() {
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) {
-            if (box.visible && box.isFocused()) return box;
-        }
-        for (ScaledMultiLineEditBox box : completionEntryBoxes) {
-            if (box.visible && box.isFocused()) return box;
-        }
-        for (ScaledMultiLineEditBox box : rewardEntryBoxes) {
-            if (box.visible && box.isFocused()) return box;
-        }
-        if (questCompletionBox != null && questCompletionBox.visible && questCompletionBox.isFocused()) return questCompletionBox;
-        if (questRewardBox != null && questRewardBox.visible && questRewardBox.isFocused()) return questRewardBox;
-        return null;
-    }
+      this.layoutTabButtons();
+   }
 
-    private String idSuggestionPrefix(EditBox field) {
-        if (field == null) return "";
-        return safe(field.getValue()).trim();
-    }
+   protected boolean canCreateEntryInCurrentMode() {
+      return this.mode == QuestEditorModels.Mode.CATEGORY_LIST
+         || this.mode == QuestEditorModels.Mode.SUBCATEGORY_LIST
+         || this.mode == QuestEditorModels.Mode.QUEST_LIST;
+   }
 
-    private List<String> idSuggestionValuesForField(EditBox field) {
-        if (field == null) return List.of();
-        if (isIconBox(field)) {
-            return suggestionCaches.itemSuggestions();
-        } else if (field == catDependencyBox) {
-            return questSuggestionCache;
-        } else if (field == subCategoryBox || field == questCategoryBox) {
-            return categorySuggestionCache;
-        } else if (field == questSubCategoryBox) {
-            String cat = dropdownBoxValue(questCategoryBox);
-            if (!cat.isBlank()) {
-                List<String> scoped = subCategoryByCategorySuggestion.get(cat.toLowerCase(Locale.ROOT));
-                if (scoped != null && !scoped.isEmpty()) return scoped;
+   protected void layoutTabButtons() {
+      this.layoutTabButton(this.categoriesTabButton, 0, 0);
+      this.layoutTabButton(this.subCategoriesTabButton, 0, 0);
+      this.layoutTabButton(this.questsTabButton, 0, 0);
+   }
+
+   protected boolean isTreeTooltipCovered(int mouseX, int mouseY) {
+      if (!this.isHovered(this.treeMoveButton, mouseX, mouseY)
+         && !this.isHovered(this.createEntryButton, mouseX, mouseY)
+         && !this.isHovered(this.treeDeleteButton, mouseX, mouseY)
+         && !this.isHovered(this.treeConnectorButton, mouseX, mouseY)
+         && !this.isHovered(this.treeExpandButton, mouseX, mouseY)) {
+         for (QuestEditorScreen.CategoryWorkspaceTab tab : this.categoryWorkspaceTabs) {
+            if (this.isHovered(tab, mouseX, mouseY)) {
+               return true;
             }
-            return subCategorySuggestionCache;
-        }
-        return List.of();
-    }
+         }
 
-    private List<String> idSuggestionValuesForMultiField(ScaledMultiLineEditBox field) {
-        if (field == null) return List.of();
-        if (isDependencyEntryField(field)) {
-            return questPackDependencySuggestionCache;
-        }
-        EntryRowKind rowKind = rowKindForField(field);
-        if ((rowKind == EntryRowKind.COMPLETION || rowKind == EntryRowKind.REWARD)
-                && QuestEditorEntryTypes.hasRowBrowser(rowKind, effectiveRowType(rowKind, field))) {
-            return List.of();
-        }
-        MultiLineEntryContext ctx = parseMultiLineEntryContext(field);
-        if (ctx == null) return List.of();
-        if (!ctx.hasTypeSeparator) {
-            return isCompletionEntryField(field)
-                ? (LevelUpCompat.isAvailable()
-                        ? List.of("collect", "submit", "kill", "achieve", "effect", "observe", "check", "biome", "dimension", "xp", "levelup", "field")
-                        : List.of("collect", "submit", "kill", "achieve", "effect", "observe", "check", "biome", "dimension", "xp", "field"))
-                    : (LevelUpCompat.isAvailable()
-                        ? List.of("item", "xp", "levelup", "command", "loot", "advancement", "toast")
-                        : List.of("item", "xp", "command", "loot", "advancement", "toast"));
-        }
-        return switch (ctx.type) {
-            case "collect", "submit", "item" -> suggestionCaches.itemSuggestions();
-            case "kill", "entity" -> suggestionCaches.entitySuggestions();
-            case "effect" -> suggestionCaches.effectSuggestions();
-            case "achieve", "advancement" -> suggestionCaches.advancementSuggestions();
-            case "observe" -> suggestionCaches.observeSuggestions();
-            case "check" -> List.of("understand");
-            case "biome" -> suggestionCaches.biomeSuggestions();
-            case "dimension" -> suggestionCaches.dimensionSuggestions();
-            case "loot", "loottable" -> suggestionCaches.lootTableSuggestions(currentPack);
-            case "xp", "exp" -> List.of("points", "levels");
-            case "levelup" -> LevelUpCompat.isAvailable() ? List.of("xp", "levels") : List.of();
-            case "field", "input" -> List.of("\"expected text\" \"input hint text\"");
-            case "toast" -> List.of("\"Toast title\" \"Toast description\" minecraft:paper");
-            case "icon" -> suggestionCaches.itemSuggestions();
-            default -> List.of();
-        };
-    }
+         return this.isHovered(this.categoryWorkspaceUpButton, mouseX, mouseY) || this.isHovered(this.categoryWorkspaceDownButton, mouseX, mouseY);
+      } else {
+         return true;
+      }
+   }
 
-    private boolean isCompletionEntryField(ScaledMultiLineEditBox field) {
-        return field == questCompletionBox || completionEntryBoxes.contains(field);
-    }
+   protected boolean isHovered(AbstractWidget widget, double mouseX, double mouseY) {
+      return widget != null && widget.visible && widget.isMouseOver(mouseX, mouseY);
+   }
 
-    private boolean isRewardEntryField(ScaledMultiLineEditBox field) {
-        return field == questRewardBox || rewardEntryBoxes.contains(field);
-    }
+   protected void layoutTabButton(QuestEditorRowControls.EditorTabButton button, int x, int y) {
+      if (button != null) {
+         button.setX(x);
+         button.setY(y);
+         button.visible = false;
+         button.active = false;
+      }
+   }
 
-    private boolean isDependencyEntryField(ScaledMultiLineEditBox field) {
-        return field == questDependenciesBox || dependencyEntryBoxes.contains(field);
-    }
+   protected void renderSideTabs(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      if (this.categoriesTabButton != null && this.categoriesTabButton.visible) {
+         this.categoriesTabButton.extractRenderState(gg, mouseX, mouseY, 0.0F);
+      }
 
-    private EntryRowKind rowKindForField(ScaledMultiLineEditBox field) {
-        if (field == null) return null;
-        if (completionEntryBoxes.contains(field)) return EntryRowKind.COMPLETION;
-        if (rewardEntryBoxes.contains(field)) return EntryRowKind.REWARD;
-        if (dependencyEntryBoxes.contains(field)) return EntryRowKind.DEPENDENCY;
-        return null;
-    }
+      if (this.subCategoriesTabButton != null && this.subCategoriesTabButton.visible) {
+         this.subCategoriesTabButton.extractRenderState(gg, mouseX, mouseY, 0.0F);
+      }
 
-    private String multiLineSuggestionPrefix(ScaledMultiLineEditBox field) {
-        if (field == null) return "";
-        if (isDependencyEntryField(field)) {
-            String value = safe(field.getValue());
-            if (value.isEmpty()) return "";
-            int cursor = Math.max(0, Math.min(field.getCursorPosition(), value.length()));
-            int lineStart = cursor <= 0 ? 0 : value.lastIndexOf('\n', Math.max(0, cursor - 1));
-            lineStart = lineStart < 0 ? 0 : lineStart + 1;
-            int lineEnd = value.indexOf('\n', cursor);
-            if (lineEnd < 0) lineEnd = value.length();
-            lineStart = Math.max(0, Math.min(lineStart, value.length()));
-            lineEnd = Math.max(lineStart, Math.min(lineEnd, value.length()));
-            if (lineStart >= value.length()) return "";
-            return value.substring(lineStart, lineEnd).trim().toLowerCase(Locale.ROOT);
-        }
-        MultiLineEntryContext ctx = parseMultiLineEntryContext(field);
-        if (ctx == null) return "";
-        return ctx.hasTypeSeparator ? ctx.idPrefix : ctx.typePrefix;
-    }
+      if (this.questsTabButton != null && this.questsTabButton.visible) {
+         this.questsTabButton.extractRenderState(gg, mouseX, mouseY, 0.0F);
+      }
+   }
 
-    private boolean matchesIdPrefix(String suggestion, String prefix) {
-        if (suggestion == null || prefix == null) return false;
-        String lowSuggestion = suggestion.toLowerCase(Locale.ROOT);
-        String lowPrefix = prefix.toLowerCase(Locale.ROOT);
-        if (lowSuggestion.startsWith(lowPrefix)) return true;
-        int colon = lowSuggestion.indexOf(':');
-        return colon >= 0 && colon + 1 < lowSuggestion.length()
-                && lowSuggestion.substring(colon + 1).startsWith(lowPrefix);
-    }
+   protected void renderTabTooltip(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      boolean directTooltipHovered = this.isHovered(this.categoriesTabButton, mouseX, mouseY)
+         || this.isHovered(this.subCategoriesTabButton, mouseX, mouseY)
+         || this.isHovered(this.questsTabButton, mouseX, mouseY)
+         || this.isHovered(this.importQuestPackButton, mouseX, mouseY)
+         || this.isHovered(this.createEntryButton, mouseX, mouseY)
+         || this.isHovered(this.treeMoveButton, mouseX, mouseY)
+         || this.isHovered(this.treeDeleteButton, mouseX, mouseY)
+         || this.isHovered(this.treeConnectorButton, mouseX, mouseY)
+         || this.isHovered(this.originButton, mouseX, mouseY)
+         || this.isHovered(this.catLayoutSelector, mouseX, mouseY)
+         || this.isHovered(this.duplicateButton, mouseX, mouseY)
+         || this.isHovered(this.deleteQuestButton, mouseX, mouseY)
+         || this.isHovered(this.backButton, mouseX, mouseY);
+      if (directTooltipHovered) {
+         this.pendingEditorTooltip = List.of();
+      }
 
-    private boolean clickIdSuggestion(double mouseX, double mouseY) {
-        SuggestionBounds bounds = suggestionBounds();
-        if (bounds == null || activeIdSuggestions.isEmpty()) return false;
-        if (mouseX < bounds.x || mouseX > bounds.x + bounds.w || mouseY < bounds.y || mouseY > bounds.y + bounds.h) return false;
-        int idx = (int) ((mouseY - bounds.y) / ID_SUGGESTION_ROW_H) + idSuggestionScroll;
-        if (idx < 0 || idx >= activeIdSuggestions.size()) return false;
-        if (idSuggestionField != null) {
-            applyIdSuggestion(idSuggestionField, activeIdSuggestions.get(idx));
-        } else if (idSuggestionMultiLineField != null) {
-            applyMultiLineIdSuggestion(idSuggestionMultiLineField, activeIdSuggestions.get(idx));
-        }
-        return true;
-    }
+      if (this.categoriesTabButton != null && this.categoriesTabButton.visible && this.categoriesTabButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(Component.literal(this.categoriesTabButton.tooltip()), mouseX, mouseY);
+      } else if (this.subCategoriesTabButton != null && this.subCategoriesTabButton.visible && this.subCategoriesTabButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(Component.literal(this.subCategoriesTabButton.tooltip()), mouseX, mouseY);
+      } else if (this.questsTabButton != null && this.questsTabButton.visible && this.questsTabButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(Component.literal(this.questsTabButton.tooltip()), mouseX, mouseY);
+      } else if (this.importQuestPackButton != null && this.importQuestPackButton.visible && this.importQuestPackButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(tr("tooltip.import_questpacks"), mouseX, mouseY);
+      } else if (this.createEntryButton != null && this.createEntryButton.visible && this.createEntryButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(this.createEntryTooltip(), mouseX, mouseY);
+      } else if (this.treeMoveButton != null && this.treeMoveButton.visible && this.treeMoveButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(tr("tooltip.tree_move"), mouseX, mouseY);
+      } else if (this.treeDeleteButton != null && this.treeDeleteButton.visible && this.treeDeleteButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(tr("tooltip.tree_delete"), mouseX, mouseY);
+      } else if (this.treeConnectorButton != null && this.treeConnectorButton.visible && this.treeConnectorButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(tr("tooltip.tree_connect"), mouseX, mouseY);
+      } else if (this.originButton != null && this.originButton.visible && this.originButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(tr(this.questTreeOrigin ? "tooltip.tree_origin_selected" : "tooltip.tree_origin"), mouseX, mouseY);
+      } else if (this.catLayoutSelector != null && this.catLayoutSelector.visible && this.catLayoutSelector.isMouseOver(mouseX, mouseY)) {
+         Component tooltip = this.catLayoutSelector.hoveredTooltip(mouseX, mouseY);
+         if (tooltip != null) {
+            this.queueEditorTooltip(tooltip, mouseX, mouseY);
+         }
+      } else if (this.duplicateButton != null && this.duplicateButton.visible && this.duplicateButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(tr("tooltip.duplicate"), mouseX, mouseY);
+      } else if (this.deleteQuestButton != null && this.deleteQuestButton.visible && this.deleteQuestButton.isMouseOver(mouseX, mouseY)) {
+         this.queueEditorTooltip(this.deleteConfirmArmed ? tr("tooltip.hold_delete") : tr("tooltip.delete"), mouseX, mouseY);
+      } else {
+         if (this.backButton != null && this.backButton.visible && this.backButton.isMouseOver(mouseX, mouseY)) {
+            this.queueEditorTooltip(tr("tooltip.back"), mouseX, mouseY);
+         }
+      }
+   }
 
-    private boolean scrollIdSuggestions(double mouseX, double mouseY, double scrollY) {
-        SuggestionBounds bounds = suggestionBounds();
-        if (bounds == null || activeIdSuggestions.isEmpty()) return false;
-        if (mouseX < bounds.x || mouseX > bounds.x + bounds.w || mouseY < bounds.y || mouseY > bounds.y + bounds.h) return false;
-        int max = Math.max(0, activeIdSuggestions.size() - ID_SUGGESTION_VISIBLE_ROWS);
-        if (max <= 0) return true;
-        int next = idSuggestionScroll - (int) Math.signum(scrollY);
-        idSuggestionScroll = Mth.clamp(next, 0, max);
-        return true;
-    }
+   protected boolean hasForegroundOverlay() {
+      return this.isUnsavedChangesPopupOpen()
+         || this.isItemPickerOpen()
+         || this.popupMenus.hasOpenMenu()
+         || this.emojiPickerOpen
+         || this.suggestionBounds() != null;
+   }
 
-    private SuggestionBounds suggestionBounds() {
-        if ((idSuggestionField == null && idSuggestionMultiLineField == null) || activeIdSuggestions.isEmpty()) return null;
-        int x = idSuggestionField != null ? idSuggestionField.getX() : idSuggestionMultiLineField.getX();
-        int yBase = idSuggestionField != null ? idSuggestionField.getY() + idSuggestionField.getHeight() + 1
-                : idSuggestionMultiLineField.getY() + idSuggestionMultiLineField.getHeight() + 1;
-        int w = idSuggestionField != null ? idSuggestionField.getWidth() : idSuggestionMultiLineField.getWidth();
-        int rows = Math.min(ID_SUGGESTION_VISIBLE_ROWS, activeIdSuggestions.size());
-        int h = rows * ID_SUGGESTION_ROW_H;
-        int panelTop = py + 1;
-        int panelBottom = py + ph - 1;
-        int y = yBase;
-        if (y + h > panelBottom) {
-            int above = (idSuggestionField != null ? idSuggestionField.getY() : idSuggestionMultiLineField.getY()) - h - 1;
+   protected boolean isUnsavedChangesPopupOpen() {
+      return this.pendingTreeDeleteAction != null
+         || this.pendingEditorExit
+         || this.pendingBackNavigation
+         || this.pendingDiscardMode != null && !this.pendingDiscardEntryId.isBlank();
+   }
+
+   protected void renderUnsavedChangesPopup(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      if (this.isUnsavedChangesPopupOpen()) {
+         boolean confirmingTreeDelete = this.pendingTreeDeleteAction != null;
+         String message = confirmingTreeDelete ? this.pendingTreeDeleteMessage : trs("popup.unsaved_changes");
+         String save = confirmingTreeDelete ? "Delete" : trs("popup.save");
+         String discard = confirmingTreeDelete ? "Cancel" : trs("popup.discard");
+         int popupW = Math.max(116, this.font.width(message) + 22);
+         int popupH = 48;
+         int x = (this.width - popupW) / 2;
+         int y = (this.height - popupH) / 2;
+         gg.pose().pushMatrix();
+         gg.nextStratum();
+         gg.fill(0, 0, this.width, this.height, 1879048192);
+         this.renderNineSlice(gg, UNSAVED_POPUP_BG_TEX, x, y, popupW, popupH, 20, 20, 5);
+         int messageW = this.font.width(message);
+         int messageGroupW = 8 + messageW;
+         int messageX = x + (popupW - messageGroupW) / 2 + 4 + 4;
+         int iconX = messageX - 4 - 4;
+         int messageY = y + 10;
+         int iconY = messageY + (9 - 11) / 2;
+         gg.blit(RenderPipelines.GUI_TEXTURED, UNSAVED_EXCLAMATION_TEX, iconX, iconY, 0.0F, 0.0F, 4, 11, 4, 11);
+         gg.text(this.font, message, messageX, messageY, -16777216, false);
+         int gap = 18;
+         int saveX = x + popupW / 2 - this.font.width(save) - gap / 2;
+         int discardX = x + popupW / 2 + gap / 2;
+         int actionY = y + 30;
+         int saveColor = this.isInsideText(mouseX, mouseY, saveX, actionY, save) ? -14647264 : -16777216;
+         int discardColor = this.isInsideText(mouseX, mouseY, discardX, actionY, discard) ? -6283232 : -16777216;
+         gg.text(this.font, save, saveX, actionY, saveColor, false);
+         gg.text(this.font, discard, discardX, actionY, discardColor, false);
+         gg.pose().popMatrix();
+      }
+   }
+
+   protected void renderNineSlice(GuiGraphicsExtractor gg, Identifier texture, int x, int y, int width, int height, int texW, int texH, int slice) {
+      int centerTexW = texW - slice * 2;
+      int centerTexH = texH - slice * 2;
+      int centerW = Math.max(0, width - slice * 2);
+      int centerH = Math.max(0, height - slice * 2);
+      gg.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, slice, slice, texW, texH);
+      gg.blit(RenderPipelines.GUI_TEXTURED, texture, x + slice + centerW, y, texW - slice, 0.0F, slice, slice, texW, texH);
+      gg.blit(RenderPipelines.GUI_TEXTURED, texture, x, y + slice + centerH, 0.0F, texH - slice, slice, slice, texW, texH);
+      gg.blit(RenderPipelines.GUI_TEXTURED, texture, x + slice + centerW, y + slice + centerH, texW - slice, texH - slice, slice, slice, texW, texH);
+      if (centerW > 0) {
+         gg.blit(RenderPipelines.GUI_TEXTURED, texture, x + slice, y, slice, 0.0F, centerW, slice, centerTexW, slice, texW, texH);
+         gg.blit(RenderPipelines.GUI_TEXTURED, texture, x + slice, y + slice + centerH, slice, texH - slice, centerW, slice, centerTexW, slice, texW, texH);
+      }
+
+      if (centerH > 0) {
+         gg.blit(RenderPipelines.GUI_TEXTURED, texture, x, y + slice, 0.0F, slice, slice, centerH, slice, centerTexH, texW, texH);
+         gg.blit(RenderPipelines.GUI_TEXTURED, texture, x + slice + centerW, y + slice, texW - slice, slice, slice, centerH, slice, centerTexH, texW, texH);
+      }
+
+      if (centerW > 0 && centerH > 0) {
+         gg.blit(RenderPipelines.GUI_TEXTURED, texture, x + slice, y + slice, slice, slice, centerW, centerH, centerTexW, centerTexH, texW, texH);
+      }
+   }
+
+   protected boolean isInsideText(double mouseX, double mouseY, int x, int y, String text) {
+      return mouseX >= x && mouseX <= x + this.font.width(text) && mouseY >= y && mouseY <= y + 9;
+   }
+
+   protected void renderPanelHeader(GuiGraphicsExtractor gg, int panelX, String title) {
+      String rawText = this.safe(title);
+      if (!rawText.isBlank()) {
+         Component text = QuestTextFormatting.component(rawText, 4210752);
+         int textW = this.font.width(text);
+         int headerW = Math.max(22, textW + 10);
+         int x = panelX + 5;
+         int y = this.topY - 7;
+         this.renderThreeSliceHeader(gg, x, y, headerW);
+         gg.text(this.font, text, x + (headerW - textW) / 2, y + 4, -12566464, false);
+      }
+   }
+
+   protected void renderThreeSliceHeader(GuiGraphicsExtractor gg, int x, int y, int width) {
+      int middleW = Math.max(0, width - 6);
+      gg.blit(RenderPipelines.GUI_TEXTURED, HEADER_TEX, x, y, 0.0F, 0.0F, 3, 10, 72, 10);
+      if (middleW > 0) {
+         for (int i = 0; i < middleW; i++) {
+            gg.blit(RenderPipelines.GUI_TEXTURED, HEADER_TEX, x + 3 + i, y, 3.0F, 0.0F, 1, 10, 72, 10);
+         }
+      }
+
+      gg.blit(RenderPipelines.GUI_TEXTURED, HEADER_TEX, x + 3 + middleW, y, 69.0F, 0.0F, 3, 10, 72, 10);
+   }
+
+   protected String panelHeaderTitle() {
+      return switch (this.mode) {
+         case PACK_LIST -> trs("header.quest_packs");
+         case PACK_CREATE -> trs("header.create_pack");
+         case CATEGORY_LIST -> trs("header.categories");
+         case SUBCATEGORY_LIST -> trs("header.subcategories");
+         case QUEST_LIST -> {
+            QuestEditorModels.CategoryData category = this.categoryData(this.treeCategoryId);
+            yield category != null && !this.safe(category.name).isBlank() ? category.name : trs("header.categories");
+         }
+         case PACK_MENU -> trs("header.quest_packs");
+      };
+   }
+
+   protected void renderSavedState(GuiGraphicsExtractor gg) {
+      if (this.editorType != QuestEditorModels.EditorType.NONE && this.saveButton != null && this.saveButton.visible) {
+         String text = this.hasUnsavedEditorChanges() ? trs("state.unsaved") : trs("state.saved");
+         int color = this.hasUnsavedEditorChanges() ? -8758752 : -11568561;
+         int textW = this.font.width(text);
+         int headerW = Math.max(22, textW + 10);
+         int x = this.pxRight + this.pw - headerW - 2;
+         int y = this.py - 9 - 8;
+         this.renderThreeSliceHeader(gg, x, y, headerW);
+         gg.text(this.font, text, x + (headerW - textW) / 2, y + 4, color, false);
+      }
+   }
+
+   protected void renderIconOverlays(GuiGraphicsExtractor gg) {
+      int clipLeft = this.pxRight + 2;
+      int clipRight = this.pxRight + this.pw - 2;
+      int clipTop = this.py;
+      int clipBottom = this.py + this.ph;
+      gg.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
+      this.renderIconOverlay(gg, this.packIconPathBox);
+      this.renderIconOverlay(gg, this.questIconBox);
+      this.renderIconOverlay(gg, this.catIconBox);
+      this.renderIconOverlay(gg, this.catBackgroundBox);
+      this.renderIconOverlay(gg, this.subIconBox);
+      gg.disableScissor();
+   }
+
+   protected void renderIconOverlay(GuiGraphicsExtractor gg, EditBox box) {
+      if (box != null && box.visible) {
+         if (box.getWidth() <= 20) {
+            gg.fill(box.getX(), box.getY(), box.getX() + box.getWidth(), box.getY() + box.getHeight(), -8355712);
+            gg.fill(box.getX() + 1, box.getY() + 1, box.getX() + box.getWidth() - 1, box.getY() + box.getHeight() - 1, -16777216);
+         }
+
+         if (box == this.catBackgroundBox) {
+            this.renderCategoryBackgroundPreview(gg, box);
+         } else {
+            if (QuestEditorItemIcons.hasRenderableIcon(box.getValue())) {
+               int iconX = box.getWidth() <= 20 ? box.getX() + 2 : box.getX() + box.getWidth() - 18;
+               int iconY = box.getY() + (box.getHeight() - 16) / 2;
+               QuestEditorItemIcons.renderIcon(gg, box.getValue(), iconX, iconY);
+            }
+
+            if (box.isFocused()) {
+               String value = box.getValue();
+               if (value != null && !value.isBlank()) {
+                  String suggestion = this.suggestionCaches.computeIconSuggestion(value);
+                  if (suggestion != null && !suggestion.isBlank()) {
+                     String valueLower = value.toLowerCase(Locale.ROOT);
+                     String suggestionLower = suggestion.toLowerCase(Locale.ROOT);
+                     if (suggestionLower.startsWith(valueLower)) {
+                        if (suggestion.length() > value.length()) {
+                           String remainder = suggestion.substring(value.length());
+                           int textX = box.getX() + 4 + this.font.width(value);
+                           int textY = box.getY() + (box.getHeight() - 9) / 2 + 1;
+                           gg.text(this.font, remainder, textX, textY, -8355712, false);
+                        }
+                     }
+                  }
+               }
+            }
+         }
+      }
+   }
+
+   protected void renderIdSuggestions(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      this.updateIdSuggestions();
+      if (!this.activeIdSuggestions.isEmpty()) {
+         QuestEditorSuggestionRenderer.render(
+            new QuestEditorSuggestionRenderer.RenderRequest(
+               gg,
+               this.font,
+               this.activeIdSuggestions,
+               this.idSuggestionScroll,
+               this.suggestionBounds(),
+               this.pxRight + 1,
+               this.py + 1,
+               this.pxRight + this.pw - 1,
+               this.py + this.ph - 1
+            )
+         );
+      }
+   }
+
+   protected void updateIdSuggestions() {
+      EditBox focused = this.focusedIdSuggestionField();
+      ScaledMultiLineEditBox focusedMulti = this.focusedMultiIdSuggestionField();
+      if (!this.suppressIdSuggestions && (focused != null || focusedMulti != null)) {
+         Object source = focused != null ? focused : focusedMulti;
+         String prefix = focused != null
+            ? this.idSuggestionPrefix(focused).toLowerCase(Locale.ROOT)
+            : this.multiLineSuggestionPrefix(focusedMulti).toLowerCase(Locale.ROOT);
+         if (this.idSuggestionsDirty || !Objects.equals(this.lastIdSuggestionSource, source) || !Objects.equals(this.lastIdSuggestionPrefix, prefix)) {
+            this.idSuggestionField = focused;
+            this.idSuggestionMultiLineField = focusedMulti;
+            this.lastIdSuggestionSource = source;
+            this.lastIdSuggestionPrefix = prefix;
+            this.idSuggestionsDirty = false;
+            this.activeIdSuggestions.clear();
+            List<String> all = focused != null ? this.idSuggestionValuesForField(focused) : this.idSuggestionValuesForMultiField(focusedMulti);
+            if (!all.isEmpty()) {
+               for (String id : all) {
+                  if (id != null && !id.isBlank() && (prefix.isBlank() || this.matchesIdPrefix(id, prefix))) {
+                     this.activeIdSuggestions.add(id);
+                     if (this.activeIdSuggestions.size() >= 5000) {
+                        break;
+                     }
+                  }
+               }
+
+               this.idSuggestionScroll = Mth.clamp(this.idSuggestionScroll, 0, Math.max(0, this.activeIdSuggestions.size() - 6));
+            }
+         }
+      } else {
+         this.clearIdSuggestions();
+      }
+   }
+
+   protected void clearIdSuggestions() {
+      this.idSuggestionField = null;
+      this.idSuggestionMultiLineField = null;
+      this.lastIdSuggestionSource = null;
+      this.lastIdSuggestionPrefix = "";
+      this.idSuggestionsDirty = true;
+      this.activeIdSuggestions.clear();
+   }
+
+   @Override
+   protected void invalidateIdSuggestions() {
+      this.idSuggestionsDirty = true;
+   }
+
+   protected EditBox focusedIdSuggestionField() {
+      if (this.packIconPathBox != null && this.packIconPathBox.visible && this.packIconPathBox.isFocused()) {
+         return this.packIconPathBox;
+      } else if (this.questIconBox != null && this.questIconBox.visible && this.questIconBox.isFocused()) {
+         return this.questIconBox;
+      } else if (this.catIconBox != null && this.catIconBox.visible && this.catIconBox.isFocused()) {
+         return this.catIconBox;
+      } else if (this.catBackgroundBox != null && this.catBackgroundBox.visible && this.catBackgroundBox.isFocused()) {
+         return this.catBackgroundBox;
+      } else if (this.subIconBox != null && this.subIconBox.visible && this.subIconBox.isFocused()) {
+         return this.subIconBox;
+      } else {
+         return this.catDependencyBox != null && this.catDependencyBox.visible && this.catDependencyBox.isFocused() ? this.catDependencyBox : null;
+      }
+   }
+
+   protected ScaledMultiLineEditBox focusedMultiIdSuggestionField() {
+      for (ScaledMultiLineEditBox box : this.completionEntryBoxes) {
+         if (box.visible && box.isFocused()) {
+            return box;
+         }
+      }
+
+      for (ScaledMultiLineEditBox box : this.rewardEntryBoxes) {
+         if (box.visible && box.isFocused()) {
+            return box;
+         }
+      }
+
+      if (this.questCompletionBox != null && this.questCompletionBox.visible && this.questCompletionBox.isFocused()) {
+         return this.questCompletionBox;
+      } else {
+         return this.questRewardBox != null && this.questRewardBox.visible && this.questRewardBox.isFocused() ? this.questRewardBox : null;
+      }
+   }
+
+   protected String idSuggestionPrefix(EditBox field) {
+      return field == null ? "" : this.safe(field.getValue()).trim();
+   }
+
+   protected List<String> idSuggestionValuesForField(EditBox field) {
+      if (field == null) {
+         return List.of();
+      }
+
+      if (this.isIconBox(field)) {
+         return this.suggestionCaches.itemSuggestions();
+      }
+
+      if (field == this.catDependencyBox) {
+         return this.questSuggestionCache;
+      }
+
+      if (field == this.subCategoryBox || field == this.questCategoryBox) {
+         return this.categorySuggestionCache;
+      }
+
+      if (field == this.questSubCategoryBox) {
+         String cat = this.dropdownBoxValue(this.questCategoryBox);
+         if (!cat.isBlank()) {
+            List<String> scoped = this.subCategoryByCategorySuggestion.get(cat.toLowerCase(Locale.ROOT));
+            if (scoped != null && !scoped.isEmpty()) {
+               return scoped;
+            }
+         }
+
+         return this.subCategorySuggestionCache;
+      } else {
+         return List.of();
+      }
+   }
+
+   protected List<String> idSuggestionValuesForMultiField(ScaledMultiLineEditBox field) {
+      if (field == null) {
+         return List.of();
+      }
+
+      if (this.isDependencyEntryField(field)) {
+         return this.questPackDependencySuggestionCache;
+      }
+
+      QuestEditorModels.EntryRowKind rowKind = this.rowKindForField(field);
+      if ((rowKind == QuestEditorModels.EntryRowKind.COMPLETION || rowKind == QuestEditorModels.EntryRowKind.REWARD)
+         && QuestEditorEntryTypes.hasRowBrowser(rowKind, this.effectiveRowType(rowKind, field))) {
+         return List.of();
+      }
+
+      QuestEditorModels.MultiLineEntryContext ctx = this.parseMultiLineEntryContext(field);
+      if (ctx == null) {
+         return List.of();
+      }
+
+      if (!ctx.hasTypeSeparator) {
+         return this.isCompletionEntryField(field)
+            ? (
+               LevelUpCompat.isAvailable()
+                  ? List.of("collect", "submit", "kill", "achieve", "effect", "observe", "check", "biome", "dimension", "xp", "levelup", "field")
+                  : List.of("collect", "submit", "kill", "achieve", "effect", "observe", "check", "biome", "dimension", "xp", "field")
+            )
+            : (
+               LevelUpCompat.isAvailable()
+                  ? List.of("item", "xp", "levelup", "command", "loot", "advance", "toast")
+                  : List.of("item", "xp", "command", "loot", "advance", "toast")
+            );
+      }
+
+      return switch (ctx.type) {
+         case "collect", "submit", "item" -> this.suggestionCaches.itemSuggestions();
+         case "kill", "entity" -> this.suggestionCaches.entitySuggestions();
+         case "effect" -> this.suggestionCaches.effectSuggestions();
+         case "achieve", "advance", "advancement" -> this.suggestionCaches.advancementSuggestions();
+         case "observe" -> this.suggestionCaches.observeSuggestions();
+         case "check" -> List.of("understand");
+         case "biome" -> this.suggestionCaches.biomeSuggestions();
+         case "dimension" -> this.suggestionCaches.dimensionSuggestions();
+         case "loot", "loottable" -> this.suggestionCaches.lootTableSuggestions(this.currentPack);
+         case "xp", "exp" -> List.of("points", "levels");
+         case "levelup" -> LevelUpCompat.isAvailable() ? List.of("xp", "levels") : List.of();
+         case "field", "input" -> List.of("\"expected text\" \"input hint text\"");
+         case "toast" -> List.of("\"Toast title\" \"Toast description\" minecraft:paper");
+         case "icon" -> this.suggestionCaches.itemSuggestions();
+         default -> List.of();
+      };
+   }
+
+   protected boolean isCompletionEntryField(ScaledMultiLineEditBox field) {
+      return field == this.questCompletionBox || this.completionEntryBoxes.contains(field);
+   }
+
+   protected boolean isRewardEntryField(ScaledMultiLineEditBox field) {
+      return field == this.questRewardBox || this.rewardEntryBoxes.contains(field);
+   }
+
+   protected boolean isDependencyEntryField(ScaledMultiLineEditBox field) {
+      return field == this.questDependenciesBox || this.dependencyEntryBoxes.contains(field);
+   }
+
+   protected QuestEditorModels.EntryRowKind rowKindForField(ScaledMultiLineEditBox field) {
+      if (field == null) {
+         return null;
+      } else if (this.completionEntryBoxes.contains(field)) {
+         return QuestEditorModels.EntryRowKind.COMPLETION;
+      } else if (this.rewardEntryBoxes.contains(field)) {
+         return QuestEditorModels.EntryRowKind.REWARD;
+      } else {
+         return this.dependencyEntryBoxes.contains(field) ? QuestEditorModels.EntryRowKind.DEPENDENCY : null;
+      }
+   }
+
+   protected String multiLineSuggestionPrefix(ScaledMultiLineEditBox field) {
+      if (field == null) {
+         return "";
+      }
+
+      if (this.isDependencyEntryField(field)) {
+         String value = this.safe(field.getValue());
+         if (value.isEmpty()) {
+            return "";
+         }
+
+         int cursor = Math.max(0, Math.min(field.getCursorPosition(), value.length()));
+         int lineStart = cursor <= 0 ? 0 : value.lastIndexOf(10, Math.max(0, cursor - 1));
+         lineStart = lineStart < 0 ? 0 : lineStart + 1;
+         int lineEnd = value.indexOf(10, cursor);
+         if (lineEnd < 0) {
+            lineEnd = value.length();
+         }
+
+         lineStart = Math.max(0, Math.min(lineStart, value.length()));
+         lineEnd = Math.max(lineStart, Math.min(lineEnd, value.length()));
+         return lineStart >= value.length() ? "" : value.substring(lineStart, lineEnd).trim().toLowerCase(Locale.ROOT);
+      } else {
+         QuestEditorModels.MultiLineEntryContext ctx = this.parseMultiLineEntryContext(field);
+         if (ctx == null) {
+            return "";
+         } else {
+            return ctx.hasTypeSeparator ? ctx.idPrefix : ctx.typePrefix;
+         }
+      }
+   }
+
+   protected boolean matchesIdPrefix(String suggestion, String prefix) {
+      if (suggestion != null && prefix != null) {
+         String lowSuggestion = suggestion.toLowerCase(Locale.ROOT);
+         String lowPrefix = prefix.toLowerCase(Locale.ROOT);
+         if (lowSuggestion.startsWith(lowPrefix)) {
+            return true;
+         }
+
+         int colon = lowSuggestion.indexOf(58);
+         return colon >= 0 && colon + 1 < lowSuggestion.length() && lowSuggestion.substring(colon + 1).startsWith(lowPrefix);
+      } else {
+         return false;
+      }
+   }
+
+   protected boolean clickIdSuggestion(double mouseX, double mouseY) {
+      QuestEditorModels.SuggestionBounds bounds = this.suggestionBounds();
+      if (bounds == null || this.activeIdSuggestions.isEmpty()) {
+         return false;
+      }
+
+      if (!(mouseX < bounds.x) && !(mouseX > bounds.x + bounds.w) && !(mouseY < bounds.y) && !(mouseY > bounds.y + bounds.h)) {
+         int idx = (int)((mouseY - bounds.y) / 8.0) + this.idSuggestionScroll;
+         if (idx >= 0 && idx < this.activeIdSuggestions.size()) {
+            if (this.idSuggestionField != null) {
+               this.applyIdSuggestion(this.idSuggestionField, this.activeIdSuggestions.get(idx));
+            } else if (this.idSuggestionMultiLineField != null) {
+               this.applyMultiLineIdSuggestion(this.idSuggestionMultiLineField, this.activeIdSuggestions.get(idx));
+            }
+
+            return true;
+         } else {
+            return false;
+         }
+      } else {
+         return false;
+      }
+   }
+
+   protected boolean scrollIdSuggestions(double mouseX, double mouseY, double scrollY) {
+      QuestEditorModels.SuggestionBounds bounds = this.suggestionBounds();
+      if (bounds == null || this.activeIdSuggestions.isEmpty()) {
+         return false;
+      }
+
+      if (!(mouseX < bounds.x) && !(mouseX > bounds.x + bounds.w) && !(mouseY < bounds.y) && !(mouseY > bounds.y + bounds.h)) {
+         int max = Math.max(0, this.activeIdSuggestions.size() - 6);
+         if (max <= 0) {
+            return true;
+         }
+
+         int next = this.idSuggestionScroll - (int)Math.signum(scrollY);
+         this.idSuggestionScroll = Mth.clamp(next, 0, max);
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   protected QuestEditorModels.SuggestionBounds suggestionBounds() {
+      if ((this.idSuggestionField != null || this.idSuggestionMultiLineField != null) && !this.activeIdSuggestions.isEmpty()) {
+         int x = this.idSuggestionField != null ? this.idSuggestionField.getX() : this.idSuggestionMultiLineField.getX();
+         int yBase = this.idSuggestionField != null
+            ? this.idSuggestionField.getY() + this.idSuggestionField.getHeight() + 1
+            : this.idSuggestionMultiLineField.getY() + this.idSuggestionMultiLineField.getHeight() + 1;
+         int w = this.idSuggestionField != null ? this.idSuggestionField.getWidth() : this.idSuggestionMultiLineField.getWidth();
+         int rows = Math.min(6, this.activeIdSuggestions.size());
+         int h = rows * 8;
+         int panelTop = this.py + 1;
+         int panelBottom = this.py + this.ph - 1;
+         int y = yBase;
+         if (y + h > panelBottom) {
+            int above = (this.idSuggestionField != null ? this.idSuggestionField.getY() : this.idSuggestionMultiLineField.getY()) - h - 1;
             y = Math.max(panelTop, above);
-        }
-        return new SuggestionBounds(x, y, w, Math.min(h, Math.max(0, panelBottom - y)));
-    }
+         }
 
-    private void applyIdSuggestion(EditBox field, String suggestion) {
-        if (field == null || suggestion == null) return;
-        field.setValue(suggestion);
-        field.setCursorPosition(field.getValue().length());
-        field.setHighlightPos(field.getCursorPosition());
-        field.setFocused(true);
-        updateIdSuggestions();
-    }
+         return new QuestEditorModels.SuggestionBounds(x, y, w, Math.min(h, Math.max(0, panelBottom - y)));
+      } else {
+         return null;
+      }
+   }
 
-    private void applyMultiLineIdSuggestion(ScaledMultiLineEditBox field, String suggestion) {
-        if (isDependencyEntryField(field)) {
-            if (field == null || suggestion == null || suggestion.isBlank()) return;
-            String value = safe(field.getValue());
+   protected void applyIdSuggestion(EditBox field, String suggestion) {
+      if (field != null && suggestion != null) {
+         field.setValue(suggestion);
+         field.setCursorPosition(field.getValue().length());
+         field.setHighlightPos(field.getCursorPosition());
+         field.setFocused(true);
+         this.updateIdSuggestions();
+      }
+   }
+
+   protected void applyMultiLineIdSuggestion(ScaledMultiLineEditBox field, String suggestion) {
+      if (this.isDependencyEntryField(field)) {
+         if (field != null && suggestion != null && !suggestion.isBlank()) {
+            String value = this.safe(field.getValue());
             int cursor = Math.max(0, Math.min(field.getCursorPosition(), value.length()));
-            int lineStart = cursor <= 0 ? 0 : value.lastIndexOf('\n', Math.max(0, cursor - 1));
+            int lineStart = cursor <= 0 ? 0 : value.lastIndexOf(10, Math.max(0, cursor - 1));
             lineStart = lineStart < 0 ? 0 : lineStart + 1;
-            int lineEnd = value.indexOf('\n', cursor);
-            if (lineEnd < 0) lineEnd = value.length();
+            int lineEnd = value.indexOf(10, cursor);
+            if (lineEnd < 0) {
+               lineEnd = value.length();
+            }
+
             lineStart = Math.max(0, Math.min(lineStart, value.length()));
             lineEnd = Math.max(lineStart, Math.min(lineEnd, value.length()));
             String next = value.substring(0, lineStart) + suggestion + value.substring(lineEnd);
             field.setValue(next);
             field.setCursorPosition(lineStart + suggestion.length());
             field.setFocused(true);
-            entryRowsDirty = true;
-            syncEntryBackingValues();
-            updateIdSuggestions();
-            return;
-        }
-        MultiLineEntryContext ctx = parseMultiLineEntryContext(field);
-        if (field == null || ctx == null || suggestion == null || suggestion.isBlank()) return;
-        String value = safe(field.getValue());
-        String replacement = suggestion;
-        if (ctx.hasTypeSeparator && field != null) {
-            if (isCompletionEntryField(field) || isRewardEntryField(field)) {
-                if (ctx.type.equals("collect") || ctx.type.equals("submit") || ctx.type.equals("item")
-                        || ctx.type.equals("kill") || ctx.type.equals("entity") || ctx.type.equals("effect")
-                        || ctx.type.equals("achieve") || ctx.type.equals("advancement")
-                        || ctx.type.equals("icon")) {
-                    replacement = QuestEditorEntryCodec.normalizeNamespacedId(suggestion, false);
-                }
-            }
-        }
-        String next;
-        int nextCursor;
-        if (!ctx.hasTypeSeparator) {
-            next = value.substring(0, ctx.typeStart) + replacement + ": " + value.substring(ctx.typeEnd);
-            nextCursor = ctx.typeStart + replacement.length() + 2;
-        } else {
-            next = value.substring(0, ctx.idStart) + replacement + value.substring(ctx.idEnd);
-            nextCursor = ctx.idStart + replacement.length();
-        }
-        field.setValue(next);
-        field.setCursorPosition(nextCursor);
-        field.setFocused(true);
-        entryRowsDirty = true;
-        syncEntryBackingValues();
-        updateIdSuggestions();
-    }
-
-    private MultiLineEntryContext parseMultiLineEntryContext(ScaledMultiLineEditBox field) {
-        if (field == null) return null;
-        try {
-            String value = safe(field.getValue());
-            int cursor = Math.max(0, Math.min(field.getCursorPosition(), value.length()));
-            int lineStart = cursor <= 0 ? 0 : value.lastIndexOf('\n', Math.max(0, cursor - 1));
-            lineStart = lineStart < 0 ? 0 : lineStart + 1;
-            int lineEnd = value.indexOf('\n', cursor);
-            if (lineEnd < 0) lineEnd = value.length();
-            lineStart = Math.max(0, Math.min(lineStart, value.length()));
-            lineEnd = Math.max(lineStart, Math.min(lineEnd, value.length()));
-            String line = value.substring(lineStart, lineEnd);
-            int localCursor = Math.max(0, Math.min(cursor - lineStart, line.length()));
-
-            int firstNonWs = 0;
-            while (firstNonWs < line.length() && Character.isWhitespace(line.charAt(firstNonWs))) firstNonWs++;
-            firstNonWs = Math.max(0, Math.min(firstNonWs, line.length()));
-            int colon = line.indexOf(':');
-            if (colon < 0 || localCursor <= colon) {
-                EntryRowKind rowKind = rowKindForField(field);
-                if (rowKind != null) {
-                    String fixedType = effectiveRowType(rowKind, field);
-                    int idStart = lineStart + firstNonWs;
-                    int idEnd = lineStart + line.length();
-                    int prefixEnd = Math.max(firstNonWs, Math.min(localCursor, line.length()));
-                    String idPrefix = line.substring(firstNonWs, prefixEnd).trim().toLowerCase(Locale.ROOT);
-                    return new MultiLineEntryContext(true, fixedType, "", -1, -1, idStart, idEnd, idPrefix);
-                }
-                int prefixEnd = Math.max(firstNonWs, Math.min(localCursor, line.length()));
-                String typePrefix = line.substring(firstNonWs, prefixEnd).trim().toLowerCase(Locale.ROOT);
-                return new MultiLineEntryContext(false, "", typePrefix, lineStart + firstNonWs, lineStart + prefixEnd, -1, -1, "");
+            this.entryRowsDirty = true;
+            this.syncEntryBackingValues();
+            this.updateIdSuggestions();
+         }
+      } else {
+         QuestEditorModels.MultiLineEntryContext ctx = this.parseMultiLineEntryContext(field);
+         if (field != null && ctx != null && suggestion != null && !suggestion.isBlank()) {
+            String value = this.safe(field.getValue());
+            String replacement = suggestion;
+            if (ctx.hasTypeSeparator
+               && field != null
+               && (this.isCompletionEntryField(field) || this.isRewardEntryField(field))
+               && (
+                  ctx.type.equals("collect")
+                     || ctx.type.equals("submit")
+                     || ctx.type.equals("item")
+                     || ctx.type.equals("kill")
+                     || ctx.type.equals("entity")
+                     || ctx.type.equals("effect")
+                     || ctx.type.equals("achieve")
+                     || ctx.type.equals("advance")
+                     || ctx.type.equals("advancement")
+                     || ctx.type.equals("icon")
+               )) {
+               replacement = QuestEditorEntryCodec.normalizeNamespacedId(suggestion, false);
             }
 
+            String next;
+            int nextCursor;
+            if (!ctx.hasTypeSeparator) {
+               next = value.substring(0, ctx.typeStart) + replacement + ": " + value.substring(ctx.typeEnd);
+               nextCursor = ctx.typeStart + replacement.length() + 2;
+            } else {
+               next = value.substring(0, ctx.idStart) + replacement + value.substring(ctx.idEnd);
+               nextCursor = ctx.idStart + replacement.length();
+            }
+
+            field.setValue(next);
+            field.setCursorPosition(nextCursor);
+            field.setFocused(true);
+            this.entryRowsDirty = true;
+            this.syncEntryBackingValues();
+            this.updateIdSuggestions();
+         }
+      }
+   }
+
+   protected QuestEditorModels.MultiLineEntryContext parseMultiLineEntryContext(ScaledMultiLineEditBox field) {
+      if (field == null) {
+         return null;
+      }
+
+      try {
+         String value = this.safe(field.getValue());
+         int cursor = Math.max(0, Math.min(field.getCursorPosition(), value.length()));
+         int lineStart = cursor <= 0 ? 0 : value.lastIndexOf(10, Math.max(0, cursor - 1));
+         lineStart = lineStart < 0 ? 0 : lineStart + 1;
+         int lineEnd = value.indexOf(10, cursor);
+         if (lineEnd < 0) {
+            lineEnd = value.length();
+         }
+
+         lineStart = Math.max(0, Math.min(lineStart, value.length()));
+         lineEnd = Math.max(lineStart, Math.min(lineEnd, value.length()));
+         String line = value.substring(lineStart, lineEnd);
+         int localCursor = Math.max(0, Math.min(cursor - lineStart, line.length()));
+         int firstNonWs = 0;
+
+         while (firstNonWs < line.length() && Character.isWhitespace(line.charAt(firstNonWs))) {
+            firstNonWs++;
+         }
+
+         firstNonWs = Math.max(0, Math.min(firstNonWs, line.length()));
+         int colon = line.indexOf(58);
+         if (colon >= 0 && localCursor > colon) {
             int safeColon = Math.max(0, Math.min(colon, line.length()));
             int typeStart = Math.min(firstNonWs, safeColon);
             int typeEnd = Math.max(typeStart, safeColon);
             String type = line.substring(typeStart, typeEnd).trim().toLowerCase(Locale.ROOT);
-            if (isRewardEntryField(field) && "command".equals(type)) {
-                String lineLower = line.toLowerCase(Locale.ROOT);
-                int iconKey = lineLower.indexOf("icon:");
-                if (iconKey >= 0) {
-                    int iconStart = iconKey + "icon:".length();
-                    while (iconStart < line.length() && Character.isWhitespace(line.charAt(iconStart))) iconStart++;
-                    int iconEnd = iconStart;
-                    while (iconEnd < line.length()) {
-                        char ch = line.charAt(iconEnd);
-                        if (ch == '|' || Character.isWhitespace(ch)) break;
-                        iconEnd++;
-                    }
-                    if (localCursor >= iconStart && localCursor <= iconEnd) {
-                        int prefixEnd = Math.max(iconStart, Math.min(localCursor, iconEnd));
-                        String idPrefix = line.substring(iconStart, prefixEnd).trim().toLowerCase(Locale.ROOT);
-                        return new MultiLineEntryContext(true, "icon", "", -1, -1,
-                                lineStart + iconStart, lineStart + iconEnd, idPrefix);
-                    }
-                }
+            if (this.isRewardEntryField(field) && "command".equals(type)) {
+               String lineLower = line.toLowerCase(Locale.ROOT);
+               int iconKey = lineLower.indexOf("icon:");
+               if (iconKey >= 0) {
+                  int iconStart = iconKey + "icon:".length();
+
+                  while (iconStart < line.length() && Character.isWhitespace(line.charAt(iconStart))) {
+                     iconStart++;
+                  }
+
+                  int iconEnd;
+                  for (iconEnd = iconStart; iconEnd < line.length(); iconEnd++) {
+                     char ch = line.charAt(iconEnd);
+                     if (ch == '|' || Character.isWhitespace(ch)) {
+                        break;
+                     }
+                  }
+
+                  if (localCursor >= iconStart && localCursor <= iconEnd) {
+                     int prefixEnd = Math.max(iconStart, Math.min(localCursor, iconEnd));
+                     String idPrefix = line.substring(iconStart, prefixEnd).trim().toLowerCase(Locale.ROOT);
+                     return new QuestEditorModels.MultiLineEntryContext(true, "icon", "", -1, -1, lineStart + iconStart, lineStart + iconEnd, idPrefix);
+                  }
+               }
             }
+
             int idStartLocal = Math.min(line.length(), safeColon + 1);
-            while (idStartLocal < line.length() && Character.isWhitespace(line.charAt(idStartLocal))) idStartLocal++;
+
+            while (idStartLocal < line.length() && Character.isWhitespace(line.charAt(idStartLocal))) {
+               idStartLocal++;
+            }
+
             int idEndLocal = idStartLocal;
-            while (idEndLocal < line.length() && !Character.isWhitespace(line.charAt(idEndLocal))) idEndLocal++;
+
+            while (idEndLocal < line.length() && !Character.isWhitespace(line.charAt(idEndLocal))) {
+               idEndLocal++;
+            }
+
             int prefixEnd = Math.max(idStartLocal, Math.min(localCursor, idEndLocal));
             String idPrefix = line.substring(idStartLocal, prefixEnd).trim().toLowerCase(Locale.ROOT);
-            return new MultiLineEntryContext(true, type, "", -1, -1, lineStart + idStartLocal, lineStart + idEndLocal, idPrefix);
-        } catch (RuntimeException ignored) {
-            return null;
-        }
-    }
-
-    private EditBox embeddedIconBoxForDisplayField(AbstractWidget widget) {
-        if (widget == packNameBox) return packIconPathBox;
-        if (widget == catNameBox) return catIconBox;
-        if (widget == subNameBox) return subIconBox;
-        if (widget == questNameBox) return questIconBox;
-        return null;
-    }
-
-    private void renderEditorFields(GuiGraphics gg, int mouseX, int mouseY) {
-        backupRowHitboxes.clear();
-        if (entryRowsDirty) {
-            normalizeEntryRows(EntryRowKind.DEPENDENCY);
-            normalizeEntryRows(EntryRowKind.COMPLETION);
-            normalizeEntryRows(EntryRowKind.REWARD);
-            syncEntryBackingValues();
-            entryRowsDirty = false;
-        }
-        updateEntryRowFocusDisplays(EntryRowKind.COMPLETION);
-        updateEntryRowFocusDisplays(EntryRowKind.REWARD);
-        updateDynamicFieldSizes();
-        updateInvalidFieldStyles();
-        int contentHeight = contentHeight();
-        int maxScroll = Math.max(0, contentHeight - ph);
-        editorScroll = Math.max(0f, Math.min(editorScroll, maxScroll));
-
-        int clipTop = py;
-        int clipBottom = py + ph - 2;
-
-        int yCursor = py - (int) editorScroll;
-        for (FormField field : activeFields) {
-            int labelY = yCursor;
-            int boxY = labelY + font.lineHeight + FIELD_LABEL_GAP;
-            int boxX = pxRight + 2;
-            int widgetWidth = pw - 4;
-            boolean dependencyEntriesField = field.widget == questDependenciesBox;
-            boolean completionEntriesField = field.widget == questCompletionBox;
-            boolean rewardEntriesField = field.widget == questRewardBox;
-            int widgetHeight;
-
-            if (!dependencyEntriesField && !completionEntriesField && !rewardEntriesField) {
-                field.widget.setX(boxX);
-                field.widget.setY(boxY);
-                EditBox embeddedIcon = embeddedIconBoxForDisplayField(field.widget);
-                if (field.widget instanceof EditBox eb) {
-                    if (embeddedIcon != null) {
-                        eb.setX(boxX + 22);
-                        eb.setWidth(Math.max(10, widgetWidth - 22));
-                    } else {
-                        eb.setWidth(widgetWidth);
-                    }
-                } else if (field.widget instanceof ScaledMultiLineEditBox mb) {
-                    mb.setWidth(widgetWidth);
-                } else if (field.widget instanceof ToggleButton tb) {
-                    tb.setSize(TOGGLE_SIZE, TOGGLE_SIZE);
-                } else if (field.widget instanceof PackLayoutSelector selector) {
-                    selector.setWidth(widgetWidth);
-                } else if (field.widget instanceof QuestTreeBackgroundSelector selector) {
-                    selector.setWidth(widgetWidth);
-                }
-            }
-
-            if (dependencyEntriesField || completionEntriesField || rewardEntriesField) {
-                field.widget.visible = false;
-                field.widget.active = false;
-                EntryRowKind rowKind = dependencyEntriesField
-                        ? EntryRowKind.DEPENDENCY
-                        : (rewardEntriesField ? EntryRowKind.REWARD : EntryRowKind.COMPLETION);
-                widgetHeight = layoutEntryRows(rowKind, boxX, boxY, widgetWidth, clipTop, clipBottom);
-            } else if (field.widget == questOptionalToggle) {
-                widgetHeight = renderInlineQuestFlags(gg, mouseX, mouseY, boxX, boxY, widgetWidth, clipTop, clipBottom);
+            return new QuestEditorModels.MultiLineEntryContext(true, type, "", -1, -1, lineStart + idStartLocal, lineStart + idEndLocal, idPrefix);
+         } else {
+            QuestEditorModels.EntryRowKind rowKind = this.rowKindForField(field);
+            if (rowKind != null) {
+               String fixedType = this.effectiveRowType(rowKind, field);
+               int idStart = lineStart + firstNonWs;
+               int idEnd = lineStart + line.length();
+               int prefixEnd = Math.max(firstNonWs, Math.min(localCursor, line.length()));
+               String idPrefix = line.substring(firstNonWs, prefixEnd).trim().toLowerCase(Locale.ROOT);
+               return new QuestEditorModels.MultiLineEntryContext(true, fixedType, "", -1, -1, idStart, idEnd, idPrefix);
             } else {
-                widgetHeight = field.widget.getHeight();
-                boolean inside = boxY + widgetHeight > clipTop && boxY < clipBottom;
-                field.widget.visible = inside;
-                field.widget.active = inside;
-                EditBox embeddedIcon = embeddedIconBoxForDisplayField(field.widget);
-                if (embeddedIcon != null) {
-                    embeddedIcon.setX(boxX);
-                    embeddedIcon.setY(boxY);
-                    embeddedIcon.setWidth(20);
-                    embeddedIcon.visible = inside;
-                    embeddedIcon.active = inside;
-                }
-                if (inside && field.widget instanceof EditBox eb && isDropdownField(eb)) {
-                    boolean hovered = mouseX >= eb.getX() && mouseX <= eb.getX() + eb.getWidth()
-                            && mouseY >= eb.getY() && mouseY <= eb.getY() + eb.getHeight();
-                    boolean selected = isOpenDropdownField(eb);
-                    if (hovered || selected || eb.isFocused()) {
-                        int x0 = eb.getX();
-                        int y0 = eb.getY();
-                        int x1 = x0 + eb.getWidth();
-                        int y1 = y0 + eb.getHeight();
-                        gg.fill(x0, y0, x1, y0 + 1, 0xFFFFFFFF);
-                        gg.fill(x0, y1 - 1, x1, y1, 0xFFFFFFFF);
-                        gg.fill(x0, y0, x0 + 1, y1, 0xFFFFFFFF);
-                        gg.fill(x1 - 1, y0, x1, y1, 0xFFFFFFFF);
-                    }
-                }
+               int prefixEnd = Math.max(firstNonWs, Math.min(localCursor, line.length()));
+               String typePrefix = line.substring(firstNonWs, prefixEnd).trim().toLowerCase(Locale.ROOT);
+               return new QuestEditorModels.MultiLineEntryContext(false, "", typePrefix, lineStart + firstNonWs, lineStart + prefixEnd, -1, -1, "");
             }
-            if (field.widget == questDescriptionBox) {
-                layoutDescriptionFormatterButtons(boxX, labelY, boxY + widgetHeight + FORMAT_BAR_GAP, widgetWidth, clipTop, clipBottom);
+         }
+      } catch (RuntimeException ignored) {
+         return null;
+      }
+   }
+
+   protected EditBox embeddedIconBoxForDisplayField(AbstractWidget widget) {
+      if (widget == this.packNameBox) {
+         return this.packIconPathBox;
+      } else if (widget == this.catNameBox) {
+         return this.catIconBox;
+      } else if (widget == this.subNameBox) {
+         return this.subIconBox;
+      } else {
+         return widget == this.questNameBox ? this.questIconBox : null;
+      }
+   }
+
+   protected void renderEditorFields(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      this.backupRowHitboxes.clear();
+      if (this.catBackgroundModeButton != null) {
+         this.catBackgroundModeButton.visible = false;
+         this.catBackgroundModeButton.active = false;
+      }
+
+      if (this.catBackgroundAssetButton != null) {
+         this.catBackgroundAssetButton.visible = false;
+         this.catBackgroundAssetButton.active = false;
+      }
+
+      if (this.entryRowsDirty) {
+         this.normalizeEntryRows(QuestEditorModels.EntryRowKind.DEPENDENCY);
+         this.normalizeEntryRows(QuestEditorModels.EntryRowKind.COMPLETION);
+         this.normalizeEntryRows(QuestEditorModels.EntryRowKind.REWARD);
+         this.syncEntryBackingValues();
+         this.entryRowsDirty = false;
+      }
+
+      this.updateEntryRowFocusDisplays(QuestEditorModels.EntryRowKind.COMPLETION);
+      this.updateEntryRowFocusDisplays(QuestEditorModels.EntryRowKind.REWARD);
+      this.updateDynamicFieldSizes();
+      this.updateInvalidFieldStyles();
+      int contentHeight = this.contentHeight();
+      int maxScroll = Math.max(0, contentHeight - this.ph);
+      this.editorScroll = Math.max(0.0F, Math.min(this.editorScroll, maxScroll));
+      int clipTop = this.py;
+      int clipBottom = this.py + this.ph - 2;
+      int yCursor = this.py - (int)this.editorScroll;
+      if (this.originButton != null) {
+         int originY = yCursor + 1;
+         this.originButton.setX(this.pxRight + this.pw - 10 - 2);
+         this.originButton.setY(originY);
+         boolean showOrigin = this.editorType == QuestEditorModels.EditorType.QUEST
+            && this.isTreePack()
+            && originY + this.originButton.getHeight() > clipTop
+            && originY < clipBottom;
+         this.originButton.visible = showOrigin;
+         this.originButton.active = showOrigin;
+      }
+
+      for (QuestEditorModels.FormField field : this.activeFields) {
+         int labelY = yCursor;
+         int boxY = labelY + 9 + 2;
+         int boxX = this.pxRight + 2;
+         int widgetWidth = this.pw - 4;
+         boolean dependencyEntriesField = field.widget == this.questDependenciesBox;
+         boolean completionEntriesField = field.widget == this.questCompletionBox;
+         boolean rewardEntriesField = field.widget == this.questRewardBox;
+         if (!dependencyEntriesField && !completionEntriesField && !rewardEntriesField) {
+            field.widget.setX(boxX);
+            field.widget.setY(boxY);
+            EditBox embeddedIcon = this.embeddedIconBoxForDisplayField(field.widget);
+            if (field.widget instanceof EditBox eb) {
+               if (embeddedIcon != null) {
+                  eb.setX(boxX + 22);
+                  eb.setWidth(Math.max(10, widgetWidth - 22));
+               } else if (eb instanceof QuestEditorRowControls.IconPickerBox) {
+                  eb.setWidth(20);
+               } else {
+                  eb.setWidth(widgetWidth);
+               }
+            } else if (field.widget instanceof ScaledMultiLineEditBox mb) {
+               mb.setWidth(widgetWidth);
+            } else if (field.widget instanceof QuestEditorControls.ToggleButton tb) {
+               tb.setSize(20, 20);
+            } else if (field.widget instanceof QuestEditorScreen.CategoryLayoutSelector selector) {
+               selector.setWidth(widgetWidth);
+            } else if (field.widget instanceof QuestEditorScreen.CategorySubCategorySection section) {
+               section.setWidth(widgetWidth);
+            } else if (field.widget instanceof QuestEditorScreen.TreeBackgroundSelector selector) {
+               selector.setWidth(widgetWidth);
+            } else if (field.widget instanceof QuestEditorScreen.BackgroundScaleSlider slider) {
+               slider.setWidth(widgetWidth);
+            } else if (field.widget instanceof QuestEditorScreen.BackgroundOpacitySlider slider) {
+               slider.setWidth(widgetWidth);
+            } else if (field.widget instanceof QuestEditorScreen.FtbImportSection section) {
+               section.setWidth(widgetWidth);
+            } else if (field.widget instanceof QuestEditorScreen.MediaSelector selector) {
+               selector.setWidth(widgetWidth);
+            }
+         }
+
+         int widgetHeight;
+         if (dependencyEntriesField || completionEntriesField || rewardEntriesField) {
+            field.widget.visible = false;
+            field.widget.active = false;
+            QuestEditorModels.EntryRowKind rowKind = dependencyEntriesField
+               ? QuestEditorModels.EntryRowKind.DEPENDENCY
+               : (rewardEntriesField ? QuestEditorModels.EntryRowKind.REWARD : QuestEditorModels.EntryRowKind.COMPLETION);
+            widgetHeight = this.layoutEntryRows(rowKind, boxX, boxY, widgetWidth, clipTop, clipBottom);
+         } else if (field.widget == this.questOptionalToggle) {
+            widgetHeight = this.renderInlineQuestFlags(gg, mouseX, mouseY, boxX, boxY, widgetWidth, clipTop, clipBottom);
+         } else {
+            widgetHeight = field.widget.getHeight();
+            boolean inside = boxY + widgetHeight > clipTop && boxY < clipBottom;
+            field.widget.visible = inside;
+            field.widget.active = inside;
+            if (field.widget == this.ftbImportSection && this.ftbImportRunning) {
+               field.widget.active = false;
             }
 
-            if (labelY + font.lineHeight > clipTop && labelY < clipBottom) {
-                gg.drawString(font, field.displayLabel, pxRight + 2, labelY, 0xFFFFFF, false);
-                String tooltip = tooltipForField(field);
-                if (!tooltip.isBlank()) {
-                    int labelW = font.width(field.displayLabel);
-                    boolean hoverLabel = mouseX >= pxRight + 2 && mouseX <= pxRight + 2 + labelW
-                            && mouseY >= labelY && mouseY <= labelY + font.lineHeight;
-                    boolean hoverWidget = mouseX >= boxX && mouseX <= boxX + (pw - 4)
-                            && mouseY >= boxY && mouseY <= boxY + widgetHeight;
-                    if (!isItemPickerOpen() && (hoverLabel || hoverWidget)) {
-                        queueEditorTooltip(Component.literal(tooltip), mouseX, mouseY);
-                    }
-                }
+            if (field.widget == this.questNameBox || field.widget == this.catNameBox || field.widget == this.subNameBox) {
+               QuestEditorScreen.LanguageToggleButton languageButton = this.questNameLanguageButton;
+               if (languageButton != null) {
+                  languageButton.setPosition(boxX + widgetWidth - 14, boxY);
+                  languageButton.setWidth(14);
+                  languageButton.setHeight(20);
+                  languageButton.visible = Config.multiLanguageQuests() && inside;
+                  languageButton.active = Config.multiLanguageQuests() && inside;
+               }
             }
-            if (dependencyEntriesField) {
-                for (LockToggleButton lockButton : dependencyEntryLockButtons) {
-                    if (lockButton == null || !lockButton.visible) continue;
-                    if (!lockButton.isMouseOver(mouseX, mouseY)) continue;
-                    String lockTooltip = dependencyLockState()
-                            ? "Quest is locked after dependency completed"
-                            : "quest is locked until dependency completed";
-                    if (!isItemPickerOpen()) queueEditorTooltip(Component.literal(lockTooltip), mouseX, mouseY);
-                    break;
-                }
-            }
-            yCursor += font.lineHeight + FIELD_LABEL_GAP + widgetHeight + FIELD_ROW_GAP;
-            if (field.widget == questDescriptionBox) {
-                yCursor += FORMAT_BAR_GAP + FORMAT_BAR_H;
-            }
-            if (editorType == EditorType.PACK_OPTIONS && field.widget == packNameBox && exportPackButton != null) {
-                int exportX = boxX;
-                int exportY = yCursor;
-                exportPackButton.setX(exportX);
-                exportPackButton.setY(exportY);
-                exportPackButton.setWidth(pw - 4);
-                exportPackButton.setHeight(20);
-                exportPackButton.visible = true;
-                exportPackButton.active = true;
-                yCursor += exportPackButton.getHeight() + FIELD_ROW_GAP;
-                renderPackBackups(gg, mouseX, mouseY, yCursor, clipTop, clipBottom);
-            }
-        }
-        renderDependencyRowIcons(gg);
 
-        if (contentHeight > ph) {
-            float ratio = (float) ph / (float) contentHeight;
-            int barH = Math.max(12, (int) (ph * ratio));
-            float scrollRatio = maxScroll <= 0 ? 0f : editorScroll / maxScroll;
-            int barY = py + (int) ((ph - barH) * scrollRatio);
-            gg.fill(pxRight + pw + 4, barY, pxRight + pw + 6, barY + barH, 0xFF808080);
-        }
-    }
-
-    private void renderPackBackups(GuiGraphics gg, int mouseX, int mouseY, int yCursor, int clipTop, int clipBottom) {
-        int x = pxRight + 2;
-        int width = pw - 4;
-        gg.enableScissor(x, clipTop, x + width, clipBottom);
-        if (yCursor + font.lineHeight > clipTop && yCursor < clipBottom) {
-            gg.drawString(font, Component.literal(trs("backup.heading")), x, yCursor, 0xFFFFFF, false);
-        }
-        int rowY = yCursor + font.lineHeight + FIELD_LABEL_GAP;
-        if (packBackups.isEmpty()) {
-            if (rowY + font.lineHeight > clipTop && rowY < clipBottom) {
-                drawScaledText(gg, trs("backup.none"), x + 2, rowY + 1, 0xFF909090, 0.7f);
+            EditBox embeddedIcon = this.embeddedIconBoxForDisplayField(field.widget);
+            if (embeddedIcon != null) {
+               embeddedIcon.setX(boxX);
+               embeddedIcon.setY(boxY);
+               embeddedIcon.setWidth(20);
+               embeddedIcon.visible = inside;
+               embeddedIcon.active = inside;
             }
-            gg.disableScissor();
-            return;
-        }
 
-        for (QuestPackStorage.Snapshot snapshot : packBackups) {
-            boolean visible = rowY + BACKUP_ROW_H > clipTop && rowY < clipBottom;
+            if (field.widget == this.catBackgroundBox && this.catBackgroundModeButton != null && this.catBackgroundAssetButton != null) {
+               int gap = 2;
+               int assetWidth = 38;
+               int modeX = boxX + 20 + gap;
+               int modeWidth = Math.max(28, widgetWidth - 20 - assetWidth - gap * 2);
+               this.catBackgroundModeButton.setPosition(modeX, boxY);
+               this.catBackgroundModeButton.setWidth(modeWidth);
+               this.catBackgroundModeButton.setHeight(20);
+               this.catBackgroundModeButton.setMessage(tr(this.catBackgroundMode.translationKey));
+               this.catBackgroundModeButton.visible = inside;
+               this.catBackgroundModeButton.active = inside;
+               this.catBackgroundAssetButton.setPosition(modeX + modeWidth + gap, boxY);
+               this.catBackgroundAssetButton.setWidth(assetWidth);
+               this.catBackgroundAssetButton.setHeight(20);
+               this.catBackgroundAssetButton.setMessage(tr("browse"));
+               this.catBackgroundAssetButton.visible = inside;
+               this.catBackgroundAssetButton.active = inside;
+            }
+
+            if (inside && field.widget instanceof EditBox eb && this.isDropdownField(eb)) {
+               boolean hovered = mouseX >= eb.getX() && mouseX <= eb.getX() + eb.getWidth() && mouseY >= eb.getY() && mouseY <= eb.getY() + eb.getHeight();
+               boolean selected = this.isOpenDropdownField(eb);
+               if (hovered || selected || eb.isFocused()) {
+                  int x0 = eb.getX();
+                  int y0 = eb.getY();
+                  int x1 = x0 + eb.getWidth();
+                  int y1 = y0 + eb.getHeight();
+                  gg.fill(x0, y0, x1, y0 + 1, -1);
+                  gg.fill(x0, y1 - 1, x1, y1, -1);
+                  gg.fill(x0, y0, x0 + 1, y1, -1);
+                  gg.fill(x1 - 1, y0, x1, y1, -1);
+               }
+            }
+         }
+
+         if (field.widget == this.questDescriptionBox) {
+            this.layoutDescriptionFormatterButtons(boxX, labelY, boxY + widgetHeight + 3, widgetWidth, clipTop, clipBottom);
+         } else if (field.widget == this.catNameBox || field.widget == this.subNameBox) {
+            this.layoutTitleFormatterButtons(boxX, boxY + widgetHeight + 3, widgetWidth, clipTop, clipBottom);
+         }
+
+         int translationHeight = 0;
+         if (field.widget == this.questNameBox || field.widget == this.catNameBox || field.widget == this.subNameBox) {
+            int formatOffset = this.isFocusedTitleField(field.widget) ? 12 : 0;
+            translationHeight = this.layoutTranslationRows(false, boxX, boxY + widgetHeight + formatOffset, widgetWidth, clipTop, clipBottom);
+         } else if (field.widget == this.questDescriptionBox) {
+            translationHeight = this.layoutTranslationRows(true, boxX, boxY + widgetHeight + 3 + 9, widgetWidth, clipTop, clipBottom);
+         }
+
+         if (labelY + 9 > clipTop && labelY < clipBottom) {
+            gg.text(this.font, field.displayLabel, this.pxRight + 2, labelY, -1, false);
+            String tooltip = this.tooltipForField(field);
+            if (!tooltip.isBlank()) {
+               int labelW = this.font.width(field.displayLabel);
+               boolean hoverLabel = mouseX >= this.pxRight + 2 && mouseX <= this.pxRight + 2 + labelW && mouseY >= labelY && mouseY <= labelY + 9;
+               boolean hoverWidget = mouseX >= boxX && mouseX <= boxX + (this.pw - 4) && mouseY >= boxY && mouseY <= boxY + widgetHeight;
+               if (!this.isItemPickerOpen() && (hoverLabel || hoverWidget)) {
+                  this.queueEditorTooltip(Component.literal(tooltip), mouseX, mouseY);
+               }
+            }
+         }
+
+         if (dependencyEntriesField) {
+            for (QuestEditorControls.LockToggleButton lockButton : this.dependencyEntryLockButtons) {
+               if (lockButton != null && lockButton.visible && lockButton.isMouseOver(mouseX, mouseY)) {
+                  if (!this.isItemPickerOpen()) {
+                     this.queueEditorTooltip(tr(this.dependencyLockState() ? "tooltip.dependency_lock_after" : "tooltip.dependency_lock_until"), mouseX, mouseY);
+                  }
+                  break;
+               }
+            }
+         }
+
+         if (!this.isItemPickerOpen()
+            && this.catBackgroundModeButton != null
+            && this.catBackgroundModeButton.visible
+            && this.catBackgroundModeButton.isMouseOver(mouseX, mouseY)) {
+            this.queueEditorTooltip(tr(switch (this.catBackgroundMode) {
+               case TILEABLE -> "tooltip.background_tile_block";
+               case CUSTOM_TILEABLE -> "tooltip.background_tile_asset";
+               case FULL_IMAGE -> "tooltip.background_full_image";
+            }), mouseX, mouseY);
+         } else if (!this.isItemPickerOpen()
+            && this.catBackgroundAssetButton != null
+            && this.catBackgroundAssetButton.visible
+            && this.catBackgroundAssetButton.isMouseOver(mouseX, mouseY)) {
+            this.queueEditorTooltip(
+               tr(
+                  this.catBackgroundMode == QuestEditorScreen.CategoryBackgroundMode.TILEABLE
+                     ? "tooltip.background_choose_block"
+                     : "tooltip.background_choose_asset"
+               ),
+               mouseX,
+               mouseY
+            );
+         }
+
+         yCursor += 9 + 2 + widgetHeight + 6;
+         if (field.widget == this.questDescriptionBox) {
+            yCursor += 12;
+         } else if (this.isFocusedTitleField(field.widget)) {
+            yCursor += 12;
+         }
+
+         yCursor += translationHeight;
+         if (this.editorType == QuestEditorModels.EditorType.PACK_OPTIONS && field.widget == this.packNameBox && this.exportPackButton != null) {
+            int exportX = boxX;
+            int exportY = yCursor;
+            this.exportPackButton.setX(exportX);
+            this.exportPackButton.setY(exportY);
+            this.exportPackButton.setWidth(this.pw - 4);
+            this.exportPackButton.setHeight(20);
+            this.exportPackButton.visible = true;
+            this.exportPackButton.active = true;
+            yCursor += this.exportPackButton.getHeight() + 6;
+            this.renderPackBackups(gg, mouseX, mouseY, yCursor, clipTop, clipBottom);
+         }
+      }
+
+      this.renderDependencyRowIcons(gg);
+      if (contentHeight > this.ph) {
+         float ratio = (float)this.ph / contentHeight;
+         int barH = Math.max(12, (int)(this.ph * ratio));
+         float scrollRatio = maxScroll <= 0 ? 0.0F : this.editorScroll / maxScroll;
+         int barY = this.py + (int)((this.ph - barH) * scrollRatio);
+         gg.fill(this.pxRight + this.pw + 4, barY, this.pxRight + this.pw + 6, barY + barH, -8355712);
+      }
+   }
+
+   protected void renderPackBackups(GuiGraphicsExtractor gg, int mouseX, int mouseY, int yCursor, int clipTop, int clipBottom) {
+      int x = this.pxRight + 2;
+      int width = this.pw - 4;
+      gg.enableScissor(x, clipTop, x + width, clipBottom);
+      if (yCursor + 9 > clipTop && yCursor < clipBottom) {
+         gg.text(this.font, Component.literal(trs("backup.heading")), x, yCursor, -1, false);
+      }
+
+      int rowY = yCursor + 9 + 2;
+      if (this.packBackups.isEmpty()) {
+         if (rowY + 9 > clipTop && rowY < clipBottom) {
+            this.drawScaledText(gg, trs("backup.none"), x + 2, rowY + 1, -7303024, 0.7F);
+         }
+
+         gg.disableScissor();
+      } else {
+         for (QuestPackStorage.Snapshot snapshot : this.packBackups) {
+            boolean visible = rowY + 18 > clipTop && rowY < clipBottom;
             if (visible) {
-                boolean hovered = mouseX >= x && mouseX <= x + width
-                        && mouseY >= Math.max(rowY, clipTop)
-                        && mouseY <= Math.min(rowY + BACKUP_ROW_H, clipBottom);
-                int background = hovered ? 0xFF555555 : 0xFF353535;
-                int border = hovered ? 0xFFFFFFFF : 0xFF858585;
-                gg.fill(x, rowY, x + width, rowY + BACKUP_ROW_H, background);
-                gg.fill(x, rowY, x + width, rowY + 1, border);
-                gg.fill(x, rowY + BACKUP_ROW_H - 1, x + width, rowY + BACKUP_ROW_H, border);
-                gg.fill(x, rowY, x + 1, rowY + BACKUP_ROW_H, border);
-                gg.fill(x + width - 1, rowY, x + width, rowY + BACKUP_ROW_H, border);
-
-                String timestamp = BACKUP_DISPLAY_TIME.format(snapshot.createdAt());
-                drawScaledText(gg, timestamp, x + 4, rowY + 3, 0xFFFFFFFF, 0.65f);
-                String reason = safe(snapshot.reason()).isBlank() ? "backup" : snapshot.reason();
-                drawScaledText(gg, reason, x + 4, rowY + 11, 0xFFAAAAAA, 0.5f);
-                int hitY = Math.max(rowY, clipTop);
-                int hitBottom = Math.min(rowY + BACKUP_ROW_H, clipBottom);
-                backupRowHitboxes.add(new BackupRowHitbox(snapshot, x, hitY, width, hitBottom - hitY));
-                if (hovered) {
-                    queueEditorTooltip(Component.literal(trs("backup.restore_tooltip")), mouseX, mouseY);
-                }
+               boolean hovered = mouseX >= x && mouseX <= x + width && mouseY >= Math.max(rowY, clipTop) && mouseY <= Math.min(rowY + 18, clipBottom);
+               int background = hovered ? -11184811 : -13290187;
+               int border = hovered ? -1 : -8026747;
+               gg.fill(x, rowY, x + width, rowY + 18, background);
+               gg.fill(x, rowY, x + width, rowY + 1, border);
+               gg.fill(x, rowY + 18 - 1, x + width, rowY + 18, border);
+               gg.fill(x, rowY, x + 1, rowY + 18, border);
+               gg.fill(x + width - 1, rowY, x + width, rowY + 18, border);
+               String timestamp = BACKUP_DISPLAY_TIME.format(snapshot.createdAt());
+               this.drawScaledText(gg, timestamp, x + 4, rowY + 3, -1, 0.65F);
+               String reason = this.safe(snapshot.reason()).isBlank() ? "backup" : snapshot.reason();
+               this.drawScaledText(gg, reason, x + 4, rowY + 11, -5592406, 0.5F);
+               int hitY = Math.max(rowY, clipTop);
+               int hitBottom = Math.min(rowY + 18, clipBottom);
+               this.backupRowHitboxes.add(new QuestEditor.BackupRowHitbox(snapshot, x, hitY, width, hitBottom - hitY));
+               if (hovered) {
+                  this.queueEditorTooltip(Component.literal(trs("backup.restore_tooltip")), mouseX, mouseY);
+               }
             }
-            rowY += BACKUP_ROW_H + BACKUP_ROW_GAP;
-        }
-        gg.disableScissor();
-    }
 
-    private void drawScaledText(GuiGraphics gg, String text, int x, int y, int color, float scale) {
-        gg.pose().pushPose();
-        gg.pose().translate(x, y, 0f);
-        gg.pose().scale(scale, scale, 1f);
-        gg.drawString(font, text, 0, 0, color, false);
-        gg.pose().popPose();
-    }
+            rowY += 20;
+         }
 
-    private void renderEntryComponentOverlays(GuiGraphics gg) {
-        int clipLeft = pxRight + 2;
-        int clipRight = pxRight + pw - 2;
-        int clipTop = py;
-        int clipBottom = py + ph;
-        gg.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
-        renderEntryComponentOverlays(gg, completionEntryBoxes);
-        renderEntryComponentOverlays(gg, rewardEntryBoxes);
-        gg.disableScissor();
-    }
+         gg.disableScissor();
+      }
+   }
 
-    private void renderEntryComponentOverlays(GuiGraphics gg, List<ScaledMultiLineEditBox> boxes) {
-        for (ScaledMultiLineEditBox box : boxes) {
-            if (box == null || !box.visible || !box.isFocused()) continue;
-            String components = safe(selectedItemComponentsByBox.get(box)).trim();
-            if (components.isBlank()) continue;
-            String value = safe(box.getValue());
-            int componentX = box.getX() + 3 + Math.round(font.width(value) * ENTRY_INPUT_TEXT_SCALE) + 3;
-            int componentY = box.getY() + 3;
-            gg.pose().pushPose();
-            gg.pose().translate(componentX, componentY, 0f);
-            gg.pose().scale(ENTRY_INPUT_TEXT_SCALE, ENTRY_INPUT_TEXT_SCALE, 1f);
-            gg.drawString(font, components, 0, 0, 0xA0A0A0, false);
-            gg.pose().popPose();
-        }
-    }
+   protected void drawScaledText(GuiGraphicsExtractor gg, String text, int x, int y, int color, float scale) {
+      gg.pose().pushMatrix();
+      gg.pose().translate(x, y);
+      gg.pose().scale(scale, scale);
+      gg.text(this.font, text, 0, 0, QuestTextFormatting.opaque(color), false);
+      gg.pose().popMatrix();
+   }
 
-    @Override
-    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
-        if (scrollTypeMenu(mouseX, mouseY, scrollY)) {
-            return true;
-        }
-        if (scrollDropdownMenu(mouseX, mouseY, scrollY)) {
-            return true;
-        }
-        if (scrollItemPicker(mouseX, mouseY, scrollY)) {
-            return true;
-        }
-        if (scrollIdSuggestions(mouseX, mouseY, scrollY)) {
-            return true;
-        }
-        if (scrollEntryFields(mouseX, mouseY, scrollY)) {
-            return true;
-        }
-        if (mouseX >= pxRight && mouseX <= pxRight + pw && mouseY >= py && mouseY <= py + ph) {
-            int contentHeight = contentHeight();
-            if (contentHeight > ph) {
-                editorScroll = Math.max(0f, Math.min(editorScroll - (float) scrollY * 12f, contentHeight - ph));
-                return true;
+   protected void renderEntryComponentOverlays(GuiGraphicsExtractor gg) {
+      int clipLeft = this.pxRight + 2;
+      int clipRight = this.pxRight + this.pw - 2;
+      int clipTop = this.py;
+      int clipBottom = this.py + this.ph;
+      gg.enableScissor(clipLeft, clipTop, clipRight, clipBottom);
+      this.renderEntryComponentOverlays(gg, this.completionEntryBoxes);
+      this.renderEntryComponentOverlays(gg, this.rewardEntryBoxes);
+      gg.disableScissor();
+   }
+
+   protected void renderEntryComponentOverlays(GuiGraphicsExtractor gg, List<ScaledMultiLineEditBox> boxes) {
+      for (ScaledMultiLineEditBox box : boxes) {
+         if (box != null && box.visible && box.isFocused()) {
+            String components = this.safe(this.selectedItemComponentsByBox.get(box)).trim();
+            if (!components.isBlank()) {
+               String value = this.safe(box.getValue());
+               int componentX = box.getX() + 3 + Math.round(this.font.width(value) * 0.5F) + 3;
+               int componentY = box.getY() + 3;
+               gg.pose().pushMatrix();
+               gg.pose().translate(componentX, componentY);
+               gg.pose().scale(0.5F, 0.5F);
+               gg.text(this.font, components, 0, 0, -6250336, false);
+               gg.pose().popMatrix();
             }
-        }
-        return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
-    }
+         }
+      }
+   }
 
-    private boolean scrollEntryFields(double mouseX, double mouseY, double scrollY) {
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) {
-            if (box != null && box.visible && box.isMouseOver(mouseX, mouseY) && box.mouseScrolled(mouseX, mouseY, 0, scrollY)) return true;
-        }
-        for (ScaledMultiLineEditBox box : completionEntryBoxes) {
-            if (box != null && box.visible && box.isMouseOver(mouseX, mouseY) && box.mouseScrolled(mouseX, mouseY, 0, scrollY)) return true;
-        }
-        for (ScaledMultiLineEditBox box : rewardEntryBoxes) {
-            if (box != null && box.visible && box.isMouseOver(mouseX, mouseY) && box.mouseScrolled(mouseX, mouseY, 0, scrollY)) return true;
-        }
-        return false;
-    }
+   public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+      if (!this.ensureEditorAccess()) {
+         return true;
+      }
 
-    private boolean isInsideSuggestionBox(double mouseX, double mouseY) {
-        SuggestionBounds bounds = suggestionBounds();
-        if (bounds == null) return false;
-        return mouseX >= bounds.x && mouseX <= bounds.x + bounds.w
-                && mouseY >= bounds.y && mouseY <= bounds.y + bounds.h;
-    }
+      mouseX /= this.uiScale;
+      mouseY /= this.uiScale;
+      int categoryStripX = this.leftX - 35 + 4;
+      int categoryStripBottom = this.py + 120 + 27;
+      if (this.mode == QuestEditorModels.Mode.QUEST_LIST
+         && this.isTreePack()
+         && mouseX >= categoryStripX
+         && mouseX < categoryStripX + 35
+         && mouseY >= this.py - 16 - 3
+         && mouseY < categoryStripBottom) {
+         int direction = scrollY > 0.0 ? -1 : (scrollY < 0.0 ? 1 : 0);
+         if (direction != 0) {
+            this.scrollCategoryWorkspace(direction);
+            return true;
+         }
+      }
 
-    private boolean isInsideSuggestionTargetField(double mouseX, double mouseY) {
-        return isInsideBox(packIconPathBox, mouseX, mouseY)
-                || isInsideBox(catIconBox, mouseX, mouseY)
-                || isInsideBox(subIconBox, mouseX, mouseY)
-                || isInsideBox(questIconBox, mouseX, mouseY)
-                || isInsideBox(catDependencyBox, mouseX, mouseY)
-                || isInsideBox(subCategoryBox, mouseX, mouseY)
-                || isInsideBox(questCategoryBox, mouseX, mouseY)
-                || isInsideBox(questSubCategoryBox, mouseX, mouseY)
-                || isInsideMultiBox(questCompletionBox, mouseX, mouseY)
-                || isInsideMultiBox(questRewardBox, mouseX, mouseY)
-                || isInsideMultiBox(questDependenciesBox, mouseX, mouseY)
-                || anyVisibleMultiBoxContains(dependencyEntryBoxes, mouseX, mouseY)
-                || anyVisibleMultiBoxContains(completionEntryBoxes, mouseX, mouseY)
-                || anyVisibleMultiBoxContains(rewardEntryBoxes, mouseX, mouseY);
-    }
+      if (this.scrollTypeMenu(mouseX, mouseY, scrollY)) {
+         return true;
+      }
 
-    private boolean isInsideBox(EditBox box, double mouseX, double mouseY) {
-        return box != null && box.visible
-                && mouseX >= box.getX() && mouseX <= box.getX() + box.getWidth()
-                && mouseY >= box.getY() && mouseY <= box.getY() + box.getHeight();
-    }
+      if (this.scrollDropdownMenu(mouseX, mouseY, scrollY)) {
+         return true;
+      }
 
-    private EditBox clickedVisibleIconBox(double mouseX, double mouseY) {
-        EditBox[] boxes = {packIconPathBox, catIconBox, subIconBox, questIconBox};
-        for (EditBox box : boxes) {
-            if (isInsideBox(box, mouseX, mouseY)) return box;
-        }
-        return null;
-    }
+      if (this.scrollItemPicker(mouseX, mouseY, scrollY)) {
+         return true;
+      }
 
-    private boolean isInsideMultiBox(ScaledMultiLineEditBox box, double mouseX, double mouseY) {
-        return box != null && box.visible
-                && mouseX >= box.getX() && mouseX <= box.getX() + box.getWidth()
-                && mouseY >= box.getY() && mouseY <= box.getY() + box.getHeight();
-    }
+      if (this.scrollIdSuggestions(mouseX, mouseY, scrollY)) {
+         return true;
+      }
 
-    private boolean anyVisibleMultiBoxContains(List<ScaledMultiLineEditBox> boxes, double mouseX, double mouseY) {
-        if (boxes == null || boxes.isEmpty()) return false;
-        for (ScaledMultiLineEditBox box : boxes) {
-            if (isInsideMultiBox(box, mouseX, mouseY)) return true;
-        }
-        return false;
-    }
+      if (this.scrollEntryFields(mouseX, mouseY, scrollY)) {
+         return true;
+      }
 
-    private int contentHeight() {
-        int total = 0;
-        for (FormField field : activeFields) {
-            total += font.lineHeight + FIELD_LABEL_GAP + fieldHeight(field) + FIELD_ROW_GAP;
-            if (editorType == EditorType.PACK_OPTIONS && field.widget == packNameBox) {
-                total += 20 + FIELD_ROW_GAP;
-                total += backupSectionHeight();
+      if (mouseX >= this.pxRight && mouseX <= this.pxRight + this.pw && mouseY >= this.py && mouseY <= this.py + this.ph) {
+         int contentHeight = this.contentHeight();
+         if (contentHeight > this.ph) {
+            this.editorScroll = Math.max(0.0F, Math.min(this.editorScroll - (float)scrollY * 12.0F, contentHeight - this.ph));
+            return true;
+         }
+      }
+
+      return super.mouseScrolled(mouseX, mouseY, scrollX, scrollY);
+   }
+
+   protected boolean scrollEntryFields(double mouseX, double mouseY, double scrollY) {
+      for (ScaledMultiLineEditBox box : this.dependencyEntryBoxes) {
+         if (box != null && box.visible && box.isMouseOver(mouseX, mouseY) && box.mouseScrolled(mouseX, mouseY, 0.0, scrollY)) {
+            return true;
+         }
+      }
+
+      for (ScaledMultiLineEditBox box : this.completionEntryBoxes) {
+         if (box != null && box.visible && box.isMouseOver(mouseX, mouseY) && box.mouseScrolled(mouseX, mouseY, 0.0, scrollY)) {
+            return true;
+         }
+      }
+
+      for (ScaledMultiLineEditBox box : this.rewardEntryBoxes) {
+         if (box != null && box.visible && box.isMouseOver(mouseX, mouseY) && box.mouseScrolled(mouseX, mouseY, 0.0, scrollY)) {
+            return true;
+         }
+      }
+
+      for (QuestEditorScreen.TranslationRow row : this.questNameTranslationRows) {
+         if (row.box.visible && row.box.isMouseOver(mouseX, mouseY) && row.box.mouseScrolled(mouseX, mouseY, 0.0, scrollY)) {
+            return true;
+         }
+      }
+
+      for (QuestEditorScreen.TranslationRow row : this.questDescriptionTranslationRows) {
+         if (row.box.visible && row.box.isMouseOver(mouseX, mouseY) && row.box.mouseScrolled(mouseX, mouseY, 0.0, scrollY)) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   protected boolean isInsideSuggestionBox(double mouseX, double mouseY) {
+      QuestEditorModels.SuggestionBounds bounds = this.suggestionBounds();
+      return bounds == null ? false : mouseX >= bounds.x && mouseX <= bounds.x + bounds.w && mouseY >= bounds.y && mouseY <= bounds.y + bounds.h;
+   }
+
+   protected boolean isInsideSuggestionTargetField(double mouseX, double mouseY) {
+      return this.isInsideBox(this.packIconPathBox, mouseX, mouseY)
+         || this.isInsideBox(this.catIconBox, mouseX, mouseY)
+         || this.isInsideBox(this.subIconBox, mouseX, mouseY)
+         || this.isInsideBox(this.questIconBox, mouseX, mouseY)
+         || this.isInsideBox(this.catBackgroundBox, mouseX, mouseY)
+         || this.isInsideBox(this.catDependencyBox, mouseX, mouseY)
+         || this.isInsideBox(this.subCategoryBox, mouseX, mouseY)
+         || this.isInsideBox(this.questCategoryBox, mouseX, mouseY)
+         || this.isInsideBox(this.questSubCategoryBox, mouseX, mouseY)
+         || this.isInsideMultiBox(this.questCompletionBox, mouseX, mouseY)
+         || this.isInsideMultiBox(this.questRewardBox, mouseX, mouseY)
+         || this.isInsideMultiBox(this.questDependenciesBox, mouseX, mouseY)
+         || this.anyVisibleMultiBoxContains(this.dependencyEntryBoxes, mouseX, mouseY)
+         || this.anyVisibleMultiBoxContains(this.completionEntryBoxes, mouseX, mouseY)
+         || this.anyVisibleMultiBoxContains(this.rewardEntryBoxes, mouseX, mouseY)
+         || this.translationRowContains(this.questNameTranslationRows, mouseX, mouseY)
+         || this.translationRowContains(this.questDescriptionTranslationRows, mouseX, mouseY);
+   }
+
+   protected boolean translationRowContains(List<QuestEditorScreen.TranslationRow> rows, double mouseX, double mouseY) {
+      for (QuestEditorScreen.TranslationRow row : rows) {
+         if (this.isInsideMultiBox(row.box, mouseX, mouseY)) {
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   protected boolean isInsideBox(EditBox box, double mouseX, double mouseY) {
+      return box != null
+         && box.visible
+         && mouseX >= box.getX()
+         && mouseX <= box.getX() + box.getWidth()
+         && mouseY >= box.getY()
+         && mouseY <= box.getY() + box.getHeight();
+   }
+
+   protected EditBox clickedVisibleIconBox(double mouseX, double mouseY) {
+      EditBox[] boxes = new EditBox[]{this.packIconPathBox, this.catIconBox, this.catBackgroundBox, this.subIconBox, this.questIconBox};
+
+      for (EditBox box : boxes) {
+         if (this.isInsideBox(box, mouseX, mouseY)) {
+            return box;
+         }
+      }
+
+      return null;
+   }
+
+   protected boolean isInsideMultiBox(ScaledMultiLineEditBox box, double mouseX, double mouseY) {
+      return box != null
+         && box.visible
+         && mouseX >= box.getX()
+         && mouseX <= box.getX() + box.getWidth()
+         && mouseY >= box.getY()
+         && mouseY <= box.getY() + box.getHeight();
+   }
+
+   protected boolean anyVisibleMultiBoxContains(List<ScaledMultiLineEditBox> boxes, double mouseX, double mouseY) {
+      if (boxes != null && !boxes.isEmpty()) {
+         for (ScaledMultiLineEditBox box : boxes) {
+            if (this.isInsideMultiBox(box, mouseX, mouseY)) {
+               return true;
             }
-        }
-        return total;
-    }
+         }
 
-    private int backupSectionHeight() {
-        int rowsHeight = packBackups.isEmpty()
-                ? font.lineHeight
-                : packBackups.size() * (BACKUP_ROW_H + BACKUP_ROW_GAP) - BACKUP_ROW_GAP;
-        return font.lineHeight + FIELD_LABEL_GAP + rowsHeight + FIELD_ROW_GAP;
-    }
+         return false;
+      } else {
+         return false;
+      }
+   }
 
-    private int fieldHeight(FormField field) {
-        if (field == null || field.widget == null) return 0;
-        if (field.widget == questDependenciesBox) return entryRowsHeight(EntryRowKind.DEPENDENCY);
-        if (field.widget == questCompletionBox) return entryRowsHeight(EntryRowKind.COMPLETION);
-        if (field.widget == questRewardBox) return entryRowsHeight(EntryRowKind.REWARD);
-        if (field.widget == questOptionalToggle) return TOGGLE_SIZE + INLINE_FLAG_LABEL_H + 3;
-        if (field.widget instanceof ScaledMultiLineEditBox mb) {
-            int baseHeight = computeMultilineHeight(mb, BOX_H_TALL);
-            if (field.widget == questDescriptionBox) {
-                return baseHeight + FORMAT_BAR_GAP + FORMAT_BAR_H;
-            }
-            return baseHeight;
-        }
-        return field.widget.getHeight();
-    }
+   protected int contentHeight() {
+      int total = 0;
 
-    private void updateDynamicFieldSizes() {
-        for (FormField field : activeFields) {
-            if (field.widget == questDependenciesBox || field.widget == questCompletionBox || field.widget == questRewardBox) continue;
-            if (field.widget instanceof ScaledMultiLineEditBox mb) {
-                mb.setWidth(pw - 4);
-                mb.setHeight(computeMultilineHeight(mb, BOX_H_TALL));
-            }
-        }
-    }
+      for (QuestEditorModels.FormField field : this.activeFields) {
+         total += 9 + 2 + this.fieldHeight(field) + 6;
+         if (this.editorType == QuestEditorModels.EditorType.PACK_OPTIONS && field.widget == this.packNameBox) {
+            total += 26;
+            total += this.backupSectionHeight();
+         }
+      }
 
-    private void updateInvalidFieldStyles() {
-        ValidationSnapshot snapshot = currentValidationSnapshot();
-        setIdFieldColor(questIdBox, snapshot.invalidQuestId);
-        setIdFieldColor(questNameBox, snapshot.invalidQuestName);
-        setIdFieldColor(catDependencyBox, snapshot.invalidCategoryDependency);
-        setIdFieldColor(subCategoryBox, snapshot.invalidParentCategory);
-        setIdFieldColor(questCategoryBox, snapshot.invalidQuestCategory);
-        setIdFieldColor(questSubCategoryBox, snapshot.invalidQuestSubCategory);
-        setEntryRowsColor(EntryRowKind.DEPENDENCY, snapshot.invalidQuestDependencies);
-        setEntryRowsColor(EntryRowKind.COMPLETION, snapshot.invalidCompletionEntries);
-        setEntryRowsColor(EntryRowKind.REWARD, snapshot.invalidRewardEntries);
-    }
+      return total;
+   }
 
-    private ValidationSnapshot currentValidationSnapshot() {
-        ValidationRequest request = new ValidationRequest();
-        request.previousSnapshot = validationSnapshot;
-        request.editorType = editorType;
-        request.hasCurrentPack = currentPack != null;
-        request.packName = currentPack == null ? "" : currentPack.name;
-        request.editingPathString = safe(editingPath == null ? "" : editingPath.toString());
-        request.editingPath = editingPath;
-        request.questId = safe(questIdBox == null ? "" : questIdBox.getValue()).trim();
-        request.questName = safe(questNameBox == null ? "" : questNameBox.getValue()).trim();
-        request.categoryDependency = safe(catDependencyBox == null ? "" : catDependencyBox.getValue()).trim();
-        request.parentCategory = dropdownBoxValue(subCategoryBox);
-        request.questCategory = dropdownBoxValue(questCategoryBox);
-        request.questSubCategory = dropdownBoxValue(questSubCategoryBox);
-        request.parentQuestCategory = dropdownBoxValue(questCategoryBox);
-        request.dependencyRaw = entryRowsToRaw(EntryRowKind.DEPENDENCY);
-        request.completionRaw = entryRowsToRaw(EntryRowKind.COMPLETION).trim();
-        request.rewardRaw = entryRowsToRaw(EntryRowKind.REWARD).trim();
-        request.categoryIdCache = categoryIdCache;
-        request.subCategoryIdCache = subCategoryIdCache;
-        request.questIdCache = questIdCache;
-        request.questPackDependencySuggestionCache = questPackDependencySuggestionCache;
-        request.questEntries = cachedQuestEntriesOrLoad();
-        request.errorHandler = this::setError;
-        validationSnapshot = QuestEditorValidation.currentSnapshot(request);
-        return validationSnapshot;
-    }
+   protected int backupSectionHeight() {
+      int rowsHeight = this.packBackups.isEmpty() ? 9 : this.packBackups.size() * 20 - 2;
+      return 9 + 2 + rowsHeight + 6;
+   }
 
-    private void setIdFieldColor(EditBox box, boolean invalid) {
-        if (box == null) return;
-        if (isDropdownField(box)) {
-            applyDropdownTextColor(box, invalid);
-            return;
-        }
-        box.setTextColor(invalid ? INVALID_INPUT_TEXT_COLOR : DEFAULT_INPUT_TEXT_COLOR);
-    }
+   protected int fieldHeight(QuestEditorModels.FormField field) {
+      if (field == null || field.widget == null) {
+         return 0;
+      } else if (field.widget == this.questDependenciesBox) {
+         return this.entryRowsHeight(QuestEditorModels.EntryRowKind.DEPENDENCY);
+      } else if (field.widget == this.questCompletionBox) {
+         return this.entryRowsHeight(QuestEditorModels.EntryRowKind.COMPLETION);
+      } else if (field.widget == this.questRewardBox) {
+         return this.entryRowsHeight(QuestEditorModels.EntryRowKind.REWARD);
+      } else if (field.widget == this.questNameBox || field.widget == this.catNameBox || field.widget == this.subNameBox) {
+         int formatHeight = this.isFocusedTitleField(field.widget) ? 12 : 0;
+         return field.widget.getHeight() + formatHeight + this.translationRowsHeight(false);
+      } else if (field.widget == this.questOptionalToggle) {
+         return 31;
+      } else if (field.widget instanceof ScaledMultiLineEditBox mb) {
+         int baseHeight = this.computeMultilineHeight(mb, 30);
+         return field.widget == this.questDescriptionBox ? baseHeight + 3 + 9 + this.translationRowsHeight(true) : baseHeight;
+      } else {
+         return field.widget.getHeight();
+      }
+   }
 
-    private void applyDropdownTextColor(EditBox box, boolean invalid) {
-        if (box == null) return;
-        int color = invalid ? INVALID_INPUT_TEXT_COLOR : DROPDOWN_INPUT_TEXT_COLOR;
-        box.setTextColor(color);
-        box.setTextColorUneditable(color);
-    }
+   protected void updateDynamicFieldSizes() {
+      for (QuestEditorModels.FormField field : this.activeFields) {
+         if (field.widget != this.questDependenciesBox
+            && field.widget != this.questCompletionBox
+            && field.widget != this.questRewardBox
+            && field.widget instanceof ScaledMultiLineEditBox mb) {
+            mb.setWidth(this.pw - 4);
+            mb.setHeight(this.computeMultilineHeight(mb, 30));
+         }
+      }
+   }
 
-    private void setJsonFieldColor(ScaledMultiLineEditBox box, boolean invalid) {
-        if (box == null) return;
-        box.setTextColor(invalid ? INVALID_INPUT_TEXT_COLOR : DEFAULT_INPUT_TEXT_COLOR);
-    }
+   protected void updateInvalidFieldStyles() {
+      QuestEditorModels.ValidationSnapshot snapshot = this.currentValidationSnapshot();
+      this.setIdFieldColor(this.questIdBox, snapshot.invalidQuestId);
+      this.setIdFieldColor(this.questNameBox, snapshot.invalidQuestName);
+      this.setIdFieldColor(this.catDependencyBox, snapshot.invalidCategoryDependency);
+      this.setIdFieldColor(this.subCategoryBox, snapshot.invalidParentCategory);
+      this.setIdFieldColor(this.questCategoryBox, snapshot.invalidQuestCategory);
+      this.setIdFieldColor(this.questSubCategoryBox, snapshot.invalidQuestSubCategory);
+      this.setEntryRowsColor(QuestEditorModels.EntryRowKind.DEPENDENCY, snapshot.invalidQuestDependencies);
+      this.setEntryRowsColor(QuestEditorModels.EntryRowKind.COMPLETION, snapshot.invalidCompletionEntries);
+      this.setEntryRowsColor(QuestEditorModels.EntryRowKind.REWARD, snapshot.invalidRewardEntries);
+   }
 
-    private String tooltipForField(FormField field) {
-        if (field == null || field.widget == null) return "";
-        if (field.widget == questIdBox && isInvalidQuestIdField()) {
-            return isDuplicateQuestId(safe(questIdBox.getValue()).trim()) ? "Quest ID already exists" : "Quest ID required";
-        }
-        if (field.widget == questNameBox && isInvalidQuestNameField()) return "Quest name required";
-        if (field.widget == catDependencyBox && isInvalidCategoryDependency()) return "Invalid quest ID";
-        if (field.widget == subCategoryBox && isInvalidParentCategory()) return INVALID_ID_TOOLTIP;
-        if (field.widget == questCategoryBox && isInvalidQuestCategory()) {
-            return dropdownBoxValue(questCategoryBox).isBlank() ? "Quest category required" : INVALID_ID_TOOLTIP;
-        }
-        if (field.widget == questSubCategoryBox && isInvalidQuestSubCategory()) return INVALID_ID_TOOLTIP;
-        if (field.widget == questDependenciesBox && isInvalidQuestDependencies()) return INVALID_ID_TOOLTIP;
-        return field.tooltip == null ? "" : field.tooltip;
-    }
+   protected QuestEditorModels.ValidationSnapshot currentValidationSnapshot() {
+      QuestEditorValidation.ValidationRequest request = new QuestEditorValidation.ValidationRequest();
+      request.previousSnapshot = this.validationSnapshot;
+      request.editorType = this.editorType;
+      request.hasCurrentPack = this.currentPack != null;
+      request.packName = this.currentPack == null ? "" : this.currentPack.name;
+      request.editingPathString = this.safe(this.editingPath == null ? "" : this.editingPath.toString());
+      request.editingPath = this.editingPath;
+      request.questId = this.safe(this.questIdBox == null ? "" : this.questIdBox.getValue()).trim();
+      request.questName = this.safe(this.questNameBox == null ? "" : this.questNameBox.getValue()).trim();
+      request.categoryDependency = this.safe(this.catDependencyBox == null ? "" : this.catDependencyBox.getValue()).trim();
+      request.parentCategory = this.dropdownBoxValue(this.subCategoryBox);
+      request.questCategory = this.dropdownBoxValue(this.questCategoryBox);
+      request.questSubCategory = this.dropdownBoxValue(this.questSubCategoryBox);
+      request.parentQuestCategory = this.dropdownBoxValue(this.questCategoryBox);
+      request.dependencyRaw = this.entryRowsToRaw(QuestEditorModels.EntryRowKind.DEPENDENCY);
+      request.completionRaw = this.entryRowsToRaw(QuestEditorModels.EntryRowKind.COMPLETION).trim();
+      request.rewardRaw = this.entryRowsToRaw(QuestEditorModels.EntryRowKind.REWARD).trim();
+      request.categoryIdCache = this.categoryIdCache;
+      request.subCategoryIdCache = this.subCategoryIdCache;
+      request.questIdCache = this.questIdCache;
+      request.questPackDependencySuggestionCache = this.questPackDependencySuggestionCache;
+      request.invalidQuestIdOverride = this.editorType == QuestEditorModels.EditorType.QUEST
+         && (request.questId.isBlank() || this.isDuplicateQuestId(request.questId));
+      request.questEntries = List.of();
+      request.errorHandler = this::setError;
+      this.validationSnapshot = QuestEditorValidation.currentSnapshot(request);
+      return this.validationSnapshot;
+   }
 
-    private boolean isInvalidQuestIdField() {
-        if (editorType != EditorType.QUEST) return false;
-        String questId = safe(questIdBox == null ? "" : questIdBox.getValue()).trim();
-        return questId.isBlank() || isDuplicateQuestId(questId);
-    }
+   protected void setIdFieldColor(EditBox box, boolean invalid) {
+      if (box != null) {
+         if (this.isDropdownField(box)) {
+            this.applyDropdownTextColor(box, invalid);
+         } else {
+            box.setTextColor(invalid ? -49088 : -2039584);
+         }
+      }
+   }
 
-    private boolean isInvalidQuestNameField() {
-        if (editorType != EditorType.QUEST) return false;
-        return safe(questNameBox == null ? "" : questNameBox.getValue()).trim().isBlank();
-    }
+   @Override
+   protected void applyDropdownTextColor(EditBox box, boolean invalid) {
+      if (box != null) {
+         int color = invalid ? -49088 : -1;
+         box.setTextColor(color);
+         box.setTextColorUneditable(color);
+      }
+   }
 
-    private int renderInlineQuestFlags(GuiGraphics gg, int mouseX, int mouseY, int x, int y, int width, int clipTop, int clipBottom) {
-        ToggleButton[] toggles = new ToggleButton[] { questOptionalToggle, questRepeatableToggle, questAutoCompleteToggle, questHiddenUnderDependencyToggle };
-        String[] titles = new String[] { "Optional", "Repeatable", "Redeem", "Hidden" };
-        String[][] tooltips = new String[][] {
-                { "Optional", "Players can skip this quest without blocking progression." },
-                { "Repeatable", "Players can restart this quest after claiming it." },
-                { "Redeem", "Automatically claims this quest when it becomes ready." },
-                { "Hidden Under Dependency", "Keeps this quest hidden until its dependencies are met." }
-        };
-        int segmentGap = 3;
-        int segmentWidth = Math.max(20, (width - segmentGap * 3) / 4);
-        int totalHeight = TOGGLE_SIZE + INLINE_FLAG_LABEL_H + 3;
-        boolean inside = y + totalHeight > clipTop && y < clipBottom;
-        for (int i = 0; i < toggles.length; i++) {
-            ToggleButton toggle = toggles[i];
-            if (toggle == null) continue;
+   protected void setJsonFieldColor(ScaledMultiLineEditBox box, boolean invalid) {
+      if (box != null) {
+         box.setTextColor(invalid ? -49088 : -2039584);
+      }
+   }
+
+   protected String tooltipForField(QuestEditorModels.FormField field) {
+      if (field == null || field.widget == null) {
+         return "";
+      } else if (field.widget == this.questIdBox && this.isInvalidQuestIdField()) {
+         return trs(this.isDuplicateQuestId(this.safe(this.questIdBox.getValue()).trim()) ? "error.quest_id_exists" : "error.quest_id_required");
+      } else if (field.widget == this.questNameBox && this.isInvalidQuestNameField()) {
+         return trs("error.quest_name_required");
+      } else if (field.widget == this.catDependencyBox && this.isInvalidCategoryDependency()) {
+         return trs("error.invalid_quest_id");
+      } else if (field.widget == this.subCategoryBox && this.isInvalidParentCategory()) {
+         return trs("error.invalid_id");
+      } else if (field.widget == this.questCategoryBox && this.isInvalidQuestCategory()) {
+         return this.dropdownBoxValue(this.questCategoryBox).isBlank() ? trs("error.quest_category_required") : trs("error.invalid_id");
+      } else if (field.widget == this.questSubCategoryBox && this.isInvalidQuestSubCategory()) {
+         return trs("error.invalid_id");
+      } else if (field.widget == this.questDependenciesBox && this.isInvalidQuestDependencies()) {
+         return trs("error.invalid_id");
+      } else {
+         return field.tooltip == null ? "" : field.tooltip;
+      }
+   }
+
+   protected boolean isInvalidQuestIdField() {
+      if (this.editorType != QuestEditorModels.EditorType.QUEST) {
+         return false;
+      }
+
+      String questId = this.safe(this.questIdBox == null ? "" : this.questIdBox.getValue()).trim();
+      return questId.isBlank() || this.isDuplicateQuestId(questId);
+   }
+
+   protected boolean isInvalidQuestNameField() {
+      return this.editorType != QuestEditorModels.EditorType.QUEST
+         ? false
+         : this.safe(this.questNameBox == null ? "" : this.questNameBox.getValue()).trim().isBlank();
+   }
+
+   protected int renderInlineQuestFlags(GuiGraphicsExtractor gg, int mouseX, int mouseY, int x, int y, int width, int clipTop, int clipBottom) {
+      QuestEditorControls.ToggleButton[] toggles = new QuestEditorControls.ToggleButton[]{
+         this.questOptionalToggle, this.questRepeatableToggle, this.questAutoCompleteToggle, this.questHiddenUnderDependencyToggle
+      };
+      String[] titles = new String[]{trs("flag.optional"), trs("flag.repeatable"), trs("flag.redeem"), trs("flag.hidden")};
+      String[][] tooltips = new String[][]{
+         {trs("flag.optional"), trs("tooltip.flag_optional")},
+         {trs("flag.repeatable"), trs("tooltip.flag_repeatable")},
+         {trs("flag.redeem"), trs("tooltip.flag_redeem")},
+         {trs("flag.hidden_dependency"), trs("tooltip.flag_hidden")}
+      };
+      int segmentGap = 3;
+      int segmentWidth = Math.max(20, (width - segmentGap * 3) / 4);
+      int totalHeight = 31;
+      boolean inside = y + totalHeight > clipTop && y < clipBottom;
+
+      for (int i = 0; i < toggles.length; i++) {
+         QuestEditorControls.ToggleButton toggle = toggles[i];
+         if (toggle != null) {
             int segmentX = x + i * (segmentWidth + segmentGap);
-            int toggleX = segmentX + (segmentWidth - TOGGLE_SIZE) / 2;
-            int toggleY = y + INLINE_FLAG_LABEL_H + 3;
+            int toggleX = segmentX + (segmentWidth - 20) / 2;
+            int toggleY = y + 8 + 3;
             toggle.setX(toggleX);
             toggle.setY(toggleY);
-            toggle.setSize(TOGGLE_SIZE, TOGGLE_SIZE);
+            toggle.setSize(20, 20);
             toggle.visible = inside;
             toggle.active = inside;
-
-            if (inside && y + INLINE_FLAG_LABEL_H > clipTop && y < clipBottom) {
-                float scale = 0.55f;
-                int maxUnscaledWidth = Math.max(1, (int) Math.floor(segmentWidth / scale));
-                String clippedTitle = font.plainSubstrByWidth(titles[i], maxUnscaledWidth);
-                int labelW = (int) Math.ceil(font.width(clippedTitle) * scale);
-                gg.enableScissor(pxRight + 2, clipTop, pxRight + pw - 2, clipBottom);
-                gg.pose().pushPose();
-                gg.pose().scale(scale, scale, 1f);
-                float inv = 1f / scale;
-                gg.drawString(font, clippedTitle, (int) ((segmentX + (segmentWidth - labelW) / 2) * inv), (int) (y * inv), 0xFFFFFF, false);
-                gg.pose().popPose();
-                gg.disableScissor();
+            if (inside && y + 8 > clipTop && y < clipBottom) {
+               float scale = 0.55F;
+               int maxUnscaledWidth = Math.max(1, (int)Math.floor(segmentWidth / scale));
+               String clippedTitle = this.font.plainSubstrByWidth(titles[i], maxUnscaledWidth);
+               int labelW = (int)Math.ceil(this.font.width(clippedTitle) * scale);
+               gg.enableScissor(this.pxRight + 2, clipTop, this.pxRight + this.pw - 2, clipBottom);
+               gg.pose().pushMatrix();
+               gg.pose().scale(scale, scale);
+               float inv = 1.0F / scale;
+               gg.text(this.font, clippedTitle, (int)((segmentX + (segmentWidth - labelW) / 2) * inv), (int)(y * inv), -1, false);
+               gg.pose().popMatrix();
+               gg.disableScissor();
             }
 
-            boolean hovered = mouseX >= segmentX && mouseX <= segmentX + segmentWidth
-                    && mouseY >= y && mouseY <= y + totalHeight;
-            if (!isItemPickerOpen() && hovered) {
-                queueEditorTooltip(List.of(Component.literal(tooltips[i][0]), Component.literal(tooltips[i][1])), mouseX, mouseY);
+            boolean hovered = mouseX >= segmentX && mouseX <= segmentX + segmentWidth && mouseY >= y && mouseY <= y + totalHeight;
+            if (!this.isItemPickerOpen() && hovered) {
+               this.queueEditorTooltip(List.of(Component.literal(tooltips[i][0]), Component.literal(tooltips[i][1])), mouseX, mouseY);
             }
-        }
-        return totalHeight;
-    }
+         }
+      }
 
-    private boolean isInvalidCategoryDependency() {
-        return isMissingQuestId(safe(catDependencyBox == null ? "" : catDependencyBox.getValue()));
-    }
+      return totalHeight;
+   }
 
-    private boolean isInvalidParentCategory() {
-        return isMissingCategoryId(dropdownBoxValue(subCategoryBox));
-    }
+   protected boolean isInvalidCategoryDependency() {
+      return this.isMissingQuestId(this.safe(this.catDependencyBox == null ? "" : this.catDependencyBox.getValue()));
+   }
 
-    private boolean isInvalidQuestCategory() {
-        String value = dropdownBoxValue(questCategoryBox);
-        return value.isBlank() || isMissingCategoryId(value);
-    }
+   protected boolean isInvalidParentCategory() {
+      return this.isMissingCategoryId(this.dropdownBoxValue(this.subCategoryBox));
+   }
 
-    private boolean isInvalidQuestSubCategory() {
-        return isMissingSubCategoryId(dropdownBoxValue(questSubCategoryBox));
-    }
+   protected boolean isInvalidQuestCategory() {
+      String value = this.dropdownBoxValue(this.questCategoryBox);
+      return value.isBlank() || this.isMissingCategoryId(value);
+   }
 
-    private boolean isInvalidQuestDependencies() {
-        return QuestEditorValidation.computeInvalidQuestDependencies(
-                String.join("\n", collectDependencyEntries()),
-                currentPack != null,
-                questPackDependencySuggestionCache
-        );
-    }
+   protected boolean isInvalidQuestSubCategory() {
+      return this.isMissingSubCategoryId(this.dropdownBoxValue(this.questSubCategoryBox));
+   }
 
-    private boolean isInvalidCompletionEntries() {
-        String raw = safe(questCompletionBox == null ? "" : questCompletionBox.getValue()).trim();
-        if (raw.isBlank()) return false;
-        return QuestEditorEntryCodec.parseCompletionEntries(raw, false, this::setError) == null;
-    }
+   protected boolean isInvalidQuestDependencies() {
+      return QuestEditorValidation.computeInvalidQuestDependencies(
+         String.join("\n", this.collectDependencyEntries()), this.currentPack != null, this.questPackDependencySuggestionCache
+      );
+   }
 
-    private boolean isInvalidRewardEntries() {
-        String raw = safe(questRewardBox == null ? "" : questRewardBox.getValue()).trim();
-        if (raw.isBlank()) return false;
-        return QuestEditorEntryCodec.parseRewardEntries(raw, false, this::setError) == null;
-    }
+   protected boolean isInvalidCompletionEntries() {
+      String raw = this.safe(this.questCompletionBox == null ? "" : this.questCompletionBox.getValue()).trim();
+      return raw.isBlank() ? false : QuestEditorEntryCodec.parseCompletionEntries(raw, false, this::setError) == null;
+   }
 
-    private boolean isMissingCategoryId(String raw) {
-        return QuestEditorValidation.isMissingCategoryId(raw, currentPack != null, categoryIdCache);
-    }
+   protected boolean isInvalidRewardEntries() {
+      String raw = this.safe(this.questRewardBox == null ? "" : this.questRewardBox.getValue()).trim();
+      return raw.isBlank() ? false : QuestEditorEntryCodec.parseRewardEntries(raw, false, this::setError) == null;
+   }
 
-    private boolean isMissingQuestId(String raw) {
-        return QuestEditorValidation.isMissingQuestId(raw, currentPack != null, questIdCache);
-    }
+   protected boolean isMissingCategoryId(String raw) {
+      return QuestEditorValidation.isMissingCategoryId(raw, this.currentPack != null, this.categoryIdCache);
+   }
 
-    private void setDropdownBoxValue(EditBox box, String value) {
-        if (box == null) return;
-        String normalized = normalizeDropdownValue(value);
-        box.setValue(normalized.isBlank() ? "None" : normalized);
-    }
+   protected boolean isMissingQuestId(String raw) {
+      return QuestEditorValidation.isMissingQuestId(raw, this.currentPack != null, this.questIdCache);
+   }
 
-    private String dropdownBoxValue(EditBox box) {
-        return normalizeDropdownValue(safe(box == null ? "" : box.getValue()));
-    }
+   @Override
+   protected void setDropdownBoxValue(EditBox box, String value) {
+      if (box != null) {
+         String normalized = this.normalizeDropdownValue(value);
+         box.setValue(normalized.isBlank() ? trs("none") : normalized);
+      }
+   }
 
-    private String normalizeDropdownValue(String raw) {
-        String value = safe(raw).trim();
-        return value.equalsIgnoreCase("none") ? "" : value;
-    }
+   @Override
+   protected String dropdownBoxValue(EditBox box) {
+      return this.normalizeDropdownValue(this.safe(box == null ? "" : box.getValue()));
+   }
 
-    private boolean isDropdownField(EditBox box) {
-        return box == subCategoryBox || box == questCategoryBox || box == questSubCategoryBox;
-    }
+   protected String normalizeDropdownValue(String raw) {
+      String value = this.safe(raw).trim();
+      return !value.equalsIgnoreCase("none") && !value.equalsIgnoreCase(trs("none")) ? value : "";
+   }
 
-    private boolean isOpenDropdownField(EditBox box) {
-        return popupMenus.isOpenDropdownField(box, subCategoryBox, questCategoryBox, questSubCategoryBox);
-    }
+   protected boolean isDropdownField(EditBox box) {
+      return box == this.subCategoryBox || box == this.questCategoryBox || box == this.questSubCategoryBox;
+   }
 
-    private boolean isMissingSubCategoryId(String raw) {
-        return QuestEditorValidation.isMissingSubCategoryId(raw, dropdownBoxValue(questCategoryBox), currentPack != null, subCategoryIdCache);
-    }
+   protected boolean isOpenDropdownField(EditBox box) {
+      return this.popupMenus.isOpenDropdownField(box, this.subCategoryBox, this.questCategoryBox, this.questSubCategoryBox);
+   }
 
-    private boolean isDuplicateQuestId(String questIdRaw) {
-        return QuestEditorValidation.isDuplicateQuestId(questIdRaw, currentPack != null, cachedQuestEntriesOrLoad(), editingPath);
-    }
+   protected boolean isMissingSubCategoryId(String raw) {
+      return QuestEditorValidation.isMissingSubCategoryId(raw, this.dropdownBoxValue(this.questCategoryBox), this.currentPack != null, this.subCategoryIdCache);
+   }
 
-    private boolean isDuplicateQuestIdAcrossPack(String questIdRaw) {
-        return QuestEditorValidation.isDuplicateQuestIdAcrossPack(questIdRaw, currentPack != null, cachedQuestEntriesOrLoad());
-    }
+   @Override
+   protected boolean isDuplicateQuestId(String questIdRaw) {
+      if (this.currentPack == null) {
+         return false;
+      }
 
-    private Iterable<NamedEntry> cachedQuestEntriesOrLoad() {
-        if (currentPack != null && questListIndexCache != null && Objects.equals(questListIndexPackRoot, currentPack.root)) {
-            List<NamedEntry> entries = new ArrayList<>(questListIndexCache.items.size());
-            for (QuestListItem item : questListIndexCache.items) {
-                if (item != null && item.entry != null) entries.add(item.entry);
+      String questId = this.safe(questIdRaw).trim();
+      if (questId.isBlank()) {
+         return false;
+      }
+
+      if (!this.localQuestIdCacheReady) {
+         return QuestEditorValidation.isDuplicateQuestId(questId, true, this.cachedQuestEntriesOrLoad(), this.editingPath);
+      }
+
+      int count = this.questIdCountCache.getOrDefault(questId, 0);
+      boolean editingCurrentQuest = this.editingPath != null
+         && this.questPathsByIdCache.getOrDefault(questId, Set.of()).stream().anyMatch(path -> QuestEditorValidation.samePath(this.editingPath, path));
+      return editingCurrentQuest ? count > 1 : count > 0;
+   }
+
+   protected boolean isDuplicateQuestIdAcrossPack(String questIdRaw) {
+      return QuestEditorValidation.isDuplicateQuestIdAcrossPack(questIdRaw, this.currentPack != null, this.cachedQuestEntriesOrLoad());
+   }
+
+   protected Iterable<QuestEditorModels.NamedEntry> cachedQuestEntriesOrLoad() {
+      if (this.currentPack != null && this.questListIndexCache != null && Objects.equals(this.questListIndexPackRoot, this.currentPack.root)) {
+         List<QuestEditorModels.NamedEntry> entries = new ArrayList<>(this.questListIndexCache.items.size());
+
+         for (QuestEditorModels.QuestListItem item : this.questListIndexCache.items) {
+            if (item != null && item.entry != null) {
+               entries.add(item.entry);
             }
-            return entries;
-        }
-        return currentPack == null ? List.of() : QuestEditorJsonFiles.listQuestEntries(currentPack);
-    }
+         }
 
-    private void refreshPackIdCaches() {
-        refreshPackIdCaches(null);
-    }
+         return entries;
+      } else {
+         return this.currentPack == null ? List.of() : QuestEditorJsonFiles.listQuestEntries(this.currentPack);
+      }
+   }
 
-    private void refreshPackIdCaches(QuestListIndex questIndex) {
-        // rebuild editor suggestion caches from the current pack
-        validationSnapshot = null;
-        invalidateIdSuggestions();
-        categoryIdCache.clear();
-        subCategoryIdCache.clear();
-        questIdCache.clear();
-        questIconByIdCache.clear();
-        categorySuggestionCache.clear();
-        subCategorySuggestionCache.clear();
-        questSuggestionCache.clear();
-        questPackDependencySuggestionCache.clear();
-        subCategoryByCategorySuggestion.clear();
-        suggestionCaches.clearPackScopedCaches();
+   protected void refreshPackIdCaches() {
+      this.refreshPackIdCaches(null);
+   }
 
-        Set<String> questPackDependencySuggestions = new LinkedHashSet<>();
-        if (questIndex != null) {
-            categoryIdCache.addAll(questIndex.categoryIds);
-            subCategoryIdCache.addAll(questIndex.subCategoryIds);
-            questIdCache.addAll(questIndex.questIds);
-            for (QuestListItem item : questIndex.items) {
-                if (item == null || item.entry == null || item.entry.id == null || item.entry.id.isBlank()) continue;
-                if (item.entry.icon != null && !item.entry.icon.isBlank()) {
-                    questIconByIdCache.put(item.entry.id, item.entry.icon);
-                }
-            }
-            for (String id : questIndex.categoryIds) {
-                if (!categorySuggestionCache.contains(id)) categorySuggestionCache.add(id);
-            }
-            for (String key : questIndex.subCategoryNames.keySet()) {
-                int split = key.indexOf("::");
-                String category = split >= 0 ? key.substring(0, split) : "";
-                String id = split >= 0 ? key.substring(split + 2) : key;
-                if (id.isBlank()) continue;
-                addSubCategorySuggestion(id, category);
-            }
-            for (String id : questIndex.questIds) {
-                if (id != null && !id.isBlank()) questPackDependencySuggestions.add(id);
-            }
-        } else if (currentPack != null) {
-            List<NamedEntry> localCategoryEntries = QuestEditorJsonFiles.listCategoryEntries(currentPack);
-            List<NamedEntry> localSubCategoryEntries = QuestEditorJsonFiles.listSubCategoryEntries(currentPack);
-            List<NamedEntry> localQuestEntries = QuestEditorJsonFiles.listQuestEntries(currentPack);
-            for (NamedEntry entry : localCategoryEntries) {
-                if (entry == null || entry.id == null) continue;
-                if ("all".equalsIgnoreCase(entry.id.trim())) continue;
-                if (entry != null && entry.id != null && !entry.id.isBlank()) categoryIdCache.add(entry.id);
-            }
-            for (NamedEntry entry : localSubCategoryEntries) {
-                if (entry == null || entry.id == null || entry.id.isBlank()) continue;
-                subCategoryIdCache.add(entry.id);
-                SubCategoryData data = QuestEditorJsonFiles.loadSubCategory(entry.path, entry.id);
-                String category = data == null ? "" : safe(data.category).trim();
-                if (!category.isBlank()) {
-                    subCategoryIdCache.add(category + "::" + entry.id);
-                }
-                addSubCategorySuggestion(entry.id, category);
-            }
-            for (NamedEntry entry : localQuestEntries) {
-                if (entry != null && entry.id != null && !entry.id.isBlank()) {
-                    questIdCache.add(entry.id);
-                    questPackDependencySuggestions.add(entry.id);
-                    if (entry.icon != null && !entry.icon.isBlank()) {
-                        questIconByIdCache.put(entry.id, entry.icon);
-                    }
-                }
-            }
-        }
+   @Override
+   protected void refreshPackIdCaches(QuestEditorModels.QuestListIndex questIndex) {
+      this.validationSnapshot = null;
+      this.invalidateIdSuggestions();
+      this.categoryIdCache.clear();
+      this.subCategoryIdCache.clear();
+      this.questIdCache.clear();
+      this.questIdCountCache.clear();
+      this.questPathsByIdCache.clear();
+      this.localQuestIdCacheReady = false;
+      this.questIconByIdCache.clear();
+      this.categorySuggestionCache.clear();
+      this.subCategorySuggestionCache.clear();
+      this.questSuggestionCache.clear();
+      this.questPackDependencySuggestionCache.clear();
+      this.subCategoryByCategorySuggestion.clear();
+      this.suggestionCaches.clearPackScopedCaches();
+      Set<String> questPackDependencySuggestions = new LinkedHashSet<>();
+      if (questIndex != null) {
+         this.categoryIdCache.addAll(questIndex.categoryIds);
+         this.subCategoryIdCache.addAll(questIndex.subCategoryIds);
+         this.questIdCache.addAll(questIndex.questIds);
 
-        List<String> localCategories = sortedIds(categoryIdCache);
-        List<String> localSubCategories = sortedIds(subCategoryIdCache);
-        List<String> localQuests = sortedIds(questPackDependencySuggestions);
-        categorySuggestionCache.addAll(localCategories);
-        questSuggestionCache.addAll(localQuests);
-        questPackDependencySuggestionCache.addAll(localQuests);
-
-        for (String localSub : localSubCategories) {
-            if (!subCategorySuggestionCache.contains(localSub)) subCategorySuggestionCache.add(localSub);
-        }
-
-        for (QuestData.Category c : QuestData.categoriesOrdered()) {
-            if (c == null || c.id == null || c.id.isBlank()) continue;
-            if ("all".equalsIgnoreCase(c.id.trim())) continue;
-            categoryIdCache.add(c.id);
-            if (!categorySuggestionCache.contains(c.id)) categorySuggestionCache.add(c.id);
-        }
-        for (QuestData.SubCategory sc : QuestData.subCategoriesAllOrdered()) {
-            if (sc == null || sc.id == null || sc.id.isBlank()) continue;
-            subCategoryIdCache.add(sc.id);
-            addSubCategorySuggestion(sc.id, sc.category);
-        }
-        for (QuestData.Quest q : QuestData.all()) {
-            if (q == null || q.id == null || q.id.isBlank()) continue;
-            questIdCache.add(q.id);
-            if (q.icon != null && !q.icon.isBlank() && !questIconByIdCache.containsKey(q.id)) {
-                questIconByIdCache.put(q.id, q.icon);
+         for (QuestEditorModels.QuestListItem item : questIndex.items) {
+            if (item != null && item.entry != null && item.entry.id != null && !item.entry.id.isBlank()) {
+               this.cacheLocalQuestEntry(item.entry);
+               if (item.entry.icon != null && !item.entry.icon.isBlank()) {
+                  this.questIconByIdCache.put(item.entry.id, item.entry.icon);
+               }
             }
-            if (!questSuggestionCache.contains(q.id)) questSuggestionCache.add(q.id);
-        }
-    }
+         }
 
-    private void layoutDescriptionFormatterButtons(int startX, int undoY, int formatY, int width, int clipTop, int clipBottom) {
-        boolean visible = editorType == EditorType.QUEST
-                && questDescriptionBox != null
-                && questDescriptionBox.visible;
-        layoutDescriptionButtonGroup(startX, undoY, width, clipTop, clipBottom, visible, true);
-        layoutDescriptionButtonGroup(startX, formatY, width, clipTop, clipBottom, visible, false);
-    }
+         for (String key : questIndex.subCategoryNames.keySet()) {
+            int split = key.indexOf("::");
+            String category = split >= 0 ? key.substring(0, split) : "";
+            String id = split >= 0 ? key.substring(split + 2) : key;
+            if (!id.isBlank()) {
+               this.addSubCategorySuggestion(id, category);
+            }
+         }
 
-    private void layoutDescriptionButtonGroup(int startX, int y, int width, int clipTop, int clipBottom, boolean baseVisible, boolean undoRedo) {
-        boolean visible = baseVisible
-                && y + FORMAT_BAR_H > clipTop
-                && y < clipBottom;
-        int totalWidth = 0;
-        int count = 0;
-        for (TextInsertButton button : descriptionFormatButtons) {
-            if (isDescriptionUndoRedoButton(button) != undoRedo) continue;
+         for (String id : questIndex.questIds) {
+            if (id != null && !id.isBlank()) {
+               questPackDependencySuggestions.add(id);
+            }
+         }
+      } else if (this.currentPack != null) {
+         List<QuestEditorModels.NamedEntry> localCategoryEntries = QuestEditorJsonFiles.listCategoryEntries(this.currentPack);
+         List<QuestEditorModels.NamedEntry> localSubCategoryEntries = QuestEditorJsonFiles.listSubCategoryEntries(this.currentPack);
+         List<QuestEditorModels.NamedEntry> localQuestEntries = QuestEditorJsonFiles.listQuestEntries(this.currentPack);
+
+         for (QuestEditorModels.NamedEntry entry : localCategoryEntries) {
+            if (entry != null && entry.id != null && !"all".equalsIgnoreCase(entry.id.trim()) && entry != null && entry.id != null && !entry.id.isBlank()) {
+               this.categoryIdCache.add(entry.id);
+            }
+         }
+
+         for (QuestEditorModels.NamedEntry entry : localSubCategoryEntries) {
+            if (entry != null && entry.id != null && !entry.id.isBlank()) {
+               this.subCategoryIdCache.add(entry.id);
+               QuestEditorModels.SubCategoryData data = QuestEditorJsonFiles.loadSubCategory(entry.path, entry.id);
+               String category = data == null ? "" : this.safe(data.category).trim();
+               if (!category.isBlank()) {
+                  this.subCategoryIdCache.add(category + "::" + entry.id);
+               }
+
+               this.addSubCategorySuggestion(entry.id, category);
+            }
+         }
+
+         for (QuestEditorModels.NamedEntry entry : localQuestEntries) {
+            if (entry != null && entry.id != null && !entry.id.isBlank()) {
+               this.cacheLocalQuestEntry(entry);
+               this.questIdCache.add(entry.id);
+               questPackDependencySuggestions.add(entry.id);
+               if (entry.icon != null && !entry.icon.isBlank()) {
+                  this.questIconByIdCache.put(entry.id, entry.icon);
+               }
+            }
+         }
+      }
+
+      List<String> localSubCategories = this.sortedIds(this.subCategoryIdCache);
+      List<String> localQuests = this.sortedIds(questPackDependencySuggestions);
+      this.questPackDependencySuggestionCache.addAll(localQuests);
+
+      for (String localSub : localSubCategories) {
+         if (!this.subCategorySuggestionCache.contains(localSub)) {
+            this.subCategorySuggestionCache.add(localSub);
+         }
+      }
+
+      for (QuestData.Quest q : QuestData.all()) {
+         if (q != null && q.id != null && !q.id.isBlank()) {
+            this.questIdCache.add(q.id);
+            if (q.icon != null && !q.icon.isBlank()) {
+               this.questIconByIdCache.putIfAbsent(q.id, q.icon);
+            }
+         }
+      }
+
+      this.categorySuggestionCache.addAll(this.sortedIds(this.categoryIdCache));
+      this.questSuggestionCache.addAll(this.sortedIds(this.questIdCache));
+      this.localQuestIdCacheReady = true;
+   }
+
+   protected void cacheLocalQuestEntry(QuestEditorModels.NamedEntry entry) {
+      if (entry != null && entry.id != null && !entry.id.isBlank()) {
+         this.questIdCountCache.merge(entry.id, 1, Integer::sum);
+         if (entry.path != null) {
+            this.questPathsByIdCache.computeIfAbsent(entry.id, ignored -> new HashSet<>()).add(entry.path.toAbsolutePath().normalize());
+         }
+      }
+   }
+
+   protected void layoutDescriptionFormatterButtons(int startX, int undoY, int formatY, int width, int clipTop, int clipBottom) {
+      boolean visible = this.editorType == QuestEditorModels.EditorType.QUEST && this.questDescriptionBox != null && this.questDescriptionBox.visible;
+      this.layoutDescriptionButtonGroup(startX, undoY, width, clipTop, clipBottom, visible, true);
+      this.layoutDescriptionButtonGroup(startX, formatY, width, clipTop, clipBottom, visible, false);
+      if (this.questDescriptionLanguageButton != null) {
+         QuestEditorControls.TextInsertButton emojiButton = this.descriptionFormatButtons
+            .stream()
+            .filter(button -> "__emoji__".equals(button.insertText()))
+            .findFirst()
+            .orElse(null);
+         boolean languageVisible = visible && Config.multiLanguageQuests() && emojiButton != null;
+         if (languageVisible) {
+            this.questDescriptionLanguageButton.setPosition(emojiButton.getX() - 16, emojiButton.getY());
+            this.questDescriptionLanguageButton.setWidth(14);
+            this.questDescriptionLanguageButton.setHeight(14);
+         }
+
+         this.questDescriptionLanguageButton.visible = languageVisible;
+         this.questDescriptionLanguageButton.active = languageVisible;
+      }
+   }
+
+   protected void layoutTitleFormatterButtons(int startX, int y, int width, int clipTop, int clipBottom) {
+      boolean visible = this.focusedTitleFormatBox() != null && y + 9 > clipTop && y < clipBottom;
+      int totalWidth = 0;
+      int count = 0;
+
+      for (QuestEditorControls.TextInsertButton button : this.descriptionFormatButtons) {
+         if (!this.isDescriptionUndoRedoButton(button)) {
             totalWidth += button.getWidth();
             count++;
-        }
-        totalWidth += Math.max(0, count - 1) * FORMAT_BTN_GAP;
-        int x = startX + Math.max(0, width - totalWidth);
-        for (TextInsertButton button : descriptionFormatButtons) {
-            if (isDescriptionUndoRedoButton(button) != undoRedo) continue;
+         }
+      }
+
+      totalWidth += Math.max(0, count - 1) * 1;
+      int x = startX + Math.max(0, width - totalWidth);
+
+      for (QuestEditorControls.TextInsertButton button : this.descriptionFormatButtons) {
+         if (!this.isDescriptionUndoRedoButton(button)) {
             button.setX(x);
             button.setY(y);
             button.visible = visible;
-            button.active = visible && descriptionFormatButtonActive(button);
-            x += button.getWidth() + FORMAT_BTN_GAP;
-        }
-    }
+            button.active = visible;
+            x += button.getWidth() + 1;
+         }
+      }
+   }
 
-    private boolean isDescriptionUndoRedoButton(TextInsertButton button) {
-        if (button == null) return false;
-        String action = button.insertText();
-        return "__undo__".equals(action) || "__redo__".equals(action);
-    }
+   protected boolean isFocusedTitleField(AbstractWidget widget) {
+      return (widget == this.catNameBox || widget == this.subNameBox) && widget != null && widget.isFocused();
+   }
 
-    private boolean descriptionFormatButtonActive(TextInsertButton button) {
-        if (button == null) return false;
-        String action = button.insertText();
-        if ("__undo__".equals(action)) return questDescriptionBox != null && questDescriptionBox.canUndo();
-        if ("__redo__".equals(action)) return questDescriptionBox != null && questDescriptionBox.canRedo();
-        return true;
-    }
+   protected void layoutDescriptionButtonGroup(int startX, int y, int width, int clipTop, int clipBottom, boolean baseVisible, boolean undoRedo) {
+      boolean visible = baseVisible && y + 9 > clipTop && y < clipBottom;
+      int totalWidth = 0;
+      int count = 0;
 
-    private List<String> sortedIds(Set<String> ids) {
-        List<String> out = new ArrayList<>();
-        if (ids == null || ids.isEmpty()) return out;
-        out.addAll(ids);
-        out.sort(String::compareToIgnoreCase);
-        return out;
-    }
+      for (QuestEditorControls.TextInsertButton button : this.descriptionFormatButtons) {
+         if (this.isDescriptionUndoRedoButton(button) == undoRedo) {
+            totalWidth += button.getWidth();
+            count++;
+         }
+      }
 
-    private void addSubCategorySuggestion(String subId, String categoryId) {
-        if (subId == null || subId.isBlank()) return;
-        if (!subCategorySuggestionCache.contains(subId)) subCategorySuggestionCache.add(subId);
-        String key = safe(categoryId).trim().toLowerCase(Locale.ROOT);
-        if (key.isBlank()) return;
-        List<String> scoped = subCategoryByCategorySuggestion.computeIfAbsent(key, k -> new ArrayList<>());
-        if (!scoped.contains(subId)) scoped.add(subId);
-    }
+      totalWidth += Math.max(0, count - 1) * 1;
+      if (!undoRedo && Config.multiLanguageQuests()) {
+         totalWidth += 16;
+      }
 
-    private int computeMultilineHeight(ScaledMultiLineEditBox box, int minHeight) {
-        int lines = Math.max(1, box.getLineCount());
-        double lineHeight = box.getLineHeight();
-        int content = (int) Math.ceil(lines * lineHeight) + 8;
-        int maxHeight = Math.max(minHeight, ph - (font.lineHeight + FIELD_LABEL_GAP + FIELD_ROW_GAP + 6));
-        return Math.max(minHeight, Math.min(maxHeight, content));
-    }
+      int x = startX + Math.max(0, width - totalWidth);
 
-    private void updateBackButtonVisibility() {
-        if (backButton == null) return;
-        backButton.visible = true;
-        backButton.active = true;
-
-        boolean showQuestActions = editorType == EditorType.QUEST
-                || editorType == EditorType.CATEGORY
-                || editorType == EditorType.SUBCATEGORY
-                || editorType == EditorType.PACK_OPTIONS
-                || (mode == Mode.PACK_MENU && currentPack != null);
-        if (duplicateButton != null) {
-            duplicateButton.visible = showQuestActions;
-            duplicateButton.active = showQuestActions;
-        }
-        if (deleteQuestButton != null) {
-            deleteQuestButton.visible = showQuestActions;
-            deleteQuestButton.active = showQuestActions;
-        }
-        if (exportPackButton != null) {
-            boolean showExport = editorType == EditorType.PACK_OPTIONS && currentPack != null;
-            exportPackButton.visible = showExport;
-            exportPackButton.active = showExport;
-        }
-
-        if (questSearchBox != null) {
-            questSearchBox.visible = false;
-            questSearchBox.active = false;
-        }
-    }
-
-    private void goBack() {
-        switch (mode) {
-            case PACK_LIST -> {
-                if (editorType == EditorType.PACK_OPTIONS) {
-                    selectedEntryId = "";
-                    clearEditor();
-                    refreshLeftList();
-                } else {
-                    exitEditor();
-                }
+      for (QuestEditorControls.TextInsertButton button : this.descriptionFormatButtons) {
+         if (this.isDescriptionUndoRedoButton(button) == undoRedo) {
+            if (!undoRedo && Config.multiLanguageQuests() && "__emoji__".equals(button.insertText())) {
+               x += 16;
             }
-            case PACK_CREATE, PACK_MENU -> setMode(Mode.PACK_LIST);
-            case CATEGORY_LIST, SUBCATEGORY_LIST, QUEST_LIST -> setMode(Mode.PACK_LIST);
-        }
-    }
 
-    private void exitEditor() {
-        if (closingEditor) return;
-        closingEditor = true;
-        clearPendingInitState();
-        applyStagedChangesOnClose();
-        Minecraft.getInstance().setScreen(parent);
-    }
+            button.setX(x);
+            button.setY("__emoji__".equals(button.insertText()) ? y - 2 : y);
+            button.visible = visible;
+            button.active = visible && this.descriptionFormatButtonActive(button);
+            x += button.getWidth() + 1;
+         }
+      }
+   }
 
-    @Override
-    public void onClose() {
-        exitEditor();
-    }
+   protected boolean isDescriptionUndoRedoButton(QuestEditorControls.TextInsertButton button) {
+      if (button == null) {
+         return false;
+      }
 
-    @Override
-    public void resize(Minecraft minecraft, int width, int height) {
-        closeTransientMenus();
-        pendingState = captureState();
-        super.resize(minecraft, width, height);
-    }
+      String action = button.insertText();
+      return "__emoji__".equals(action) || "__undo__".equals(action) || "__redo__".equals(action);
+   }
 
-    @Override
-    public boolean isPauseScreen() {
-        return false;
-    }
+   protected boolean descriptionFormatButtonActive(QuestEditorControls.TextInsertButton button) {
+      if (button == null) {
+         return false;
+      } else {
+         String action = button.insertText();
+         if ("__emoji__".equals(action)) {
+            return true;
+         } else if ("__undo__".equals(action)) {
+            return this.questDescriptionBox != null && this.questDescriptionBox.canUndo();
+         } else {
+            return !"__redo__".equals(action) ? true : this.questDescriptionBox != null && this.questDescriptionBox.canRedo();
+         }
+      }
+   }
 
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (isUnsavedChangesPopupOpen()) {
-            return handleUnsavedChangesPopupClick(mouseX, mouseY, button);
-        }
-        if (button == 0 && clickPackBackup(mouseX, mouseY)) return true;
-        if (button == 0 && clickItemPicker(mouseX, mouseY)) return true;
-        if (button == 0) {
-            EditBox clickedIconBox = clickedVisibleIconBox(mouseX, mouseY);
+   protected List<String> sortedIds(Set<String> ids) {
+      List<String> out = new ArrayList<>();
+      if (ids != null && !ids.isEmpty()) {
+         out.addAll(ids);
+         out.sort(String::compareToIgnoreCase);
+         return out;
+      } else {
+         return out;
+      }
+   }
+
+   protected void addSubCategorySuggestion(String subId, String categoryId) {
+      if (subId != null && !subId.isBlank()) {
+         if (!this.subCategorySuggestionCache.contains(subId)) {
+            this.subCategorySuggestionCache.add(subId);
+         }
+
+         String key = this.safe(categoryId).trim().toLowerCase(Locale.ROOT);
+         if (!key.isBlank()) {
+            List<String> scoped = this.subCategoryByCategorySuggestion.computeIfAbsent(key, k -> new ArrayList<>());
+            if (!scoped.contains(subId)) {
+               scoped.add(subId);
+            }
+         }
+      }
+   }
+
+   protected int computeMultilineHeight(ScaledMultiLineEditBox box, int minHeight) {
+      int lines = Math.max(1, box.getLineCount());
+      double lineHeight = box.getLineHeight();
+      int content = (int)Math.ceil(lines * lineHeight) + 8;
+      int maxHeight = Math.max(minHeight, this.ph - (9 + 2 + 6 + 6));
+      return Math.max(minHeight, Math.min(maxHeight, content));
+   }
+
+   @Override
+   protected void updateBackButtonVisibility() {
+      if (this.backButton != null) {
+         this.backButton.visible = true;
+         this.backButton.active = true;
+         boolean showQuestActions = this.editorType == QuestEditorModels.EditorType.QUEST
+            || this.editorType == QuestEditorModels.EditorType.CATEGORY
+            || this.editorType == QuestEditorModels.EditorType.SUBCATEGORY
+            || this.editorType == QuestEditorModels.EditorType.PACK_OPTIONS
+            || this.mode == QuestEditorModels.Mode.PACK_MENU && this.currentPack != null;
+         if (this.duplicateButton != null) {
+            this.duplicateButton.visible = showQuestActions;
+            this.duplicateButton.active = showQuestActions;
+         }
+
+         if (this.deleteQuestButton != null) {
+            this.deleteQuestButton.visible = showQuestActions;
+            this.deleteQuestButton.active = showQuestActions;
+         }
+
+         if (this.exportPackButton != null) {
+            boolean showExport = this.editorType == QuestEditorModels.EditorType.PACK_OPTIONS && this.currentPack != null;
+            this.exportPackButton.visible = showExport;
+            this.exportPackButton.active = showExport;
+         }
+
+         if (this.questSearchBox != null) {
+            boolean visible = this.isListSearchMode() && this.currentPack != null && !this.isTreePack();
+            this.questSearchBox.visible = visible;
+            this.questSearchBox.active = visible;
+            this.questSearchBox.setHint(tr("search"));
+         }
+      }
+   }
+
+   @Override
+   protected void goBack() {
+      this.flushCategoryBackgroundAutosave();
+      if (this.hasUnsavedEditorChanges()) {
+         this.clearPendingDiscardState();
+         this.pendingBackNavigation = true;
+         this.statusMessage = "";
+         this.statusColor = 16765056;
+      } else {
+         this.performBackNavigation();
+      }
+   }
+
+   protected void performBackNavigation() {
+      this.pendingBackNavigation = false;
+      if (this.returnToParentOnBack) {
+         this.exitEditor();
+      } else {
+         switch (this.mode) {
+            case PACK_LIST:
+               if (this.editorType == QuestEditorModels.EditorType.PACK_OPTIONS) {
+                  this.selectedEntryId = "";
+                  this.clearEditor();
+                  this.refreshLeftList();
+               } else {
+                  this.exitEditor();
+               }
+               break;
+            case PACK_CREATE:
+            case PACK_MENU:
+               this.setMode(QuestEditorModels.Mode.PACK_LIST);
+               break;
+            case CATEGORY_LIST:
+            case SUBCATEGORY_LIST:
+            case QUEST_LIST:
+               this.setMode(QuestEditorModels.Mode.PACK_LIST);
+         }
+      }
+   }
+
+   protected void exitEditor() {
+      if (!this.closingEditor) {
+         if (this.ensureEditorAccess()) {
+            this.flushCategoryBackgroundAutosave();
+            this.closingEditor = true;
+            clearPendingInitState();
+            this.applyStagedChangesOnClose();
+            Minecraft.getInstance().gui.setScreen(this.parent);
+         }
+      }
+   }
+
+   protected void requestExitEditor() {
+      if (!this.hasUnsavedEditorChanges()) {
+         this.exitEditor();
+      } else {
+         this.clearPendingDiscardState();
+         this.pendingEditorExit = true;
+         this.statusMessage = "";
+         this.statusColor = 16765056;
+      }
+   }
+
+   public void onClose() {
+      this.exitEditor();
+   }
+
+   public void resize(int width, int height) {
+      this.closeTransientMenus();
+      this.pendingState = this.captureState();
+      super.resize(width, height);
+   }
+
+   public boolean isPauseScreen() {
+      return false;
+   }
+
+   public void tick() {
+      if (this.ensureEditorAccess()) {
+         super.tick();
+         this.tickCategoryBackgroundAutosave();
+      }
+   }
+
+   public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+      if (!this.ensureEditorAccess()) {
+         return true;
+      }
+
+      double mouseX = event.x() / this.uiScale;
+      double mouseY = event.y() / this.uiScale;
+      int button = event.button();
+      MouseButtonEvent scaledEvent = new MouseButtonEvent(mouseX, mouseY, event.buttonInfo());
+      if (this.isUnsavedChangesPopupOpen()) {
+         return this.handleUnsavedChangesPopupClick(mouseX, mouseY, button);
+      }
+
+      if (this.emojiPickerOpen) {
+         return this.clickEmojiPicker(mouseX, mouseY, button);
+      }
+
+      if (this.isItemPickerOpen()) {
+         if (button == 1) {
+            this.clickItemPicker(mouseX, mouseY, scaledEvent, doubleClick);
+         }
+
+         return true;
+      } else if (this.popupMenus.hasOpenMenu()) {
+         if (button == 1 && !this.clickTypeMenu(mouseX, mouseY)) {
+            this.clickDropdownMenu(mouseX, mouseY);
+         }
+
+         return true;
+      } else {
+         if (button == 1 && this.clickPackBackup(mouseX, mouseY)) {
+            return true;
+         }
+
+         if (button == 1 && this.clickTitleFormatterButton(mouseX, mouseY, scaledEvent)) {
+            return true;
+         }
+
+         if (button == 1
+            && this.questNameLanguageButton != null
+            && this.questNameLanguageButton.visible
+            && this.questNameLanguageButton.active
+            && this.questNameLanguageButton.isMouseOver(mouseX, mouseY)) {
+            this.questNameLanguageButton.onPress(scaledEvent);
+            return true;
+         }
+
+         if (button == 1 && this.saveButton != null && this.saveButton.visible && this.saveButton.active && this.saveButton.isMouseOver(mouseX, mouseY)) {
+            this.saveButton.onPress(scaledEvent);
+            return true;
+         }
+
+         if (button == 1) {
+            if (this.catBackgroundModeButton != null
+               && this.catBackgroundModeButton.visible
+               && this.catBackgroundModeButton.active
+               && this.catBackgroundModeButton.isMouseOver(mouseX, mouseY)) {
+               this.catBackgroundModeButton.onPress(scaledEvent);
+               return true;
+            }
+
+            if (this.catBackgroundAssetButton != null
+               && this.catBackgroundAssetButton.visible
+               && this.catBackgroundAssetButton.active
+               && this.catBackgroundAssetButton.isMouseOver(mouseX, mouseY)) {
+               this.catBackgroundAssetButton.onPress(scaledEvent);
+               return true;
+            }
+
+            EditBox clickedIconBox = this.clickedVisibleIconBox(mouseX, mouseY);
             if (clickedIconBox != null) {
-                openIconItemPicker(clickedIconBox);
-                return true;
+               this.openIconItemPicker(clickedIconBox);
+               return true;
             }
-        }
-        if (button == 0 && clickTypeMenu(mouseX, mouseY)) return true;
-        if (button == 0 && clickDropdownMenu(mouseX, mouseY)) return true;
-        if (button == 0) {
-            if (!isInsideSuggestionBox(mouseX, mouseY) && !isInsideSuggestionTargetField(mouseX, mouseY)) {
-                suppressIdSuggestions = true;
-                clearIdSuggestions();
+         }
+
+         if (button == 1) {
+            if (!this.isInsideSuggestionBox(mouseX, mouseY) && !this.isInsideSuggestionTargetField(mouseX, mouseY)) {
+               this.suppressIdSuggestions = true;
+               this.clearIdSuggestions();
             } else {
-                suppressIdSuggestions = false;
-                invalidateIdSuggestions();
+               this.suppressIdSuggestions = false;
+               this.invalidateIdSuggestions();
             }
-        }
-        if (button == 0 && deleteConfirmArmed
-                && (deleteQuestButton == null || !deleteQuestButton.visible || !deleteQuestButton.isMouseOver(mouseX, mouseY))) {
-            disarmDeleteConfirm();
-        }
-        boolean clickedToolbar = button == 0 && clickToolbarButtons(mouseX, mouseY);
-        boolean clickedLeftList = button == 0 && leftList != null && leftList.visible && leftList.isMouseOver(mouseX, mouseY);
-        if (button == 0 && pendingDiscardMode != null && !clickedToolbar && !clickedLeftList) {
-            clearPendingDiscardState();
-        }
-        if (clickedToolbar) {
-            return true;
-        }
-        if (button == 0 && clickIdSuggestion(mouseX, mouseY)) {
-            return true;
-        }
-        if (clickDependencyRows(mouseX, mouseY, button)) {
-            return true;
-        }
-        if (button == 0 && clickDropdownFields(mouseX, mouseY)) {
-            return true;
-        }
-        if (button == 0 && !isInsideSuggestionTargetField(mouseX, mouseY)) {
-            clearEntryTextFocus();
-        }
-        if (button == 0 && questTree != null && questTree.visible && questTree.isMouseOver(mouseX, mouseY)
-                && !questTree.isPlacing() && !questTree.hasNodeAt(mouseX, mouseY) && !treeCategoryId.isBlank() && currentPack != null) {
-            CategoryData category = QuestEditorJsonFiles.loadCategory(currentPack, treeCategoryId);
-            if (category != null) showCategoryEditor(category, category.path);
-        }
-        return super.mouseClicked(mouseX, mouseY, button);
-    }
+         }
 
-    private boolean clickPackBackup(double mouseX, double mouseY) {
-        if (editorType != EditorType.PACK_OPTIONS) return false;
-        for (BackupRowHitbox hitbox : backupRowHitboxes) {
-            if (!hitbox.contains(mouseX, mouseY)) continue;
-            confirmRestoreBackup(hitbox.snapshot());
-            return true;
-        }
-        return false;
-    }
+         if (button == 1
+            && this.deleteConfirmArmed
+            && (this.deleteQuestButton == null || !this.deleteQuestButton.visible || !this.deleteQuestButton.isMouseOver(mouseX, mouseY))) {
+            this.disarmDeleteConfirm();
+         }
 
-    private boolean handleUnsavedChangesPopupClick(double mouseX, double mouseY, int button) {
-        if (button != 0) return true;
-        String save = "Save";
-        String discard = "Discard";
-        int popupW = Math.max(116, font.width("You have unsaved changes") + 22);
-        int popupH = 48;
-        int x = (this.width - popupW) / 2;
-        int y = (this.height - popupH) / 2;
-        int gap = 18;
-        int actionY = y + 30;
-        int saveX = x + popupW / 2 - font.width(save) - gap / 2;
-        int discardX = x + popupW / 2 + gap / 2;
-        if (isInsideText(mouseX, mouseY, saveX, actionY, save)) {
-            saveCurrent();
-            if (!hasUnsavedEditorChanges()) {
-                continuePendingDiscardNavigation();
+         boolean clickedToolbar = button == 1 && this.clickToolbarButtons(mouseX, mouseY, scaledEvent);
+         boolean clickedLeftList = button == 1 && this.leftList != null && this.leftList.visible && this.leftList.isMouseOver(mouseX, mouseY);
+         if (button == 1 && this.pendingDiscardMode != null && !clickedToolbar && !clickedLeftList) {
+            this.clearPendingDiscardState();
+         }
+
+         if (clickedToolbar) {
+            return true;
+         }
+
+         if (button == 1 && this.clickIdSuggestion(mouseX, mouseY)) {
+            return true;
+         }
+
+         if (this.clickDependencyRows(mouseX, mouseY, scaledEvent, doubleClick)) {
+            return true;
+         }
+
+         if (button == 1 && this.clickDropdownFields(mouseX, mouseY)) {
+            return true;
+         }
+
+         if (button == 1 && !this.isInsideSuggestionTargetField(mouseX, mouseY)) {
+            this.clearEntryTextFocus();
+         }
+
+         if (button == 1
+            && this.questTree != null
+            && this.questTree.visible
+            && this.questTree.isMouseOver(mouseX, mouseY)
+            && this.questTree.tool() == QuestEditorTreeWidget.Tool.NONE
+            && !this.questTree.hasNodeAt(mouseX, mouseY)
+            && !this.treeCategoryId.isBlank()
+            && this.currentPack != null) {
+            this.openCurrentCategorySettings();
+         }
+
+         return super.mouseClicked(scaledEvent, doubleClick);
+      }
+   }
+
+   protected boolean clickTitleFormatterButton(double mouseX, double mouseY, InputWithModifiers input) {
+      EditBox target = this.focusedTitleFormatBox();
+      if (target == null) {
+         return false;
+      }
+
+      for (QuestEditorControls.TextInsertButton formatButton : this.descriptionFormatButtons) {
+         if (formatButton.visible && formatButton.active && formatButton.isMouseOver(mouseX, mouseY)) {
+            formatButton.onPress(input);
+            this.setFocused(target);
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   protected boolean clickPackBackup(double mouseX, double mouseY) {
+      if (this.editorType != QuestEditorModels.EditorType.PACK_OPTIONS) {
+         return false;
+      }
+
+      for (QuestEditor.BackupRowHitbox hitbox : this.backupRowHitboxes) {
+         if (hitbox.contains(mouseX, mouseY)) {
+            this.confirmRestoreBackup(hitbox.snapshot());
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   protected boolean handleUnsavedChangesPopupClick(double mouseX, double mouseY, int button) {
+      if (button != 1) {
+         return true;
+      }
+
+      boolean confirmingTreeDelete = this.pendingTreeDeleteAction != null;
+      boolean exitingEditor = this.pendingEditorExit;
+      boolean navigatingBack = this.pendingBackNavigation;
+      String save = confirmingTreeDelete ? "Delete" : trs("popup.save");
+      String discard = confirmingTreeDelete ? "Cancel" : trs("popup.discard");
+      String message = confirmingTreeDelete ? this.pendingTreeDeleteMessage : trs("popup.unsaved_changes");
+      int popupW = Math.max(116, this.font.width(message) + 22);
+      int popupH = 48;
+      int x = (this.width - popupW) / 2;
+      int y = (this.height - popupH) / 2;
+      int gap = 18;
+      int actionY = y + 30;
+      int saveX = x + popupW / 2 - this.font.width(save) - gap / 2;
+      int discardX = x + popupW / 2 + gap / 2;
+      if (this.isInsideText(mouseX, mouseY, saveX, actionY, save)) {
+         if (confirmingTreeDelete) {
+            Runnable action = this.pendingTreeDeleteAction;
+            this.pendingTreeDeleteAction = null;
+            this.pendingTreeDeleteMessage = "";
+            action.run();
+            return true;
+         }
+
+         this.saveCurrent();
+         if (!this.hasUnsavedEditorChanges()) {
+            if (exitingEditor) {
+               this.pendingEditorExit = false;
+               this.exitEditor();
+            } else if (navigatingBack) {
+               this.performBackNavigation();
+            } else {
+               this.continuePendingDiscardNavigation();
             }
-            return true;
-        }
-        if (isInsideText(mouseX, mouseY, discardX, actionY, discard)) {
-            continuePendingDiscardNavigation();
-            return true;
-        }
-        return true;
-    }
+         }
 
-    private void continuePendingDiscardNavigation() {
-        EditorEntry entry = pendingDiscardEntry;
-        if (entry == null && leftList != null) {
-            entry = leftList.entryById(pendingDiscardEntryId);
-        }
-        if (entry == null) {
-            clearPendingDiscardState();
+         return true;
+      } else if (this.isInsideText(mouseX, mouseY, discardX, actionY, discard)) {
+         if (confirmingTreeDelete) {
+            this.pendingTreeDeleteAction = null;
+            this.pendingTreeDeleteMessage = "";
+            return true;
+         }
+
+         if (exitingEditor) {
+            this.pendingEditorExit = false;
+            this.exitEditor();
+         } else if (navigatingBack) {
+            this.performBackNavigation();
+         } else {
+            this.continuePendingDiscardNavigation();
+         }
+
+         return true;
+      } else {
+         return true;
+      }
+   }
+
+   protected void continuePendingDiscardNavigation() {
+      QuestEditorModels.EditorEntry entry = this.pendingDiscardEntry;
+      if (entry == null && this.leftList != null) {
+         entry = this.leftList.entryById(this.pendingDiscardEntryId);
+      }
+
+      if (entry == null) {
+         this.clearPendingDiscardState();
+      } else {
+         this.handleLeftClick(entry);
+      }
+   }
+
+   protected boolean clickEmojiPicker(double mouseX, double mouseY, int button) {
+      if (button != 1) {
+         return true;
+      }
+
+      int cell = 18;
+      int pickerW = 81;
+      int pickerH = 112;
+      int x = this.pxRight + this.pw + 11;
+      int y = this.py;
+      if (!(mouseX < x) && !(mouseX >= x + pickerW) && !(mouseY < y) && !(mouseY >= y + pickerH)) {
+         List<String> emojis = QuestEditorEmojis.names();
+         int maxPage = Math.max(0, (emojis.size() - 1) / 20);
+         if (mouseY >= y + 99) {
+            if (mouseX < x + 24) {
+               this.emojiPickerPage = Math.max(0, this.emojiPickerPage - 1);
+            } else if (mouseX > x + pickerW - 24) {
+               this.emojiPickerPage = Math.min(maxPage, this.emojiPickerPage + 1);
+            }
+
+            return true;
+         } else {
+            if (mouseY < y + 10) {
+               return true;
+            }
+
+            int col = (int)((mouseX - (x + 4)) / cell);
+            int row = (int)((mouseY - (y + 10)) / cell);
+            if (col >= 0 && col < 4 && row >= 0 && row < 5) {
+               int index = this.emojiPickerPage * 4 * 5 + row * 4 + col;
+               if (index >= 0 && index < emojis.size() && this.questDescriptionBox != null) {
+                  this.questDescriptionBox.insertText(QuestEditorEmojis.text(emojis.get(index)));
+                  this.setFocused(this.questDescriptionBox);
+                  this.markCurrentEditorUnsaved();
+               }
+
+               return true;
+            } else {
+               return true;
+            }
+         }
+      } else {
+         this.emojiPickerOpen = false;
+         return true;
+      }
+   }
+
+   protected void renderEmojiButtonIcon(GuiGraphicsExtractor gg) {
+      for (QuestEditorControls.TextInsertButton button : this.descriptionFormatButtons) {
+         if ("__emoji__".equals(button.insertText()) && button.visible) {
+            gg.blit(RenderPipelines.GUI_TEXTURED, EMOJI_BUTTON_TEX, button.getX() + 1, button.getY() + 1, 0.0F, 0.0F, 10, 10, 10, 10);
             return;
-        }
-        handleLeftClick(entry);
-    }
+         }
+      }
+   }
 
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        if (button == 0 && deleteHoldActive) {
-            deleteHoldActive = false;
+   protected void renderEmojiPicker(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      if (this.emojiPickerOpen) {
+         int cell = 18;
+         int width = 81;
+         int height = 112;
+         int x = this.pxRight + this.pw + 11;
+         int y = this.py;
+         gg.pose().pushMatrix();
+         gg.nextStratum();
+         gg.blit(RenderPipelines.GUI_TEXTURED, EMOJI_GUI_TEX, x, y, 0.0F, 0.0F, width, height, width, height);
+         gg.centeredText(this.font, tr("emoji_picker"), x + width / 2, y + 1, -1);
+         List<String> emojis = QuestEditorEmojis.names();
+         int start = this.emojiPickerPage * 4 * 5;
+
+         for (int i = 0; i < 20 && start + i < emojis.size(); i++) {
+            int px = x + 4 + i % 4 * cell;
+            int py = y + 10 + i / 4 * cell;
+            gg.blit(RenderPipelines.GUI_TEXTURED, QuestEditorEmojis.texture(emojis.get(start + i)), px + 1, py + 1, 0.0F, 0.0F, 16, 16, 16, 16);
+         }
+
+         int maxPage = Math.max(0, (emojis.size() - 1) / 20);
+         gg.text(this.font, "<", x + 8, y + 101, this.emojiPickerPage > 0 ? -16777216 : -12303292, false);
+         gg.text(this.font, ">", x + width - 12, y + 101, this.emojiPickerPage < maxPage ? -16777216 : -12303292, false);
+         gg.pose().popMatrix();
+      }
+   }
+
+   public boolean mouseReleased(MouseButtonEvent event) {
+      if (!this.ensureEditorAccess()) {
+         return true;
+      } else {
+         double mouseX = event.x() / this.uiScale;
+         double mouseY = event.y() / this.uiScale;
+         int button = event.button();
+         MouseButtonEvent scaledEvent = new MouseButtonEvent(mouseX, mouseY, event.buttonInfo());
+         if (button == 1 && this.deleteHoldActive) {
+            this.deleteHoldActive = false;
             return true;
-        }
-        return super.mouseReleased(mouseX, mouseY, button);
-    }
+         } else {
+            return super.mouseReleased(scaledEvent);
+         }
+      }
+   }
 
-    private void clearEntryTextFocus() {
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) box.setFocused(false);
-        for (ScaledMultiLineEditBox box : completionEntryBoxes) box.setFocused(false);
-        for (ScaledMultiLineEditBox box : rewardEntryBoxes) box.setFocused(false);
-        for (EntryCountBox box : completionEntryCountBoxes) box.setFocused(false);
-        for (EntryCountBox box : rewardEntryCountBoxes) box.setFocused(false);
-    }
+   public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+      if (!this.ensureEditorAccess()) {
+         return true;
+      }
 
-    private EntryCountBox focusedEntryCountBox() {
-        for (EntryCountBox box : completionEntryCountBoxes) {
-            if (box != null && box.visible && box.active && box.isFocused()) return box;
-        }
-        for (EntryCountBox box : rewardEntryCountBoxes) {
-            if (box != null && box.visible && box.active && box.isFocused()) return box;
-        }
-        return null;
-    }
+      MouseButtonEvent scaledEvent = new MouseButtonEvent(event.x() / this.uiScale, event.y() / this.uiScale, event.buttonInfo());
+      return super.mouseDragged(scaledEvent, dragX / this.uiScale, dragY / this.uiScale);
+   }
 
-    private boolean clickDependencyRows(double mouseX, double mouseY, int button) {
-        if (button != 0) return false;
-        if (editorType != EditorType.QUEST) return false;
-        if (clickRowControls(EntryRowKind.COMPLETION, mouseX, mouseY, button)) return true;
-        if (clickRowControls(EntryRowKind.REWARD, mouseX, mouseY, button)) return true;
-        if (dependencyEntryBoxes.isEmpty()) return false;
+   protected void clearEntryTextFocus() {
+      for (ScaledMultiLineEditBox box : this.dependencyEntryBoxes) {
+         box.setFocused(false);
+      }
 
-        for (EntryRemoveButton removeButton : dependencyEntryRemoveButtons) {
-            if (removeButton == null || !removeButton.visible || !removeButton.active) continue;
-            if (!removeButton.isMouseOver(mouseX, mouseY)) continue;
-            return removeButton.mouseClicked(mouseX, mouseY, button);
-        }
-        for (LockToggleButton lockButton : dependencyEntryLockButtons) {
-            if (lockButton == null || !lockButton.visible || !lockButton.active) continue;
-            if (!lockButton.isMouseOver(mouseX, mouseY)) continue;
-            if (!lockButton.mouseClicked(mouseX, mouseY, button)) return false;
-            setDependencyLockState(lockButton.isOn());
+      for (ScaledMultiLineEditBox box : this.completionEntryBoxes) {
+         box.setFocused(false);
+      }
+
+      for (ScaledMultiLineEditBox box : this.rewardEntryBoxes) {
+         box.setFocused(false);
+      }
+
+      for (QuestEditorRowControls.EntryCountBox box : this.completionEntryCountBoxes) {
+         box.setFocused(false);
+      }
+
+      for (QuestEditorRowControls.EntryCountBox box : this.rewardEntryCountBoxes) {
+         box.setFocused(false);
+      }
+   }
+
+   protected QuestEditorRowControls.EntryCountBox focusedEntryCountBox() {
+      for (QuestEditorRowControls.EntryCountBox box : this.completionEntryCountBoxes) {
+         if (box != null && box.visible && box.active && box.isFocused()) {
+            return box;
+         }
+      }
+
+      for (QuestEditorRowControls.EntryCountBox box : this.rewardEntryCountBoxes) {
+         if (box != null && box.visible && box.active && box.isFocused()) {
+            return box;
+         }
+      }
+
+      return null;
+   }
+
+   protected boolean clickDependencyRows(double mouseX, double mouseY, MouseButtonEvent event, boolean doubleClick) {
+      if (event.button() != 1) {
+         return false;
+      }
+
+      if (this.editorType != QuestEditorModels.EditorType.QUEST) {
+         return false;
+      }
+
+      if (this.clickRowControls(QuestEditorModels.EntryRowKind.COMPLETION, mouseX, mouseY, event, doubleClick)) {
+         return true;
+      }
+
+      if (this.clickRowControls(QuestEditorModels.EntryRowKind.REWARD, mouseX, mouseY, event, doubleClick)) {
+         return true;
+      }
+
+      if (this.dependencyEntryBoxes.isEmpty()) {
+         return false;
+      }
+
+      for (QuestEditorRowControls.EntryRemoveButton removeButton : this.dependencyEntryRemoveButtons) {
+         if (removeButton != null && removeButton.visible && removeButton.active && removeButton.isMouseOver(mouseX, mouseY)) {
+            return removeButton.mouseClicked(event, doubleClick);
+         }
+      }
+
+      for (QuestEditorControls.LockToggleButton lockButton : this.dependencyEntryLockButtons) {
+         if (lockButton != null && lockButton.visible && lockButton.active && lockButton.isMouseOver(mouseX, mouseY)) {
+            if (!lockButton.mouseClicked(event, doubleClick)) {
+               return false;
+            }
+
+            this.setDependencyLockState(lockButton.isOn());
             return true;
-        }
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) {
-            if (box == null || !box.visible || !box.active) continue;
-            if (!box.isMouseOver(mouseX, mouseY)) continue;
-            if (box.mouseClicked(mouseX, mouseY, button)) return true;
+         }
+      }
+
+      for (ScaledMultiLineEditBox box : this.dependencyEntryBoxes) {
+         if (box != null && box.visible && box.active && box.isMouseOver(mouseX, mouseY)) {
+            box.mouseClicked(event, doubleClick);
+            box.setFocused(true);
+            this.openDependencyDropdownRow = box;
+            this.openDropdownMenu(QuestEditorModels.DropdownMenuTarget.QUEST_DEPENDENCY, box);
+            return true;
+         }
+      }
+
+      return false;
+   }
+
+   protected boolean clickRowControls(QuestEditorModels.EntryRowKind kind, double mouseX, double mouseY, MouseButtonEvent event, boolean doubleClick) {
+      for (QuestEditorRowControls.EntryCountBox countBox : this.entryCountBoxes(kind)) {
+         if (countBox != null && countBox.visible && countBox.active && countBox.isMouseOver(mouseX, mouseY)) {
+            this.clearEntryTextFocus();
+            countBox.mouseClicked(event, doubleClick);
+            countBox.setFocused(true);
+            countBox.selectAllText();
+            return true;
+         }
+      }
+
+      for (QuestEditorRowControls.EntryItemPickerButton pickerButton : this.entryItemPickerButtons(kind)) {
+         if (pickerButton != null && pickerButton.visible && pickerButton.active && pickerButton.isMouseOver(mouseX, mouseY)) {
+            this.clearEntryTextFocus();
+            pickerButton.onPress(event);
+            return true;
+         }
+      }
+
+      for (QuestEditorRowControls.EntryTypeButton typeButton : this.entryTypeButtons(kind)) {
+         if (typeButton != null && typeButton.visible && typeButton.active && typeButton.isMouseOver(mouseX, mouseY)) {
+            this.clearEntryTextFocus();
+            typeButton.onPress(event);
+            return true;
+         }
+      }
+
+      for (QuestEditorRowControls.EntryRemoveButton removeButton : this.entryRemoveButtons(kind)) {
+         if (removeButton != null && removeButton.visible && removeButton.active && removeButton.isMouseOver(mouseX, mouseY)) {
+            this.clearEntryTextFocus();
+            return removeButton.mouseClicked(event, doubleClick);
+         }
+      }
+
+      List<ScaledMultiLineEditBox> rows = this.entryRows(kind);
+
+      for (int i = 0; i < rows.size(); i++) {
+         ScaledMultiLineEditBox box = rows.get(i);
+         if (box != null && box.visible && box.active && box.isMouseOver(mouseX, mouseY)) {
+            this.clearEntryTextFocus();
+            if (box.mouseClicked(event, doubleClick)) {
+               return true;
+            }
+
             box.setFocused(true);
             return true;
-        }
-        return false;
-    }
+         }
+      }
 
-    private boolean clickRowControls(EntryRowKind kind, double mouseX, double mouseY, int button) {
-        for (EntryCountBox countBox : entryCountBoxes(kind)) {
-            if (countBox != null && countBox.visible && countBox.active && countBox.isMouseOver(mouseX, mouseY)) {
-                countBox.mouseClicked(mouseX, mouseY, button);
-                countBox.setFocused(true);
-                return true;
+      return false;
+   }
+
+   protected boolean clickDropdownFields(double mouseX, double mouseY) {
+      if (this.editorType == QuestEditorModels.EditorType.SUBCATEGORY && this.isInsideBox(this.subCategoryBox, mouseX, mouseY)) {
+         this.openDropdownMenu(QuestEditorModels.DropdownMenuTarget.SUBCATEGORY_PARENT, this.subCategoryBox);
+         return true;
+      } else if (this.editorType == QuestEditorModels.EditorType.QUEST && this.isInsideBox(this.questCategoryBox, mouseX, mouseY)) {
+         this.openDropdownMenu(QuestEditorModels.DropdownMenuTarget.QUEST_CATEGORY, this.questCategoryBox);
+         return true;
+      } else if (this.editorType == QuestEditorModels.EditorType.QUEST
+         && !this.dropdownBoxValue(this.questCategoryBox).isBlank()
+         && this.isInsideBox(this.questSubCategoryBox, mouseX, mouseY)) {
+         this.openDropdownMenu(QuestEditorModels.DropdownMenuTarget.QUEST_SUBCATEGORY, this.questSubCategoryBox);
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   protected boolean clickToolbarButtons(double mouseX, double mouseY, InputWithModifiers input) {
+      if (this.treeExpandButton != null && this.treeExpandButton.visible && this.treeExpandButton.active && this.treeExpandButton.isMouseOver(mouseX, mouseY)) {
+         this.treeExpandButton.onPress(input);
+         return true;
+      } else if (this.createPackButton != null
+         && this.createPackButton.visible
+         && this.createPackButton.active
+         && this.createPackButton.isMouseOver(mouseX, mouseY)) {
+         this.createPackButton.onPress(input);
+         return true;
+      } else if (this.createEntryButton != null
+         && this.createEntryButton.visible
+         && this.createEntryButton.active
+         && this.createEntryButton.isMouseOver(mouseX, mouseY)) {
+         this.createEntryButton.onPress(input);
+         return true;
+      } else if (this.treeMoveButton != null && this.treeMoveButton.visible && this.treeMoveButton.active && this.treeMoveButton.isMouseOver(mouseX, mouseY)) {
+         this.treeMoveButton.onPress();
+         return true;
+      } else if (this.treeDeleteButton != null
+         && this.treeDeleteButton.visible
+         && this.treeDeleteButton.active
+         && this.treeDeleteButton.isMouseOver(mouseX, mouseY)) {
+         this.treeDeleteButton.onPress();
+         return true;
+      } else if (this.treeConnectorButton != null
+         && this.treeConnectorButton.visible
+         && this.treeConnectorButton.active
+         && this.treeConnectorButton.isMouseOver(mouseX, mouseY)) {
+         this.treeConnectorButton.onPress();
+         return true;
+      } else if (this.importQuestPackButton != null
+         && this.importQuestPackButton.visible
+         && this.importQuestPackButton.active
+         && this.importQuestPackButton.isMouseOver(mouseX, mouseY)) {
+         this.importQuestPackButton.onPress(input);
+         return true;
+      } else if (this.categoriesTabButton != null
+         && this.categoriesTabButton.visible
+         && this.categoriesTabButton.active
+         && this.categoriesTabButton.isMouseOver(mouseX, mouseY)) {
+         this.categoriesTabButton.onPress(input);
+         return true;
+      } else if (this.subCategoriesTabButton != null
+         && this.subCategoriesTabButton.visible
+         && this.subCategoriesTabButton.active
+         && this.subCategoriesTabButton.isMouseOver(mouseX, mouseY)) {
+         this.subCategoriesTabButton.onPress(input);
+         return true;
+      } else if (this.questsTabButton != null
+         && this.questsTabButton.visible
+         && this.questsTabButton.active
+         && this.questsTabButton.isMouseOver(mouseX, mouseY)) {
+         this.questsTabButton.onPress(input);
+         return true;
+      } else if (this.exportPackButton != null
+         && this.exportPackButton.visible
+         && this.exportPackButton.active
+         && this.exportPackButton.isMouseOver(mouseX, mouseY)) {
+         this.exportPackButton.onPress(input);
+         return true;
+      } else if (this.backButton != null && this.backButton.visible && this.backButton.active && this.backButton.isMouseOver(mouseX, mouseY)) {
+         this.backButton.onPress(input);
+         return true;
+      } else if (this.duplicateButton != null
+         && this.duplicateButton.visible
+         && this.duplicateButton.active
+         && this.duplicateButton.isMouseOver(mouseX, mouseY)) {
+         this.duplicateButton.onPress(input);
+         return true;
+      } else if (this.deleteQuestButton != null
+         && this.deleteQuestButton.visible
+         && this.deleteQuestButton.active
+         && this.deleteQuestButton.isMouseOver(mouseX, mouseY)) {
+         this.handleDeleteButtonPress();
+         return true;
+      } else {
+         return false;
+      }
+   }
+
+   public boolean keyPressed(KeyEvent event) {
+      if (!this.ensureEditorAccess()) {
+         return true;
+      }
+
+      int keyCode = event.key();
+      if (this.popupMenus.keyPressed(keyCode, this::dropdownOptions)) {
+         return true;
+      }
+
+      if (!this.isInputCaptured() && this.questTree != null && this.questTree.visible && this.questTree.keyPressed(event)) {
+         if (this.treeTool != this.questTree.tool()) {
+            this.setTreeTool(this.questTree.tool());
+         }
+
+         return true;
+      } else {
+         if (this.itemPickerSearchBox != null
+            && this.itemPickerSearchBox.active
+            && this.itemPickerSearchBox.isFocused()
+            && this.itemPickerSearchBox.keyPressed(event)) {
+            this.itemPickerPage = 0;
+            return true;
+         }
+
+         QuestEditorRowControls.EntryCountBox focusedCountBox = this.focusedEntryCountBox();
+         if (focusedCountBox != null && focusedCountBox.keyPressed(event)) {
+            return true;
+         }
+
+         if (keyCode == 41 && this.isItemPickerOpen()) {
+            this.closeItemPicker();
+            return true;
+         }
+
+         if (keyCode == 41) {
+            if (this.pendingTreeDeleteAction != null) {
+               this.pendingTreeDeleteAction = null;
+               this.pendingTreeDeleteMessage = "";
+               return true;
             }
-        }
-        for (EntryItemPickerButton pickerButton : entryItemPickerButtons(kind)) {
-            if (pickerButton != null && pickerButton.visible && pickerButton.active && pickerButton.isMouseOver(mouseX, mouseY)) {
-                clearEntryTextFocus();
-                pickerButton.onPress();
-                return true;
+
+            if (this.isUnsavedChangesPopupOpen()) {
+               return true;
             }
-        }
-        for (EntryTypeButton typeButton : entryTypeButtons(kind)) {
-            if (typeButton != null && typeButton.visible && typeButton.active && typeButton.isMouseOver(mouseX, mouseY)) {
-                clearEntryTextFocus();
-                typeButton.onPress();
-                return true;
+
+            this.requestExitEditor();
+            return true;
+         } else {
+            this.suppressIdSuggestions = false;
+
+            for (ScaledMultiLineEditBox box : this.dependencyEntryBoxes) {
+               if (box != null && box.visible && box.active && box.isFocused() && box.keyPressed(event)) {
+                  return true;
+               }
             }
-        }
-        for (EntryRemoveButton removeButton : entryRemoveButtons(kind)) {
-            if (removeButton != null && removeButton.visible && removeButton.active && removeButton.isMouseOver(mouseX, mouseY)) {
-                clearEntryTextFocus();
-                return removeButton.mouseClicked(mouseX, mouseY, button);
+
+            for (ScaledMultiLineEditBox box : this.completionEntryBoxes) {
+               if (box != null && box.visible && box.active && box.isFocused() && box.keyPressed(event)) {
+                  return true;
+               }
             }
-        }
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        for (int i = 0; i < rows.size(); i++) {
-            ScaledMultiLineEditBox box = rows.get(i);
-            if (box == null || !box.visible || !box.active || !box.isMouseOver(mouseX, mouseY)) continue;
-            clearEntryTextFocus();
-            if (box.mouseClicked(mouseX, mouseY, button)) return true;
-            box.setFocused(true);
-            return true;
-        }
-        return false;
-    }
 
-    private boolean clickDropdownFields(double mouseX, double mouseY) {
-        if (editorType == EditorType.SUBCATEGORY && isInsideBox(subCategoryBox, mouseX, mouseY)) {
-            openDropdownMenu(DropdownMenuTarget.SUBCATEGORY_PARENT, subCategoryBox);
-            return true;
-        }
-        if (editorType == EditorType.QUEST && isInsideBox(questCategoryBox, mouseX, mouseY)) {
-            openDropdownMenu(DropdownMenuTarget.QUEST_CATEGORY, questCategoryBox);
-            return true;
-        }
-        if (editorType == EditorType.QUEST
-                && !dropdownBoxValue(questCategoryBox).isBlank()
-                && isInsideBox(questSubCategoryBox, mouseX, mouseY)) {
-            openDropdownMenu(DropdownMenuTarget.QUEST_SUBCATEGORY, questSubCategoryBox);
-            return true;
-        }
-        return false;
-    }
-
-    private boolean clickToolbarButtons(double mouseX, double mouseY) {
-        if (createPackButton != null && createPackButton.visible && createPackButton.active && createPackButton.isMouseOver(mouseX, mouseY)) {
-            createPackButton.onPress();
-            return true;
-        }
-        if (createEntryButton != null && createEntryButton.visible && createEntryButton.active && createEntryButton.isMouseOver(mouseX, mouseY)) {
-            createEntryButton.onPress();
-            return true;
-        }
-        if (importQuestPackButton != null && importQuestPackButton.visible && importQuestPackButton.active && importQuestPackButton.isMouseOver(mouseX, mouseY)) {
-            importQuestPackButton.onPress();
-            return true;
-        }
-        if (categoriesTabButton != null && categoriesTabButton.visible && categoriesTabButton.active && categoriesTabButton.isMouseOver(mouseX, mouseY)) {
-            categoriesTabButton.onPress();
-            return true;
-        }
-        if (subCategoriesTabButton != null && subCategoriesTabButton.visible && subCategoriesTabButton.active && subCategoriesTabButton.isMouseOver(mouseX, mouseY)) {
-            subCategoriesTabButton.onPress();
-            return true;
-        }
-        if (questsTabButton != null && questsTabButton.visible && questsTabButton.active && questsTabButton.isMouseOver(mouseX, mouseY)) {
-            questsTabButton.onPress();
-            return true;
-        }
-        if (saveButton != null && saveButton.visible && saveButton.active && saveButton.isMouseOver(mouseX, mouseY)) {
-            saveButton.onPress();
-            return true;
-        }
-        if (exportPackButton != null && exportPackButton.visible && exportPackButton.active && exportPackButton.isMouseOver(mouseX, mouseY)) {
-            exportPackButton.onPress();
-            return true;
-        }
-        if (backButton != null && backButton.visible && backButton.active && backButton.isMouseOver(mouseX, mouseY)) {
-            backButton.onPress();
-            return true;
-        }
-        if (duplicateButton != null && duplicateButton.visible && duplicateButton.active
-                && duplicateButton.isMouseOver(mouseX, mouseY)) {
-            duplicateButton.onPress();
-            return true;
-        }
-        if (deleteQuestButton != null && deleteQuestButton.visible && deleteQuestButton.active
-                && deleteQuestButton.isMouseOver(mouseX, mouseY)) {
-            handleDeleteButtonPress();
-            return true;
-        }
-        return false;
-    }
-
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (questTree != null && questTree.visible && questTree.keyPressed(keyCode, scanCode, modifiers)) {
-            return true;
-        }
-        if (itemPickerSearchBox != null && itemPickerSearchBox.active && itemPickerSearchBox.isFocused()
-                && itemPickerSearchBox.keyPressed(keyCode, scanCode, modifiers)) {
-            itemPickerPage = 0;
-            return true;
-        }
-        EntryCountBox focusedCountBox = focusedEntryCountBox();
-        if (focusedCountBox != null && focusedCountBox.keyPressed(keyCode, scanCode, modifiers)) {
-            return true;
-        }
-        if (keyCode == GLFW.GLFW_KEY_ESCAPE && isItemPickerOpen()) {
-            closeItemPicker();
-            return true;
-        }
-        suppressIdSuggestions = false;
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) {
-            if (box != null && box.visible && box.active && box.isFocused() && box.keyPressed(keyCode, scanCode, modifiers)) {
-                return true;
+            for (ScaledMultiLineEditBox box : this.rewardEntryBoxes) {
+               if (box != null && box.visible && box.active && box.isFocused() && box.keyPressed(event)) {
+                  return true;
+               }
             }
-        }
-        for (ScaledMultiLineEditBox box : completionEntryBoxes) {
-            if (box != null && box.visible && box.active && box.isFocused() && box.keyPressed(keyCode, scanCode, modifiers)) {
-                return true;
-            }
-        }
-        for (ScaledMultiLineEditBox box : rewardEntryBoxes) {
-            if (box != null && box.visible && box.active && box.isFocused() && box.keyPressed(keyCode, scanCode, modifiers)) {
-                return true;
-            }
-        }
-        if (keyCode == GLFW.GLFW_KEY_TAB) {
-            if (!activeIdSuggestions.isEmpty() && (idSuggestionField != null || idSuggestionMultiLineField != null)) {
-                String suggestion = activeIdSuggestions.get(0);
-                if (idSuggestionField != null) {
-                    applyIdSuggestion(idSuggestionField, suggestion);
-                } else if (idSuggestionMultiLineField != null) {
-                    applyMultiLineIdSuggestion(idSuggestionMultiLineField, suggestion);
-                }
-                return true;
-            }
-            EditBox focused = focusedEditBox();
-            if (focused != null) {
-                String suggestion = suggestionCaches.computeIconSuggestion(focused.getValue());
-                if (suggestion != null && !suggestion.isBlank()) {
-                    focused.setValue(suggestion);
-                    focused.setCursorPosition(suggestion.length());
-                    return true;
-                }
-            }
-        }
-        return super.keyPressed(keyCode, scanCode, modifiers);
-    }
 
-    @Override
-    public boolean charTyped(char codePoint, int modifiers) {
-        if (itemPickerSearchBox != null && itemPickerSearchBox.active && itemPickerSearchBox.isFocused()
-                && itemPickerSearchBox.charTyped(codePoint, modifiers)) {
-            itemPickerPage = 0;
+            if (keyCode == 43) {
+               if (!this.activeIdSuggestions.isEmpty() && (this.idSuggestionField != null || this.idSuggestionMultiLineField != null)) {
+                  String suggestion = this.activeIdSuggestions.get(0);
+                  if (this.idSuggestionField != null) {
+                     this.applyIdSuggestion(this.idSuggestionField, suggestion);
+                  } else if (this.idSuggestionMultiLineField != null) {
+                     this.applyMultiLineIdSuggestion(this.idSuggestionMultiLineField, suggestion);
+                  }
+
+                  return true;
+               }
+
+               EditBox focused = this.focusedEditBox();
+               if (focused != null) {
+                  String suggestion = this.suggestionCaches.computeIconSuggestion(focused.getValue());
+                  if (suggestion != null && !suggestion.isBlank()) {
+                     focused.setValue(suggestion);
+                     focused.setCursorPosition(suggestion.length());
+                     return true;
+                  }
+               }
+            }
+
+            return super.keyPressed(event);
+         }
+      }
+   }
+
+   public boolean charTyped(CharacterEvent event) {
+      if (!this.ensureEditorAccess()) {
+         return true;
+      }
+
+      char codePoint = (char)event.codepoint();
+      if (this.popupMenus.charTyped(codePoint, this::dropdownOptions)) {
+         return true;
+      }
+
+      if (this.itemPickerSearchBox != null
+         && this.itemPickerSearchBox.active
+         && this.itemPickerSearchBox.isFocused()
+         && this.itemPickerSearchBox.charTyped(event)) {
+         this.itemPickerPage = 0;
+         return true;
+      }
+
+      QuestEditorRowControls.EntryCountBox focusedCountBox = this.focusedEntryCountBox();
+      if (focusedCountBox != null && focusedCountBox.charTyped(event)) {
+         return true;
+      }
+
+      this.suppressIdSuggestions = false;
+
+      for (ScaledMultiLineEditBox box : this.dependencyEntryBoxes) {
+         if (box != null && box.visible && box.active && box.isFocused() && box.charTyped(event)) {
             return true;
-        }
-        EntryCountBox focusedCountBox = focusedEntryCountBox();
-        if (focusedCountBox != null && focusedCountBox.charTyped(codePoint, modifiers)) {
+         }
+      }
+
+      for (ScaledMultiLineEditBox box : this.completionEntryBoxes) {
+         if (box != null && box.visible && box.active && box.isFocused() && box.charTyped(event)) {
             return true;
-        }
-        suppressIdSuggestions = false;
-        for (ScaledMultiLineEditBox box : dependencyEntryBoxes) {
-            if (box != null && box.visible && box.active && box.isFocused() && box.charTyped(codePoint, modifiers)) {
-                return true;
+         }
+      }
+
+      for (ScaledMultiLineEditBox box : this.rewardEntryBoxes) {
+         if (box != null && box.visible && box.active && box.isFocused() && box.charTyped(event)) {
+            return true;
+         }
+      }
+
+      return super.charTyped(event);
+   }
+
+   @Override
+   protected void openTypeMenu(QuestEditorModels.EntryRowKind kind, int row, int x, int y, int w) {
+      this.popupMenus.openTypeMenu(kind, row, x, y, w);
+   }
+
+   protected boolean clickTypeMenu(double mouseX, double mouseY) {
+      return this.popupMenus.clickTypeMenu(mouseX, mouseY, (kind, selection) -> this.setRowType(kind, selection.row(), selection.type()));
+   }
+
+   protected void renderTypeMenu(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      this.popupMenus.renderTypeMenu(gg, this.font, mouseX, mouseY);
+   }
+
+   protected boolean scrollTypeMenu(double mouseX, double mouseY, double delta) {
+      return this.popupMenus.scrollTypeMenu(mouseX, mouseY, delta);
+   }
+
+   @Override
+   protected void openDropdownMenu(QuestEditorModels.DropdownMenuTarget target, AbstractWidget box) {
+      this.popupMenus.openDropdownMenu(target, box, this.py, this.ph, this::dropdownOptions);
+   }
+
+   protected boolean clickDropdownMenu(double mouseX, double mouseY) {
+      boolean handled = this.popupMenus.clickDropdownMenu(mouseX, mouseY, this::dropdownOptions, this::applyDropdownSelection);
+      if (!this.popupMenus.hasOpenMenu()) {
+         this.openTranslationLanguageRow = null;
+         this.openDependencyDropdownRow = null;
+      }
+
+      return handled;
+   }
+
+   protected void renderDropdownMenu(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      this.popupMenus.renderDropdownMenu(gg, this.font, mouseX, mouseY, this::dropdownOptions);
+   }
+
+   protected boolean scrollDropdownMenu(double mouseX, double mouseY, double delta) {
+      return this.popupMenus.scrollDropdownMenu(mouseX, mouseY, delta, this::dropdownOptions);
+   }
+
+   protected List<String> dropdownOptions(QuestEditorModels.DropdownMenuTarget target) {
+      if (target != QuestEditorModels.DropdownMenuTarget.QUEST_NAME_LANGUAGE && target != QuestEditorModels.DropdownMenuTarget.QUEST_DESCRIPTION_LANGUAGE) {
+         if (target != QuestEditorModels.DropdownMenuTarget.QUEST_DEPENDENCY) {
+            List<String> out = new ArrayList<>();
+            out.add(trs("none"));
+            if (target != QuestEditorModels.DropdownMenuTarget.SUBCATEGORY_PARENT && target != QuestEditorModels.DropdownMenuTarget.QUEST_CATEGORY) {
+               String categoryId = this.dropdownBoxValue(this.questCategoryBox);
+               if (categoryId.isBlank()) {
+                  return out;
+               }
+
+               String key = categoryId.toLowerCase(Locale.ROOT);
+
+               for (String id : this.subCategoryByCategorySuggestion.getOrDefault(key, List.of())) {
+                  if (id != null && !id.isBlank() && !out.contains(id)) {
+                     out.add(id);
+                  }
+               }
+
+               return out;
+            } else {
+               for (String id : this.categorySuggestionCache) {
+                  if (id != null && !id.isBlank() && !"all".equalsIgnoreCase(id.trim()) && !out.contains(id)) {
+                     out.add(id);
+                  }
+               }
+
+               return out;
             }
-        }
-        for (ScaledMultiLineEditBox box : completionEntryBoxes) {
-            if (box != null && box.visible && box.active && box.isFocused() && box.charTyped(codePoint, modifiers)) {
-                return true;
+         } else {
+            String prefix = this.multiLineSuggestionPrefix(this.openDependencyDropdownRow);
+            List<String> dependencies = new ArrayList<>();
+
+            for (String id : this.questPackDependencySuggestionCache) {
+               if (id != null && !id.isBlank() && !id.equals(this.questIdBox.getValue()) && (prefix.isBlank() || this.matchesIdPrefix(id, prefix))) {
+                  dependencies.add(id);
+               }
             }
-        }
-        for (ScaledMultiLineEditBox box : rewardEntryBoxes) {
-            if (box != null && box.visible && box.active && box.isFocused() && box.charTyped(codePoint, modifiers)) {
-                return true;
+
+            return dependencies;
+         }
+      } else {
+         return QUEST_LANGUAGE_CODES;
+      }
+   }
+
+   protected void applyDropdownSelection(QuestEditorModels.DropdownMenuTarget target, String value) {
+      String normalized = this.normalizeDropdownValue(value);
+      switch (target) {
+         case SUBCATEGORY_PARENT:
+            this.setDropdownBoxValue(this.subCategoryBox, normalized);
+            break;
+         case QUEST_CATEGORY:
+            String previous = this.dropdownBoxValue(this.questCategoryBox);
+            this.setDropdownBoxValue(this.questCategoryBox, normalized);
+            if (!Objects.equals(previous, normalized)) {
+               this.setDropdownBoxValue(this.questSubCategoryBox, "");
             }
-        }
-        return super.charTyped(codePoint, modifiers);
-    }
 
-    private void openTypeMenu(EntryRowKind kind, int row, int x, int y, int w) {
-        popupMenus.openTypeMenu(kind, row, x, y, w);
-    }
-
-    private boolean clickTypeMenu(double mouseX, double mouseY) {
-        return popupMenus.clickTypeMenu(mouseX, mouseY, (kind, selection) -> setRowType(kind, selection.row(), selection.type()));
-    }
-
-    private void renderTypeMenu(GuiGraphics gg, int mouseX, int mouseY) {
-        popupMenus.renderTypeMenu(gg, font, mouseX, mouseY);
-    }
-
-    private boolean scrollTypeMenu(double mouseX, double mouseY, double delta) {
-        return popupMenus.scrollTypeMenu(mouseX, mouseY, delta);
-    }
-
-    private void openDropdownMenu(DropdownMenuTarget target, EditBox box) {
-        popupMenus.openDropdownMenu(target, box, py, ph, this::dropdownOptions);
-    }
-
-    private boolean clickDropdownMenu(double mouseX, double mouseY) {
-        return popupMenus.clickDropdownMenu(mouseX, mouseY, this::dropdownOptions, this::applyDropdownSelection);
-    }
-
-    private void renderDropdownMenu(GuiGraphics gg, int mouseX, int mouseY) {
-        popupMenus.renderDropdownMenu(gg, font, mouseX, mouseY, this::dropdownOptions);
-    }
-
-    private boolean scrollDropdownMenu(double mouseX, double mouseY, double delta) {
-        return popupMenus.scrollDropdownMenu(mouseX, mouseY, delta, this::dropdownOptions);
-    }
-
-    private List<String> dropdownOptions(DropdownMenuTarget target) {
-        List<String> out = new ArrayList<>();
-        out.add("None");
-        if (target == DropdownMenuTarget.SUBCATEGORY_PARENT || target == DropdownMenuTarget.QUEST_CATEGORY) {
-            for (String id : categorySuggestionCache) {
-                if (id == null || id.isBlank()) continue;
-                if ("all".equalsIgnoreCase(id.trim())) continue;
-                if (!out.contains(id)) out.add(id);
+            if (this.editorType == QuestEditorModels.EditorType.QUEST) {
+               this.applyQuestEditorFields();
             }
-            return out;
-        }
-        String categoryId = dropdownBoxValue(questCategoryBox);
-        if (categoryId.isBlank()) return out;
-        String key = categoryId.toLowerCase(Locale.ROOT);
-        List<String> scoped = subCategoryByCategorySuggestion.getOrDefault(key, List.of());
-        for (String id : scoped) {
-            if (id == null || id.isBlank()) continue;
-            if (!out.contains(id)) out.add(id);
-        }
-        return out;
-    }
-
-    private void applyDropdownSelection(DropdownMenuTarget target, String value) {
-        String normalized = normalizeDropdownValue(value);
-        switch (target) {
-            case SUBCATEGORY_PARENT -> setDropdownBoxValue(subCategoryBox, normalized);
-            case QUEST_CATEGORY -> {
-                String previous = dropdownBoxValue(questCategoryBox);
-                setDropdownBoxValue(questCategoryBox, normalized);
-                if (!Objects.equals(previous, normalized)) {
-                    setDropdownBoxValue(questSubCategoryBox, "");
-                }
-                if (editorType == EditorType.QUEST) {
-                    applyQuestEditorFields();
-                }
+            break;
+         case QUEST_SUBCATEGORY:
+            this.setDropdownBoxValue(this.questSubCategoryBox, normalized);
+            break;
+         case QUEST_DEPENDENCY:
+            if (this.openDependencyDropdownRow != null) {
+               this.applyMultiLineIdSuggestion(this.openDependencyDropdownRow, value);
             }
-            case QUEST_SUBCATEGORY -> setDropdownBoxValue(questSubCategoryBox, normalized);
-        }
-    }
 
-    private void setRowType(EntryRowKind kind, int row, String type) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        if (row < 0 || row >= rows.size()) return;
-        ScaledMultiLineEditBox box = rows.get(row);
-        String normalized = QuestEditorEntryTypes.normalize(kind, type);
-        String current = safe(box.getValue());
-        ParsedEntry parsed = rowParsedBody(kind, box, current);
-        entryTypeByBox.put(box, normalized);
-        if (QuestEditorEntryTypes.pickerModeForType(kind, normalized) == PickerMode.NONE) {
-            selectedItemIdByBox.remove(box);
-            selectedItemIdsByBox.remove(box);
-            selectedItemComponentsByBox.remove(box);
-        }
-        entryCountByBox.put(box, 1);
-        if (usesCompactEntryBody(kind, normalized)) {
-            String display = entryRowDisplayValue(kind, normalized, parsed, current);
+            this.openDependencyDropdownRow = null;
+            break;
+         case QUEST_NAME_LANGUAGE:
+         case QUEST_DESCRIPTION_LANGUAGE:
+            if (this.openTranslationLanguageRow != null) {
+               this.openTranslationLanguageRow.locale = this.normalizeLanguageCode(value);
+               this.openTranslationLanguageRow.language.setTooltip(Tooltip.create(Component.literal(this.openTranslationLanguageRow.locale)));
+            }
+
+            this.openTranslationLanguageRow = null;
+         case PREFERRED_LANGUAGE:
+      }
+   }
+
+   protected void setRowType(QuestEditorModels.EntryRowKind kind, int row, String type) {
+      List<ScaledMultiLineEditBox> rows = this.entryRows(kind);
+      if (row >= 0 && row < rows.size()) {
+         ScaledMultiLineEditBox box = rows.get(row);
+         String normalized = QuestEditorEntryTypes.normalize(kind, type);
+         String current = this.safe(box.getValue());
+         QuestEditorModels.ParsedEntry parsed = this.rowParsedBody(kind, box, current);
+         this.entryTypeByBox.put(box, normalized);
+         if (QuestEditorEntryTypes.pickerModeForType(kind, normalized) == QuestEditorModels.PickerMode.NONE) {
+            this.selectedItemIdByBox.remove(box);
+            this.selectedItemIdsByBox.remove(box);
+            this.selectedItemComponentsByBox.remove(box);
+         }
+
+         this.entryCountByBox.putIfAbsent(box, 1);
+         if (this.usesCompactEntryBody(kind, normalized)) {
+            String display = this.entryRowDisplayValue(kind, normalized, parsed, current);
             if (!current.equals(display)) {
-                box.setValue(display);
-                box.setCursorPosition(Math.min(box.getCursorPosition(), display.length()));
+               box.setValue(display);
+               box.setCursorPosition(Math.min(box.getCursorPosition(), display.length()));
             }
-        }
-        entryRowsDirty = true;
-        syncEntryBackingValues();
-    }
+         }
 
-    private boolean isItemPickerOpen() {
-        return itemPickerIconTarget != null || (itemPickerKind != null && itemPickerRow >= 0);
-    }
+         this.entryRowsDirty = true;
+         this.syncEntryBackingValues();
+      }
+   }
 
-    private boolean itemPickerAllowsTags() {
-        if (pickerMode != PickerMode.ITEMS || itemPickerIconTarget != null || itemPickerKind != EntryRowKind.COMPLETION) return false;
-        List<ScaledMultiLineEditBox> rows = entryRows(itemPickerKind);
-        if (itemPickerRow < 0 || itemPickerRow >= rows.size()) return false;
-        String type = effectiveRowType(itemPickerKind, rows.get(itemPickerRow));
-        return "collect".equals(type) || "submit".equals(type) || "item".equals(type);
-    }
+   @Override
+   protected boolean isItemPickerOpen() {
+      return this.itemPickerIconTarget != null || this.itemPickerKind != null && this.itemPickerRow >= 0;
+   }
 
-    private void openIconItemPicker(EditBox target) {
-        if (target == null) return;
-        itemPickerIconTarget = target;
-        itemPickerKind = null;
-        itemPickerRow = -1;
-        pickerMode = PickerMode.ITEMS;
-        itemPickerTab = ItemPickerTab.CREATIVE;
-        itemPickerPage = 0;
-        if (itemPickerSearchBox == null) {
-            itemPickerSearchBox = new EditBox(font, 0, 0, ITEM_PICKER_SEARCH_W, ITEM_PICKER_SEARCH_H, tr("search_picker"));
-            itemPickerSearchBox.setMaxLength(128);
-            itemPickerSearchBox.setBordered(false);
-            itemPickerSearchBox.setResponder(value -> {
-                itemPickerSearchQuery = safe(value);
-                itemPickerPage = 0;
-                invalidateTagPageCache();
+   protected boolean itemPickerAllowsTags() {
+      if (this.pickerMode == QuestEditorModels.PickerMode.ITEMS
+         && this.itemPickerIconTarget == null
+         && this.itemPickerKind == QuestEditorModels.EntryRowKind.COMPLETION) {
+         List<ScaledMultiLineEditBox> rows = this.entryRows(this.itemPickerKind);
+         if (this.itemPickerRow >= 0 && this.itemPickerRow < rows.size()) {
+            String type = this.effectiveRowType(this.itemPickerKind, rows.get(this.itemPickerRow));
+            return "collect".equals(type) || "submit".equals(type) || "item".equals(type);
+         } else {
+            return false;
+         }
+      } else {
+         return false;
+      }
+   }
+
+   @Override
+   protected void openIconItemPicker(EditBox target) {
+      if (target != null) {
+         this.itemPickerIconTarget = target;
+         this.itemPickerKind = null;
+         this.itemPickerRow = -1;
+         this.pickerMode = QuestEditorModels.PickerMode.ITEMS;
+         this.itemPickerTab = target == this.catBackgroundBox && this.catBackgroundMode != QuestEditorScreen.CategoryBackgroundMode.TILEABLE
+            ? QuestEditorModels.ItemPickerTab.CUSTOM
+            : QuestEditorModels.ItemPickerTab.CREATIVE;
+         this.itemPickerPage = 0;
+         if (this.itemPickerSearchBox == null) {
+            this.itemPickerSearchBox = new EditBox(this.font, 0, 0, 146, 12, tr("search_picker"));
+            this.itemPickerSearchBox.setMaxLength(128);
+            this.itemPickerSearchBox.setBordered(false);
+            this.itemPickerSearchBox.setResponder(value -> {
+               this.itemPickerSearchQuery = this.safe(value);
+               this.itemPickerPage = 0;
+               this.invalidateTagPageCache();
             });
-            addRenderableWidget(itemPickerSearchBox);
-        }
-        itemPickerSearchBox.setValue("");
-        itemPickerSearchBox.setFocused(true);
-        itemPickerSearchBox.visible = true;
-        itemPickerSearchBox.active = true;
-    }
+            this.addRenderableWidget(this.itemPickerSearchBox);
+         }
 
-    private void openItemPicker(EntryRowKind kind, int row) {
-        if (row < 0 || row >= entryRows(kind).size()) return;
-        // reuse one picker across item and registry sources
-        String type = effectiveRowType(kind, entryRows(kind).get(row));
-        PickerMode mode = QuestEditorEntryTypes.pickerModeForType(kind, type);
-        if (mode == PickerMode.NONE) return;
-        itemPickerIconTarget = null;
-        itemPickerKind = kind;
-        itemPickerRow = row;
-        pickerMode = mode;
-        if (!itemPickerAllowsTags() && itemPickerTab == ItemPickerTab.TAGS) {
-            itemPickerTab = ItemPickerTab.CREATIVE;
-        }
-        itemPickerPage = 0;
-        if (itemPickerSearchBox == null) {
-            itemPickerSearchBox = new EditBox(font, 0, 0, ITEM_PICKER_SEARCH_W, ITEM_PICKER_SEARCH_H, tr("search_picker"));
-            itemPickerSearchBox.setMaxLength(128);
-            itemPickerSearchBox.setBordered(false);
-            itemPickerSearchBox.setResponder(value -> {
-                itemPickerSearchQuery = safe(value);
-                itemPickerPage = 0;
-                invalidateTagPageCache();
-            });
-            addRenderableWidget(itemPickerSearchBox);
-        }
-        itemPickerPendingSelection.clear();
-        itemPickerOriginalSelection.clear();
-        List<String> existing = selectedIdsForRow(entryRows(kind).get(row));
-        itemPickerOriginalSelection.addAll(existing);
-        itemPickerPendingSelection.addAll(existing);
-        itemPickerMultiSelect = (mode == PickerMode.ITEMS || mode == PickerMode.MOBS) && existing.size() > 1;
-        itemPickerSearchBox.setValue("");
-        itemPickerSearchBox.setFocused(true);
-        itemPickerSearchBox.visible = true;
-        itemPickerSearchBox.active = true;
-        itemPickerSearchQuery = "";
-        invalidateTagPageCache();
-    }
+         this.itemPickerSearchBox.setValue("");
+         this.itemPickerSearchBox.setFocused(true);
+         this.itemPickerSearchBox.visible = true;
+         this.itemPickerSearchBox.active = true;
+      }
+   }
 
-    private void closeItemPicker() {
-        itemPickerKind = null;
-        itemPickerRow = -1;
-        itemPickerIconTarget = null;
-        itemPickerMultiSelect = false;
-        itemPickerPendingSelection.clear();
-        itemPickerOriginalSelection.clear();
-        if (itemPickerSearchBox != null) {
-            itemPickerSearchBox.visible = false;
-            itemPickerSearchBox.active = false;
-            itemPickerSearchBox.setFocused(false);
-        }
-    }
-
-    private boolean clickItemPicker(double mouseX, double mouseY) {
-        if (!isItemPickerOpen()) return false;
-        int x = itemPickerX();
-        int y = itemPickerY();
-        int closeX = pickerCloseX(x);
-        int closeY = pickerCloseY(y);
-        if (mouseX >= closeX && mouseX <= closeX + ITEM_PICKER_CLOSE_SIZE && mouseY >= closeY && mouseY <= closeY + ITEM_PICKER_CLOSE_SIZE) {
-            closeItemPicker();
-            return true;
-        }
-        if (isItemPickerMultiToggleAvailable()) {
-            if (QuestEditorItemPickerRenderer.isPointWithin(mouseX, mouseY, x + 6, y + ITEM_PICKER_H + 4, 86, 16)) {
-                if (itemPickerMultiSelect && itemPickerPendingSelection.size() > 1) {
-                    itemPickerMultiSelect = true;
-                    statusMessage = trs("status.reduce_selection_before_disable");
-                    statusColor = 0xFF8080;
-                } else {
-                    itemPickerMultiSelect = !itemPickerMultiSelect;
-                    if (itemPickerMultiSelect && itemPickerPendingSelection.isEmpty()) {
-                        itemPickerPendingSelection.addAll(itemPickerOriginalSelection);
-                    }
-                }
-                return true;
+   @Override
+   protected void openItemPicker(QuestEditorModels.EntryRowKind kind, int row) {
+      if (row >= 0 && row < this.entryRows(kind).size()) {
+         String type = this.effectiveRowType(kind, this.entryRows(kind).get(row));
+         QuestEditorModels.PickerMode mode = QuestEditorEntryTypes.pickerModeForType(kind, type);
+         if (mode != QuestEditorModels.PickerMode.NONE) {
+            this.itemPickerIconTarget = null;
+            this.itemPickerKind = kind;
+            this.itemPickerRow = row;
+            this.pickerMode = mode;
+            if (!this.itemPickerAllowsTags() && this.itemPickerTab == QuestEditorModels.ItemPickerTab.TAGS) {
+               this.itemPickerTab = QuestEditorModels.ItemPickerTab.CREATIVE;
             }
-            if (QuestEditorItemPickerRenderer.isPointWithin(mouseX, mouseY, x + ITEM_PICKER_W - 62, y + ITEM_PICKER_H + 4, 56, 16)) {
-                if (!itemPickerPendingSelection.isEmpty()) {
-                    applyItemPickerMultiSelection();
-                    closeItemPicker();
-                }
-                return true;
+
+            this.itemPickerPage = 0;
+            if (this.itemPickerSearchBox == null) {
+               this.itemPickerSearchBox = new EditBox(this.font, 0, 0, 146, 12, tr("search_picker"));
+               this.itemPickerSearchBox.setMaxLength(128);
+               this.itemPickerSearchBox.setBordered(false);
+               this.itemPickerSearchBox.setResponder(value -> {
+                  this.itemPickerSearchQuery = this.safe(value);
+                  this.itemPickerPage = 0;
+                  this.invalidateTagPageCache();
+               });
+               this.addRenderableWidget(this.itemPickerSearchBox);
             }
-        }
-        if (itemPickerSearchBox != null && itemPickerSearchBox.isMouseOver(mouseX, mouseY)) {
-            return itemPickerSearchBox.mouseClicked(mouseX, mouseY, 0);
-        }
-        if (pickerMode == PickerMode.ITEMS && clickPickerSideTab(mouseX, mouseY, x, y)) {
+
+            this.itemPickerPendingSelection.clear();
+            this.itemPickerOriginalSelection.clear();
+            List<String> existing = this.selectedIdsForRow(this.entryRows(kind).get(row));
+            this.itemPickerOriginalSelection.addAll(existing);
+            this.itemPickerPendingSelection.addAll(existing);
+            this.itemPickerMultiSelect = (mode == QuestEditorModels.PickerMode.ITEMS || mode == QuestEditorModels.PickerMode.MOBS) && existing.size() > 1;
+            this.itemPickerSearchBox.setValue("");
+            this.itemPickerSearchBox.setFocused(true);
+            this.itemPickerSearchBox.visible = true;
+            this.itemPickerSearchBox.active = true;
+            this.itemPickerSearchQuery = "";
+            this.invalidateTagPageCache();
+         }
+      }
+   }
+
+   @Override
+   protected void closeItemPicker() {
+      this.itemPickerKind = null;
+      this.itemPickerRow = -1;
+      this.itemPickerIconTarget = null;
+      this.itemPickerMultiSelect = false;
+      this.itemPickerPendingSelection.clear();
+      this.itemPickerOriginalSelection.clear();
+      if (this.itemPickerSearchBox != null) {
+         this.itemPickerSearchBox.visible = false;
+         this.itemPickerSearchBox.active = false;
+         this.itemPickerSearchBox.setFocused(false);
+      }
+   }
+
+   protected boolean clickItemPicker(double mouseX, double mouseY, MouseButtonEvent event, boolean doubleClick) {
+      if (!this.isItemPickerOpen()) {
+         return false;
+      }
+
+      int x = this.itemPickerX();
+      int y = this.itemPickerY();
+      int closeX = this.pickerCloseX(x);
+      int closeY = this.pickerCloseY(y);
+      if (mouseX >= closeX && mouseX <= closeX + 13 && mouseY >= closeY && mouseY <= closeY + 13) {
+         this.closeItemPicker();
+         return true;
+      }
+
+      if (this.isItemPickerMultiToggleAvailable()) {
+         if (QuestEditorItemPickerRenderer.isPointWithin(mouseX, mouseY, x + 6, y + 112 + 4, 86, 16)) {
+            if (this.itemPickerMultiSelect && this.itemPickerPendingSelection.size() > 1) {
+               this.itemPickerMultiSelect = true;
+               this.statusMessage = trs("status.reduce_selection_before_disable");
+               this.statusColor = 16744576;
+            } else {
+               this.itemPickerMultiSelect = !this.itemPickerMultiSelect;
+               if (this.itemPickerMultiSelect && this.itemPickerPendingSelection.isEmpty()) {
+                  this.itemPickerPendingSelection.addAll(this.itemPickerOriginalSelection);
+               }
+            }
+
             return true;
-        }
-        if (mouseX < x || mouseX > x + ITEM_PICKER_W || mouseY < y || mouseY > y + ITEM_PICKER_H) {
-            closeItemPicker();
+         }
+
+         if (QuestEditorItemPickerRenderer.isPointWithin(mouseX, mouseY, x + 172 - 62, y + 112 + 4, 56, 16)) {
+            if (!this.itemPickerPendingSelection.isEmpty()) {
+               this.applyItemPickerMultiSelection();
+               this.closeItemPicker();
+            }
+
             return true;
-        }
-        int gridX = x + ITEM_PICKER_GRID_X;
-        int gridY = y + ITEM_PICKER_GRID_Y;
-        if (mouseX >= gridX && mouseX < x + ITEM_PICKER_GRID_RIGHT
-                && mouseY >= gridY && mouseY < y + ITEM_PICKER_GRID_BOTTOM) {
-            int col = (int) ((mouseX - gridX) / ITEM_PICKER_CELL);
-            int row = (int) ((mouseY - gridY) / ITEM_PICKER_CELL);
-            int idx = row * ITEM_PICKER_COLS + col;
-            PickerPageData page = currentPickerPageData();
+         }
+      }
+
+      if (this.itemPickerSearchBox != null && this.itemPickerSearchBox.isMouseOver(mouseX, mouseY)) {
+         return this.itemPickerSearchBox.mouseClicked(event, doubleClick);
+      }
+
+      if ((this.pickerMode == QuestEditorModels.PickerMode.ITEMS || this.itemPickerIconTarget != null) && this.clickPickerSideTab(mouseX, mouseY, x, y)) {
+         return true;
+      }
+
+      if (this.itemPickerIconTarget != null
+         && this.itemPickerTab == QuestEditorModels.ItemPickerTab.CUSTOM
+         && QuestEditorItemPickerRenderer.isPointWithin(mouseX, mouseY, x + 24, y + 112 + 4, 124, 16)) {
+         this.openCustomAssetsDirectory();
+         return true;
+      }
+
+      if (!(mouseX < x) && !(mouseX > x + 172) && !(mouseY < y) && !(mouseY > y + 112)) {
+         int gridX = x + 5;
+         int gridY = y + 19;
+         if (mouseX >= gridX && mouseX < x + 163 && mouseY >= gridY && mouseY < y + 95) {
+            int col = (int)((mouseX - gridX) / 18.0);
+            int row = (int)((mouseY - gridY) / 18.0);
+            int idx = row * 9 + col;
+            QuestEditorModels.PickerPageData page = this.currentPickerPageData();
             List<ItemStack> items = page.items();
             List<String> ids = page.ids();
             if (idx >= 0 && idx < items.size()) {
-                if (itemPickerMultiSelect && isItemPickerMultiToggleAvailable()) {
-                    String selectedId = idx < ids.size() ? ids.get(idx) : pickerSelectionId(items.get(idx));
-                    togglePendingItemPickerSelection(selectedId);
-                    return true;
-                }
-                if (pickerMode == PickerMode.ITEMS && itemPickerTab == ItemPickerTab.TAGS && itemPickerAllowsTags()) {
-                    if (idx < ids.size()) applyPickedItemTag(ids.get(idx));
-                } else if (pickerMode == PickerMode.MOBS) {
-                    if (idx < ids.size()) applyPickedMob(ids.get(idx));
-                } else {
-                    applyPickedItem(items.get(idx));
-                }
-                closeItemPicker();
+               if (this.itemPickerMultiSelect && this.isItemPickerMultiToggleAvailable()) {
+                  String selectedId = idx < ids.size() ? ids.get(idx) : this.pickerSelectionId(items.get(idx));
+                  this.togglePendingItemPickerSelection(selectedId);
+                  return true;
+               }
+
+               if (this.pickerMode == QuestEditorModels.PickerMode.ITEMS
+                  && this.itemPickerTab == QuestEditorModels.ItemPickerTab.TAGS
+                  && this.itemPickerAllowsTags()) {
+                  if (idx < ids.size()) {
+                     this.applyPickedItemTag(ids.get(idx));
+                  }
+               } else if (this.pickerMode == QuestEditorModels.PickerMode.MOBS) {
+                  if (idx < ids.size()) {
+                     this.applyPickedMob(ids.get(idx));
+                  }
+               } else if (this.itemPickerIconTarget != null && this.itemPickerTab == QuestEditorModels.ItemPickerTab.EFFECTS) {
+                  if (idx < ids.size()) {
+                     String id = ids.get(idx);
+                     this.applyPickedIcon(id.startsWith("boundless:emoji/") ? id : "boundless:effect/" + id.replace(':', '/'));
+                  }
+               } else if (this.itemPickerIconTarget == null || this.itemPickerTab != QuestEditorModels.ItemPickerTab.CUSTOM) {
+                  this.applyPickedItem(items.get(idx));
+               } else if (idx < ids.size()) {
+                  this.applyPickedIcon(ids.get(idx));
+               }
+
+               this.closeItemPicker();
             }
+
             return true;
-        }
-        return true;
-    }
-
-    private boolean scrollItemPicker(double mouseX, double mouseY, double delta) {
-        if (!isItemPickerOpen()) return false;
-        int x = itemPickerX();
-        int y = itemPickerY();
-        if (mouseX < x || mouseX > x + ITEM_PICKER_W || mouseY < y || mouseY > y + ITEM_PICKER_H) return false;
-        int pageSize = ITEM_PICKER_COLS * ITEM_PICKER_ROWS;
-        int resultCount = currentPickerPageData().totalCount();
-        int maxPage = Math.max(0, (resultCount - 1) / pageSize);
-        itemPickerPage = Mth.clamp(itemPickerPage - (delta > 0 ? 1 : -1), 0, maxPage);
-        return true;
-    }
-
-    private void renderItemPicker(GuiGraphics gg, int mouseX, int mouseY) {
-        if (!isItemPickerOpen()) return;
-        QuestEditorItemPickerRenderer.render(new RenderRequest(
-                gg,
-                font,
-                itemPickerSearchBox,
-                width,
-                height,
-                mouseX,
-                mouseY,
-                pickerMode,
-                itemPickerTab,
-                itemPickerAllowsTags(),
-                isItemPickerMultiToggleAvailable(),
-                itemPickerMultiSelect,
-                itemPickerPendingSelection,
-                currentPickerPageData(),
-                suggestionCaches.effectSuggestions(),
-                this::pickerSelectionId
-        ));
-    }
-
-    private boolean isItemPickerMultiToggleAvailable() {
-        return (pickerMode == PickerMode.ITEMS || pickerMode == PickerMode.MOBS)
-                && (itemPickerKind == EntryRowKind.COMPLETION
-                || (itemPickerKind == EntryRowKind.REWARD && pickerMode == PickerMode.ITEMS));
-    }
-
-    private void togglePendingItemPickerSelection(String id) {
-        String normalized = safe(id).trim();
-        if (normalized.isBlank()) return;
-        if (itemPickerPendingSelection.contains(normalized)) itemPickerPendingSelection.remove(normalized);
-        else itemPickerPendingSelection.add(normalized);
-    }
-
-    private void applyItemPickerMultiSelection() {
-        if (!isItemPickerOpen() || itemPickerKind == null) return;
-        List<ScaledMultiLineEditBox> rows = entryRows(itemPickerKind);
-        if (itemPickerRow < 0 || itemPickerRow >= rows.size()) return;
-        ScaledMultiLineEditBox box = rows.get(itemPickerRow);
-        List<String> acceptedIds = new ArrayList<>(itemPickerPendingSelection);
-        if (acceptedIds.isEmpty()) return;
-        selectedItemIdByBox.put(box, QuestItemSpec.stripComponents(acceptedIds.get(0)));
-        selectedItemIdsByBox.put(box, List.copyOf(acceptedIds));
-        selectedItemComponentsByBox.remove(box);
-        box.setValue(displayNameForEntrySelection(itemPickerKind, box, acceptedIds));
-        box.setFocused(true);
-        entryRowsDirty = true;
-        syncEntryBackingValues();
-    }
-
-    private void invalidateTagPageCache() {
-        itemPickerData.invalidate();
-    }
-
-    private int itemPickerX() {
-        return QuestEditorItemPickerRenderer.pickerX(width);
-    }
-
-    private int itemPickerY() {
-        return QuestEditorItemPickerRenderer.pickerY(height);
-    }
-
-    private boolean clickPickerSideTab(double mouseX, double mouseY, int pickerX, int pickerY) {
-        if (QuestEditorItemPickerRenderer.isMouseOverSideTab(mouseX, mouseY, pickerX, pickerY, ItemPickerTab.CREATIVE, itemPickerAllowsTags())) {
-            itemPickerTab = ItemPickerTab.CREATIVE;
-            itemPickerPage = 0;
+         } else {
             return true;
-        }
-        if (itemPickerAllowsTags() && QuestEditorItemPickerRenderer.isMouseOverSideTab(mouseX, mouseY, pickerX, pickerY, ItemPickerTab.TAGS, true)) {
-            itemPickerTab = ItemPickerTab.TAGS;
-            itemPickerPage = 0;
+         }
+      } else {
+         this.closeItemPicker();
+         return true;
+      }
+   }
+
+   protected boolean scrollItemPicker(double mouseX, double mouseY, double delta) {
+      if (!this.isItemPickerOpen()) {
+         return false;
+      } else {
+         int x = this.itemPickerX();
+         int y = this.itemPickerY();
+         if (!(mouseX < x) && !(mouseX > x + 172) && !(mouseY < y) && !(mouseY > y + 112)) {
+            int pageSize = 36;
+            int resultCount = this.currentPickerPageData().totalCount();
+            int maxPage = Math.max(0, (resultCount - 1) / pageSize);
+            this.itemPickerPage = Mth.clamp(this.itemPickerPage - (delta > 0.0 ? 1 : -1), 0, maxPage);
             return true;
-        }
-        if (QuestEditorItemPickerRenderer.isMouseOverSideTab(mouseX, mouseY, pickerX, pickerY, ItemPickerTab.INVENTORY, itemPickerAllowsTags())) {
-            itemPickerTab = ItemPickerTab.INVENTORY;
-            itemPickerPage = 0;
+         } else {
+            return false;
+         }
+      }
+   }
+
+   protected void renderItemPicker(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      if (this.isItemPickerOpen()) {
+         QuestEditorItemPickerRenderer.render(
+            new QuestEditorItemPickerRenderer.RenderRequest(
+               gg,
+               this.font,
+               this.itemPickerSearchBox,
+               this.width,
+               this.height,
+               mouseX,
+               mouseY,
+               this.pickerMode,
+               this.itemPickerTab,
+               this.itemPickerIconTarget != null,
+               this.itemPickerAllowsTags(),
+               this.isItemPickerMultiToggleAvailable(),
+               this.itemPickerMultiSelect,
+               this.itemPickerPendingSelection,
+               this.currentPickerPageData(),
+               this.suggestionCaches.effectSuggestions(),
+               this::pickerSelectionId,
+               this.itemPickerIconTarget == this.catBackgroundBox && this.catBackgroundMode == QuestEditorScreen.CategoryBackgroundMode.TILEABLE,
+               this.itemPickerIconTarget == this.catBackgroundBox && this.catBackgroundMode != QuestEditorScreen.CategoryBackgroundMode.TILEABLE
+            )
+         );
+      }
+   }
+
+   protected boolean isItemPickerMultiToggleAvailable() {
+      return (this.pickerMode == QuestEditorModels.PickerMode.ITEMS || this.pickerMode == QuestEditorModels.PickerMode.MOBS)
+         && (
+            this.itemPickerKind == QuestEditorModels.EntryRowKind.COMPLETION
+               || this.itemPickerKind == QuestEditorModels.EntryRowKind.REWARD && this.pickerMode == QuestEditorModels.PickerMode.ITEMS
+         );
+   }
+
+   protected void togglePendingItemPickerSelection(String id) {
+      String normalized = this.safe(id).trim();
+      if (!normalized.isBlank()) {
+         if (this.itemPickerPendingSelection.contains(normalized)) {
+            this.itemPickerPendingSelection.remove(normalized);
+         } else {
+            this.itemPickerPendingSelection.add(normalized);
+         }
+      }
+   }
+
+   protected void applyItemPickerMultiSelection() {
+      if (this.isItemPickerOpen() && this.itemPickerKind != null) {
+         List<ScaledMultiLineEditBox> rows = this.entryRows(this.itemPickerKind);
+         if (this.itemPickerRow >= 0 && this.itemPickerRow < rows.size()) {
+            ScaledMultiLineEditBox box = rows.get(this.itemPickerRow);
+            List<String> acceptedIds = new ArrayList<>(this.itemPickerPendingSelection);
+            if (!acceptedIds.isEmpty()) {
+               this.selectedItemIdByBox.put(box, QuestItemSpec.stripComponents(acceptedIds.get(0)));
+               this.selectedItemIdsByBox.put(box, List.copyOf(acceptedIds));
+               this.selectedItemComponentsByBox.remove(box);
+               box.setValue(this.displayNameForEntrySelection(this.itemPickerKind, box, acceptedIds));
+               box.setFocused(true);
+               this.entryRowsDirty = true;
+               this.syncEntryBackingValues();
+            }
+         }
+      }
+   }
+
+   protected void invalidateTagPageCache() {
+      this.itemPickerData.invalidate();
+   }
+
+   protected int itemPickerX() {
+      return QuestEditorItemPickerRenderer.pickerX(this.width);
+   }
+
+   protected int itemPickerY() {
+      return QuestEditorItemPickerRenderer.pickerY(this.height);
+   }
+
+   protected boolean clickPickerSideTab(double mouseX, double mouseY, int pickerX, int pickerY) {
+      if (this.itemPickerIconTarget != null) {
+         if (this.itemPickerIconTarget == this.catBackgroundBox) {
+            QuestEditorModels.ItemPickerTab allowedTab = this.catBackgroundMode == QuestEditorScreen.CategoryBackgroundMode.TILEABLE
+               ? QuestEditorModels.ItemPickerTab.CREATIVE
+               : QuestEditorModels.ItemPickerTab.CUSTOM;
+            boolean overTab = QuestEditorItemPickerRenderer.isMouseOverSideTab(mouseX, mouseY, pickerX, pickerY, allowedTab, false);
+            if (overTab) {
+               this.itemPickerTab = allowedTab;
+            }
+
+            return overTab;
+         } else {
+            if (QuestEditorItemPickerRenderer.isMouseOverSideTab(mouseX, mouseY, pickerX, pickerY, QuestEditorModels.ItemPickerTab.CREATIVE, false)) {
+               this.itemPickerTab = QuestEditorModels.ItemPickerTab.CREATIVE;
+            } else if (QuestEditorItemPickerRenderer.isMouseOverSideTab(mouseX, mouseY, pickerX, pickerY, QuestEditorModels.ItemPickerTab.EFFECTS, false)) {
+               this.itemPickerTab = QuestEditorModels.ItemPickerTab.EFFECTS;
+            } else {
+               if (!QuestEditorItemPickerRenderer.isMouseOverSideTab(mouseX, mouseY, pickerX, pickerY, QuestEditorModels.ItemPickerTab.CUSTOM, false)) {
+                  return false;
+               }
+
+               this.itemPickerTab = QuestEditorModels.ItemPickerTab.CUSTOM;
+            }
+
+            this.itemPickerPage = 0;
+            this.itemPickerSearchQuery = "";
+            if (this.itemPickerSearchBox != null) {
+               this.itemPickerSearchBox.setValue("");
+            }
+
+            if (this.itemPickerTab == QuestEditorModels.ItemPickerTab.CUSTOM) {
+               this.statusMessage = trs("status.custom_assets_help");
+               this.statusColor = -1;
+            } else if (this.statusColor == -1) {
+               this.statusMessage = "";
+            }
+
             return true;
-        }
-        return false;
-    }
+         }
+      } else if (QuestEditorItemPickerRenderer.isMouseOverSideTab(
+         mouseX, mouseY, pickerX, pickerY, QuestEditorModels.ItemPickerTab.CREATIVE, this.itemPickerAllowsTags()
+      )) {
+         this.itemPickerTab = QuestEditorModels.ItemPickerTab.CREATIVE;
+         this.itemPickerPage = 0;
+         return true;
+      } else if (this.itemPickerAllowsTags()
+         && QuestEditorItemPickerRenderer.isMouseOverSideTab(mouseX, mouseY, pickerX, pickerY, QuestEditorModels.ItemPickerTab.TAGS, true)) {
+         this.itemPickerTab = QuestEditorModels.ItemPickerTab.TAGS;
+         this.itemPickerPage = 0;
+         return true;
+      } else if (QuestEditorItemPickerRenderer.isMouseOverSideTab(
+         mouseX, mouseY, pickerX, pickerY, QuestEditorModels.ItemPickerTab.INVENTORY, this.itemPickerAllowsTags()
+      )) {
+         this.itemPickerTab = QuestEditorModels.ItemPickerTab.INVENTORY;
+         this.itemPickerPage = 0;
+         return true;
+      } else {
+         return false;
+      }
+   }
 
-    private int pickerCloseX(int pickerX) {
-        return QuestEditorItemPickerRenderer.closeX(pickerX);
-    }
+   protected int pickerCloseX(int pickerX) {
+      return QuestEditorItemPickerRenderer.closeX(pickerX);
+   }
 
-    private int pickerCloseY(int pickerY) {
-        return QuestEditorItemPickerRenderer.closeY(pickerY);
-    }
+   protected int pickerCloseY(int pickerY) {
+      return QuestEditorItemPickerRenderer.closeY(pickerY);
+   }
 
-    private String pickerSelectionId(ItemStack stack) {
-        return itemPickerData.pickerSelectionId(stack, pickerMode, itemPickerTab, minecraft);
-    }
+   protected String pickerSelectionId(ItemStack stack) {
+      return this.itemPickerData.pickerSelectionId(stack, this.pickerMode, this.itemPickerTab, this.minecraft);
+   }
 
-    private PickerPageData currentPickerPageData() {
-        PickerPageResult result = itemPickerData.currentPickerPageData(new PickerPageRequest(
-                pickerMode,
-                itemPickerTab,
-                itemPickerPage,
-                itemPickerSearchQuery,
-                ITEM_PICKER_COLS * ITEM_PICKER_ROWS,
-                suggestionCaches,
-                minecraft
-        ));
-        itemPickerPage = result.page();
-        return result.data();
-    }
+   protected QuestEditorModels.PickerPageData currentPickerPageData() {
+      if (this.itemPickerIconTarget == this.catBackgroundBox && this.catBackgroundMode == QuestEditorScreen.CategoryBackgroundMode.TILEABLE) {
+         String query = this.safe(this.itemPickerSearchQuery).trim().toLowerCase(Locale.ROOT);
+         List<String> ids = new ArrayList<>();
+         Set<String> seenTextures = new HashSet<>();
 
-    private void applyPickedItem(ItemStack picked) {
-        if (!isItemPickerOpen()) return;
-        if (itemPickerIconTarget != null) {
-            if (picked == null || picked.isEmpty()) return;
-            ResourceLocation id = BuiltInRegistries.ITEM.getKey(picked.getItem());
-            if (id == null) return;
-            itemPickerIconTarget.setValue(id.toString());
-            itemPickerIconTarget.setCursorPosition(id.toString().length());
-            markCurrentEditorUnsaved();
+         for (String id : this.suggestionCaches.itemSuggestions()) {
+            Identifier resource = Identifier.tryParse(id);
+            if (resource != null
+               && (query.isBlank() || id.contains(query))
+               && BuiltInRegistries.ITEM.getOptional(resource).orElse(null) instanceof BlockItem blockItem) {
+               Block block = blockItem.getBlock();
+               if (this.isFullBackgroundBlock(block)) {
+                  TextureAtlasSprite sprite = this.minecraft.getModelManager().getBlockStateModelSet().getParticleMaterial(block.defaultBlockState()).sprite();
+                  if (seenTextures.add(sprite.contents().name().toString())) {
+                     Identifier blockId = BuiltInRegistries.BLOCK.getKey(block);
+                     if (blockId != null) {
+                        ids.add(blockId.toString());
+                     }
+                  }
+               }
+            }
+         }
+
+         int pageSize = 36;
+         int maxPage = Math.max(0, (ids.size() - 1) / pageSize);
+         this.itemPickerPage = Mth.clamp(this.itemPickerPage, 0, maxPage);
+         int start = Math.min(ids.size(), this.itemPickerPage * pageSize);
+         int end = Math.min(ids.size(), start + pageSize);
+         List<ItemStack> items = new ArrayList<>();
+
+         for (int index = start; index < end; index++) {
+            items.add(new ItemStack((ItemLike)BuiltInRegistries.ITEM.getOptional(Identifier.parse(ids.get(index))).orElseThrow()));
+         }
+
+         return new QuestEditorModels.PickerPageData(ids.size(), items, ids.subList(start, end));
+      } else if (this.itemPickerIconTarget != null && this.itemPickerTab == QuestEditorModels.ItemPickerTab.CUSTOM) {
+         List<String> ids = QuestEditorCustomIcons.ids();
+         String query = this.safe(this.itemPickerSearchQuery).toLowerCase(Locale.ROOT);
+         ids = ids.stream().filter(idx -> query.isBlank() || idx.contains(query)).toList();
+         int start = Math.min(ids.size(), this.itemPickerPage * 9 * 4);
+         int end = Math.min(ids.size(), start + 36);
+         List<ItemStack> items = new ArrayList<>();
+
+         for (int i = start; i < end; i++) {
+            items.add(new ItemStack(Items.PAPER));
+         }
+
+         return new QuestEditorModels.PickerPageData(ids.size(), items, ids.subList(start, end));
+      } else if (this.itemPickerIconTarget != null && this.itemPickerTab == QuestEditorModels.ItemPickerTab.EFFECTS) {
+         String query = this.safe(this.itemPickerSearchQuery).trim().toLowerCase(Locale.ROOT);
+         List<String> ids = new ArrayList<>();
+
+         for (String id : this.suggestionCaches.effectSuggestions()) {
+            if (query.isBlank() || id.contains(query)) {
+               ids.add(id);
+            }
+         }
+
+         for (String name : QuestEditorEmojis.names()) {
+            if (query.isBlank() || name.contains(query)) {
+               ids.add(QuestEditorEmojis.iconId(name));
+            }
+         }
+
+         int start = Math.min(ids.size(), this.itemPickerPage * 9 * 4);
+         int end = Math.min(ids.size(), start + 36);
+         List<ItemStack> items = new ArrayList<>();
+
+         for (int i = start; i < end; i++) {
+            String id = ids.get(i);
+            items.add(id.startsWith("boundless:emoji/") ? new ItemStack(Items.PAPER) : QuestEditorItemIcons.effectIconStack(id));
+         }
+
+         return new QuestEditorModels.PickerPageData(ids.size(), items, ids.subList(start, end));
+      } else {
+         QuestEditorModels.PickerMode activeMode = this.itemPickerIconTarget != null && this.itemPickerTab == QuestEditorModels.ItemPickerTab.EFFECTS
+            ? QuestEditorModels.PickerMode.EFFECTS
+            : this.pickerMode;
+         QuestEditorItemPickerData.PickerPageResult result = this.itemPickerData
+            .currentPickerPageData(
+               new QuestEditorItemPickerData.PickerPageRequest(
+                  activeMode, this.itemPickerTab, this.itemPickerPage, this.itemPickerSearchQuery, 36, this.suggestionCaches, this.minecraft
+               )
+            );
+         this.itemPickerPage = result.page();
+         return result.data();
+      }
+   }
+
+   protected boolean isFullBackgroundBlock(Block block) {
+      if (block == null) {
+         return false;
+      }
+
+      BlockState state = block.defaultBlockState();
+      return !state.isAir() && state.isCollisionShapeFullBlock(EmptyBlockGetter.INSTANCE, BlockPos.ZERO) && state.getRenderShape() != RenderShape.INVISIBLE;
+   }
+
+   protected void applyPickedItem(ItemStack picked) {
+      if (this.isItemPickerOpen()) {
+         if (this.itemPickerIconTarget != null) {
+            if (picked != null && !picked.isEmpty()) {
+               Identifier id;
+               if (this.itemPickerIconTarget == this.catBackgroundBox) {
+                  if (this.catBackgroundMode != QuestEditorScreen.CategoryBackgroundMode.TILEABLE) {
+                     return;
+                  }
+
+                  if (!(picked.getItem() instanceof BlockItem blockItem)) {
+                     this.setError(trs("error.background_must_be_block"));
+                     return;
+                  }
+
+                  id = BuiltInRegistries.BLOCK.getKey(blockItem.getBlock());
+               } else {
+                  id = BuiltInRegistries.ITEM.getKey(picked.getItem());
+               }
+
+               if (id != null) {
+                  if (this.itemPickerIconTarget == this.stickerIconPickerTarget) {
+                     if (this.questTree != null) {
+                        this.questTree.addIconSticker(this.pendingStickerIconX, this.pendingStickerIconY, id.toString());
+                     }
+                  } else {
+                     this.itemPickerIconTarget.setValue(id.toString());
+                     this.itemPickerIconTarget.setCursorPosition(id.toString().length());
+                     if (this.itemPickerIconTarget == this.catBackgroundBox) {
+                        this.applyCategoryEditorFields();
+                        this.queueCategoryBackgroundAutosave(true);
+                     } else {
+                        this.markCurrentEditorUnsaved();
+                     }
+                  }
+               }
+            }
+         } else {
+            List<ScaledMultiLineEditBox> rows = this.entryRows(this.itemPickerKind);
+            if (this.itemPickerRow >= 0 && this.itemPickerRow < rows.size() && picked != null && !picked.isEmpty()) {
+               ScaledMultiLineEditBox box = rows.get(this.itemPickerRow);
+               String id;
+               if (this.pickerMode == QuestEditorModels.PickerMode.EFFECTS) {
+                  id = QuestEditorItemIcons.effectIdFromStack(picked, this.suggestionCaches.effectSuggestions());
+               } else if (this.pickerMode == QuestEditorModels.PickerMode.MOBS) {
+                  id = QuestEditorItemIcons.mobIdFromStack(picked, this.suggestionCaches.entitySuggestions());
+               } else {
+                  id = BuiltInRegistries.ITEM.getKey(picked.getItem()).toString();
+               }
+
+               if (id != null && !id.isBlank()) {
+                  this.selectedItemIdByBox.put(box, id);
+                  if (this.pickerMode == QuestEditorModels.PickerMode.ITEMS && this.itemPickerTab == QuestEditorModels.ItemPickerTab.INVENTORY) {
+                     String components = this.safe(
+                           QuestItemSpec.describeStackComponents(
+                              picked, this.minecraft != null && this.minecraft.level != null ? this.minecraft.level.registryAccess() : null
+                           )
+                        )
+                        .trim();
+                     if (!components.isBlank() && !"{}".equals(components)) {
+                        this.selectedItemComponentsByBox.put(box, components);
+                     } else {
+                        this.selectedItemComponentsByBox.remove(box);
+                     }
+
+                     this.selectedItemIdsByBox.put(box, List.of(this.pickerSelectionId(picked)));
+                  } else {
+                     this.selectedItemComponentsByBox.remove(box);
+                     this.selectedItemIdsByBox.put(box, List.of(id));
+                  }
+
+                  String itemName = picked.getHoverName().getString();
+
+                  String value = switch (this.pickerMode) {
+                     case MOBS -> itemName + " 1";
+                     case EFFECTS -> itemName;
+                     default -> itemName;
+                  };
+                  if (QuestEditorEntryTypes.rowHasCount(this.itemPickerKind, this.effectiveRowType(this.itemPickerKind, box))) {
+                     this.entryCountByBox.put(box, Math.max(1, picked.getCount()));
+                  }
+
+                  box.setValue(value);
+                  box.setFocused(true);
+                  this.entryRowsDirty = true;
+                  this.syncEntryBackingValues();
+               }
+            }
+         }
+      }
+   }
+
+   protected void applyPickedIcon(String id) {
+      if (this.itemPickerIconTarget != null && id != null && !id.isBlank()) {
+         if (this.itemPickerIconTarget == this.stickerIconPickerTarget) {
+            if (this.questTree != null) {
+               this.questTree.addIconSticker(this.pendingStickerIconX, this.pendingStickerIconY, id);
+            }
+         } else if (this.itemPickerIconTarget != this.catBackgroundBox) {
+            this.itemPickerIconTarget.setValue(id);
+            this.itemPickerIconTarget.setCursorPosition(id.length());
+            this.markCurrentEditorUnsaved();
+         } else if (this.catBackgroundMode == QuestEditorScreen.CategoryBackgroundMode.TILEABLE) {
+            this.setError(trs("error.background_must_be_full_block"));
+         } else {
+            this.itemPickerIconTarget.setValue(id);
+            this.itemPickerIconTarget.setCursorPosition(id.length());
+            this.applyCategoryEditorFields();
+            this.queueCategoryBackgroundAutosave(true);
+         }
+      }
+   }
+
+   protected void openCustomAssetsDirectory() {
+      try {
+         Files.createDirectories(QuestEditorCustomIcons.directory());
+         Blaze3D.openUri(QuestEditorCustomIcons.directory().toUri());
+      } catch (Exception e) {
+         this.setError(trs("error.open_assets_folder_failed"));
+      }
+   }
+
+   protected void applyPickedItemTag(String tagId) {
+      if (this.isItemPickerOpen()) {
+         String normalized = QuestEditorEntryCodec.normalizeNamespacedId(tagId, true);
+         if (!normalized.isBlank() && normalized.startsWith("#")) {
+            if (this.itemPickerIconTarget != null) {
+               this.itemPickerIconTarget.setValue(normalized);
+               this.itemPickerIconTarget.setCursorPosition(normalized.length());
+               this.markCurrentEditorUnsaved();
+            } else {
+               List<ScaledMultiLineEditBox> rows = this.entryRows(this.itemPickerKind);
+               if (this.itemPickerRow >= 0 && this.itemPickerRow < rows.size()) {
+                  ScaledMultiLineEditBox box = rows.get(this.itemPickerRow);
+                  this.selectedItemIdByBox.put(box, normalized);
+                  this.selectedItemIdsByBox.put(box, List.of(normalized));
+                  this.selectedItemComponentsByBox.remove(box);
+                  if (QuestEditorEntryTypes.rowHasCount(this.itemPickerKind, this.effectiveRowType(this.itemPickerKind, box))) {
+                     this.entryCountByBox.put(box, 1);
+                  }
+
+                  box.setValue(normalized);
+                  box.setFocused(true);
+                  this.entryRowsDirty = true;
+                  this.syncEntryBackingValues();
+               }
+            }
+         }
+      }
+   }
+
+   protected void applyPickedMob(String mobId) {
+      if (this.isItemPickerOpen()) {
+         List<ScaledMultiLineEditBox> rows = this.entryRows(this.itemPickerKind);
+         if (this.itemPickerRow >= 0 && this.itemPickerRow < rows.size()) {
+            if (mobId != null && !mobId.isBlank()) {
+               ScaledMultiLineEditBox box = rows.get(this.itemPickerRow);
+               this.selectedItemIdByBox.put(box, mobId);
+               this.selectedItemIdsByBox.put(box, List.of(mobId));
+               this.selectedItemComponentsByBox.remove(box);
+               this.entryCountByBox.put(box, 1);
+               box.setValue(QuestEditorItemIcons.mobDisplayNameForMobId(mobId).getString());
+               box.setFocused(true);
+               this.entryRowsDirty = true;
+               this.syncEntryBackingValues();
+            }
+         }
+      }
+   }
+
+   @Override
+   protected ItemStack selectedItemForRow(QuestEditorModels.EntryRowKind kind, int row) {
+      List<ScaledMultiLineEditBox> rows = this.entryRows(kind);
+      if (row >= 0 && row < rows.size()) {
+         ScaledMultiLineEditBox box = rows.get(row);
+         String type = this.effectiveRowType(kind, box);
+         String idPart = this.safe(this.selectedItemIdByBox.get(box)).trim();
+         if (idPart.isBlank()) {
+            QuestEditorModels.ParsedEntry parsed = QuestEditorEntryCodec.parseEntry(this.composeEntryRowLine(kind, box));
+            if (parsed == null || parsed.id.isBlank()) {
+               return ItemStack.EMPTY;
+            }
+
+            idPart = QuestItemSpec.stripComponents(parsed.id.trim().split(" +")[0]);
+         }
+
+         return QuestEditorItemIcons.selectedItemStack(idPart, type, this.itemPickerData.itemTagIconItemCache());
+      } else {
+         return ItemStack.EMPTY;
+      }
+   }
+
+   protected boolean isIconBox(EditBox box) {
+      return box == this.packIconPathBox || box == this.questIconBox || box == this.catIconBox || box == this.catBackgroundBox || box == this.subIconBox;
+   }
+
+   protected EditBox focusedEditBox() {
+      if (this.packIconPathBox != null && this.packIconPathBox.isFocused()) {
+         return this.packIconPathBox;
+      } else if (this.questIconBox != null && this.questIconBox.isFocused()) {
+         return this.questIconBox;
+      } else if (this.catIconBox != null && this.catIconBox.isFocused()) {
+         return this.catIconBox;
+      } else if (this.catBackgroundBox != null && this.catBackgroundBox.isFocused()) {
+         return this.catBackgroundBox;
+      } else {
+         return this.subIconBox != null && this.subIconBox.isFocused() ? this.subIconBox : null;
+      }
+   }
+
+   protected static int parseInt(String raw, int fallback) {
+      try {
+         return Integer.parseInt((raw == null ? "" : raw).trim());
+      } catch (NumberFormatException ignored) {
+         return fallback;
+      }
+   }
+
+   @Override
+   protected void selectQuestMediaFile() {
+      try {
+         Files.createDirectories(Config.questMediaRoot());
+         String selected = QuestNativeDialogs.openFile(
+            "Select quest image or looping GIF", Config.questMediaRoot(), List.of("*.png", "*.jpg", "*.jpeg", "*.gif")
+         );
+         if (selected == null || selected.isBlank()) {
             return;
-        }
-        List<ScaledMultiLineEditBox> rows = entryRows(itemPickerKind);
-        if (itemPickerRow < 0 || itemPickerRow >= rows.size() || picked == null || picked.isEmpty()) return;
-        ScaledMultiLineEditBox box = rows.get(itemPickerRow);
-        String id;
-        if (pickerMode == PickerMode.EFFECTS) {
-            id = QuestEditorItemIcons.effectIdFromStack(picked, suggestionCaches.effectSuggestions());
-        } else if (pickerMode == PickerMode.MOBS) {
-            id = QuestEditorItemIcons.mobIdFromStack(picked, suggestionCaches.entitySuggestions());
-        } else {
-            id = BuiltInRegistries.ITEM.getKey(picked.getItem()).toString();
-        }
-        if (id == null || id.isBlank()) return;
-        selectedItemIdByBox.put(box, id);
-        if (pickerMode == PickerMode.ITEMS && itemPickerTab == ItemPickerTab.INVENTORY) {
-            String components = safe(QuestItemSpec.describeStackComponents(
-                    picked,
-                    minecraft == null || minecraft.level == null ? null : minecraft.level.registryAccess()
-            )).trim();
-            if (components.isBlank() || "{}".equals(components)) selectedItemComponentsByBox.remove(box);
-            else selectedItemComponentsByBox.put(box, components);
-            selectedItemIdsByBox.put(box, List.of(pickerSelectionId(picked)));
-        } else {
-            selectedItemComponentsByBox.remove(box);
-            selectedItemIdsByBox.put(box, List.of(id));
-        }
-        String itemName = picked.getHoverName().getString();
-        String value = switch (pickerMode) {
-            case MOBS -> itemName + " 1";
-            case EFFECTS -> itemName;
-            default -> itemName;
-        };
-        if (QuestEditorEntryTypes.rowHasCount(itemPickerKind, effectiveRowType(itemPickerKind, box))) {
-            entryCountByBox.put(box, Math.max(1, picked.getCount()));
-        }
-        box.setValue(value);
-        box.setFocused(true);
-        entryRowsDirty = true;
-        syncEntryBackingValues();
-    }
+         }
 
-    private void applyPickedItemTag(String tagId) {
-        if (!isItemPickerOpen()) return;
-        String normalized = QuestEditorEntryCodec.normalizeNamespacedId(tagId, true);
-        if (normalized.isBlank() || !normalized.startsWith("#")) return;
-        if (itemPickerIconTarget != null) {
-            itemPickerIconTarget.setValue(normalized);
-            itemPickerIconTarget.setCursorPosition(normalized.length());
-            markCurrentEditorUnsaved();
-            return;
-        }
-        List<ScaledMultiLineEditBox> rows = entryRows(itemPickerKind);
-        if (itemPickerRow < 0 || itemPickerRow >= rows.size()) return;
-        ScaledMultiLineEditBox box = rows.get(itemPickerRow);
-        selectedItemIdByBox.put(box, normalized);
-        selectedItemIdsByBox.put(box, List.of(normalized));
-        selectedItemComponentsByBox.remove(box);
-        if (QuestEditorEntryTypes.rowHasCount(itemPickerKind, effectiveRowType(itemPickerKind, box))) {
-            entryCountByBox.put(box, 1);
-        }
-        box.setValue(normalized);
-        box.setFocused(true);
-        entryRowsDirty = true;
-        syncEntryBackingValues();
-    }
+         Path source = Path.of(selected).toAbsolutePath().normalize();
+         String fileName = source.getFileName() == null ? "quest-media.png" : source.getFileName().toString();
+         Path target = Config.questMediaRoot().resolve(fileName).normalize();
+         if (!target.startsWith(Config.questMediaRoot().normalize())) {
+            throw new IOException("Invalid media path");
+         }
 
-    private void applyPickedMob(String mobId) {
-        if (!isItemPickerOpen()) return;
-        List<ScaledMultiLineEditBox> rows = entryRows(itemPickerKind);
-        if (itemPickerRow < 0 || itemPickerRow >= rows.size()) return;
-        if (mobId == null || mobId.isBlank()) return;
-        ScaledMultiLineEditBox box = rows.get(itemPickerRow);
-        selectedItemIdByBox.put(box, mobId);
-        selectedItemIdsByBox.put(box, List.of(mobId));
-        selectedItemComponentsByBox.remove(box);
-        entryCountByBox.put(box, 1);
-        box.setValue(QuestEditorItemIcons.mobDisplayNameForMobId(mobId).getString());
-        box.setFocused(true);
-        entryRowsDirty = true;
-        syncEntryBackingValues();
-    }
+         if (!source.equals(target.toAbsolutePath().normalize())) {
+            Files.copy(source, target, StandardCopyOption.REPLACE_EXISTING);
+         }
 
-    private ItemStack selectedItemForRow(EntryRowKind kind, int row) {
-        List<ScaledMultiLineEditBox> rows = entryRows(kind);
-        if (row < 0 || row >= rows.size()) return ItemStack.EMPTY;
-        ScaledMultiLineEditBox box = rows.get(row);
-        String type = effectiveRowType(kind, box);
-        String idPart = safe(selectedItemIdByBox.get(box)).trim();
-        if (idPart.isBlank()) {
-            ParsedEntry parsed = QuestEditorEntryCodec.parseEntry(composeEntryRowLine(kind, box));
-            if (parsed == null || parsed.id.isBlank()) return ItemStack.EMPTY;
-            idPart = QuestItemSpec.stripComponents(parsed.id.trim().split("\s+")[0]);
-        }
-        return QuestEditorItemIcons.selectedItemStack(idPart, type, itemPickerData.itemTagIconItemCache());
-    }
+         this.questMediaSelector.setValue(fileName);
+         QuestMediaRenderer.clear();
+         this.markCurrentEditorUnsaved();
+         this.statusMessage = trs("status.media_copied");
+         this.statusColor = 10551200;
+      } catch (Exception exception) {
+         this.setError(trs("error.import_media_failed"));
+      }
+   }
 
-    private boolean isIconBox(EditBox box) {
-        return box == packIconPathBox || box == questIconBox || box == catIconBox || box == subIconBox;
-    }
-
-    private EditBox focusedEditBox() {
-        if (packIconPathBox != null && packIconPathBox.isFocused()) return packIconPathBox;
-        if (questIconBox != null && questIconBox.isFocused()) return questIconBox;
-        if (catIconBox != null && catIconBox.isFocused()) return catIconBox;
-        if (subIconBox != null && subIconBox.isFocused()) return subIconBox;
-        return null;
-    }
-
-    private static int parseInt(String raw, int fallback) {
-        try {
-            return Integer.parseInt((raw == null ? "" : raw).trim());
-        } catch (NumberFormatException ignored) {
-            return fallback;
-        }
-    }
-
-    private final class PackLayoutSelector extends AbstractWidget {
-        private static final int HEIGHT = 52;
-        private boolean treeLayout;
-
-        PackLayoutSelector() {
-            super(0, 0, 1, HEIGHT, Component.empty());
-        }
-
-        boolean isTreeLayout() {
-            return treeLayout;
-        }
-
-        void setTreeLayout(boolean treeLayout) {
-            this.treeLayout = treeLayout;
-        }
-
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!active || !visible || button != 0 || !isMouseOver(mouseX, mouseY)) return false;
-            int buttonY = getY() + 28;
-            int halfWidth = Math.max(1, (getWidth() - 3) / 2);
-            if (mouseY < buttonY || mouseY > buttonY + 20) return false;
-            boolean nextTree = mouseX > getX() + halfWidth + 3;
-            if (treeLayout != nextTree) {
-                treeLayout = nextTree;
-                markCurrentEditorUnsaved();
+   protected void renderCategoryBackgroundPreview(GuiGraphicsExtractor gg, EditBox box) {
+      int iconX = box.getX() + 2;
+      int iconY = box.getY() + (box.getHeight() - 16) / 2;
+      if (this.catBackgroundMode == QuestEditorScreen.CategoryBackgroundMode.TILEABLE) {
+         Identifier id = Identifier.tryParse(this.safe(box.getValue()).trim());
+         if (id != null) {
+            Block block = (Block)BuiltInRegistries.BLOCK.getOptional(id).orElse(null);
+            if (block != null) {
+               TextureAtlasSprite sprite = this.minecraft.getModelManager().getBlockStateModelSet().getParticleMaterial(block.defaultBlockState()).sprite();
+               gg.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, iconX, iconY, 16, 16);
             }
+         }
+      } else {
+         Identifier texture = QuestEditorCustomIcons.texture(this.safe(box.getValue()).trim());
+         if (texture != null) {
+            gg.blit(RenderPipelines.GUI_TEXTURED, texture, iconX, iconY, 0.0F, 0.0F, 16, 16, 16, 16);
+         }
+      }
+   }
+
+   static final class BackgroundOpacitySlider extends AbstractSliderButton {
+      private final Runnable onChange;
+
+      BackgroundOpacitySlider(int x, int y, int width, int height, float opacity, Runnable onChange) {
+         super(x, y, width, height, Component.empty(), Math.max(0.0, Math.min(1.0, opacity)));
+         this.onChange = onChange;
+         this.updateMessage();
+      }
+
+      float getOpacity() {
+         return (float)this.value;
+      }
+
+      void setOpacity(float opacity) {
+         this.value = Math.max(0.0, Math.min(1.0, opacity));
+         this.updateMessage();
+      }
+
+      protected void updateMessage() {
+         this.setMessage(Component.literal(Math.round(this.value * 100.0) + "%"));
+      }
+
+      protected void applyValue() {
+         this.onChange.run();
+      }
+   }
+
+   static final class BackgroundScaleSlider extends AbstractSliderButton {
+      private static final float MIN_SCALE = 0.1F;
+      private static final float MAX_SCALE = 2.0F;
+      private final Runnable onChange;
+
+      BackgroundScaleSlider(int x, int y, int width, int height, float scale, Runnable onChange) {
+         super(x, y, width, height, Component.empty(), normalizedValue(scale));
+         this.onChange = onChange;
+         this.updateMessage();
+      }
+
+      float getScale() {
+         return 0.1F + (float)this.value * 1.9F;
+      }
+
+      void setScale(float scale) {
+         this.value = normalizedValue(scale);
+         this.updateMessage();
+      }
+
+      private static double normalizedValue(float scale) {
+         float clamped = Math.max(0.1F, Math.min(2.0F, scale));
+         return (clamped - 0.1F) / 1.9F;
+      }
+
+      protected void updateMessage() {
+         this.setMessage(Component.literal(Math.round(this.getScale() * 100.0F) + "%"));
+      }
+
+      protected void applyValue() {
+         this.onChange.run();
+      }
+   }
+
+   enum CategoryBackgroundMode {
+      TILEABLE("background.tile_block"),
+      CUSTOM_TILEABLE("background.tile_asset"),
+      FULL_IMAGE("background.full_image");
+
+      final String translationKey;
+
+      CategoryBackgroundMode(String translationKey) {
+         this.translationKey = translationKey;
+      }
+   }
+
+   static final class CategoryLayoutSelector extends AbstractWidget {
+      private final Font font;
+      private final Runnable onChange;
+      private boolean treeLayout;
+
+      CategoryLayoutSelector(Font font, Runnable onChange) {
+         super(0, 0, 1, 22, Component.empty());
+         this.font = font;
+         this.onChange = onChange;
+      }
+
+      boolean isTreeLayout() {
+         return this.treeLayout;
+      }
+
+      void setTreeLayout(boolean treeLayout) {
+         this.treeLayout = treeLayout;
+      }
+
+      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mouseX = event.x();
+         double mouseY = event.y();
+         int button = event.button();
+         if (this.active && this.visible && button == 1 && this.isMouseOver(mouseX, mouseY)) {
+            int buttonY = this.getY() + 1;
+            int halfWidth = Math.max(1, (this.getWidth() - 3) / 2);
+            if (!(mouseY < buttonY) && !(mouseY > buttonY + 20)) {
+               boolean nextTree = mouseX > this.getX() + halfWidth + 3;
+               if (this.treeLayout != nextTree) {
+                  this.treeLayout = nextTree;
+                  this.onChange.run();
+               }
+
+               return true;
+            } else {
+               return false;
+            }
+         } else {
+            return false;
+         }
+      }
+
+      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         int buttonY = this.getY() + 1;
+         int halfWidth = Math.max(1, (this.getWidth() - 3) / 2);
+         this.renderChoice(graphics, this.getX(), buttonY, halfWidth, Component.translatable("ui.boundless.editor.layout.list").getString(), !this.treeLayout);
+         this.renderChoice(
+            graphics, this.getX() + halfWidth + 3, buttonY, halfWidth, Component.translatable("ui.boundless.editor.layout.tree").getString(), this.treeLayout
+         );
+      }
+
+      private void renderChoice(GuiGraphicsExtractor graphics, int x, int y, int width, String label, boolean selected) {
+         Identifier sprite = Identifier.withDefaultNamespace(selected ? "widget/button" : "widget/button_disabled");
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, x, y, width, 20);
+         graphics.text(this.font, label, x + (width - this.font.width(label)) / 2, y + 6, selected ? -1 : -8355712, false);
+      }
+
+      Component hoveredTooltip(double mouseX, double mouseY) {
+         int halfWidth = Math.max(1, (this.getWidth() - 3) / 2);
+         int buttonY = this.getY() + 1;
+         return !(mouseY < buttonY) && !(mouseY > buttonY + 20)
+            ? Component.translatable(mouseX <= this.getX() + halfWidth ? "ui.boundless.editor.tooltip.layout_list" : "ui.boundless.editor.tooltip.layout_tree")
+            : null;
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   static final class CategoryScrollButton extends AbstractWidget {
+      private final boolean up;
+      private final IntConsumer onScroll;
+      private final Identifier upTexture;
+      private final Identifier upHoverTexture;
+      private final Identifier downTexture;
+      private final Identifier downHoverTexture;
+
+      CategoryScrollButton(
+         int x,
+         int y,
+         boolean up,
+         int size,
+         IntConsumer onScroll,
+         Identifier upTexture,
+         Identifier upHoverTexture,
+         Identifier downTexture,
+         Identifier downHoverTexture
+      ) {
+         super(x, y, size, size, Component.empty());
+         this.up = up;
+         this.onScroll = onScroll;
+         this.upTexture = upTexture;
+         this.upHoverTexture = upHoverTexture;
+         this.downTexture = downTexture;
+         this.downHoverTexture = downHoverTexture;
+      }
+
+      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mouseX = event.x();
+         double mouseY = event.y();
+         int button = event.button();
+         if (this.active && this.visible && button == 1 && this.isMouseOver(mouseX, mouseY)) {
+            this.onScroll.accept(this.up ? -1 : 1);
             return true;
-        }
+         } else {
+            return false;
+         }
+      }
 
-        @Override
-        protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-            gg.drawString(font, "Choose either a linear list format", getX(), getY() + 1, 0xFFA0A0A0, false);
-            gg.drawString(font, "for questing, or a quest tree", getX(), getY() + 10, 0xFFA0A0A0, false);
-            int buttonY = getY() + 28;
-            int halfWidth = Math.max(1, (getWidth() - 3) / 2);
-            renderChoice(gg, getX(), buttonY, halfWidth, "List", !treeLayout, mouseX, mouseY);
-            renderChoice(gg, getX() + halfWidth + 3, buttonY, halfWidth, "Tree", treeLayout, mouseX, mouseY);
-        }
+      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         Identifier texture = this.up
+            ? (this.isMouseOver(mouseX, mouseY) ? this.upHoverTexture : this.upTexture)
+            : (this.isMouseOver(mouseX, mouseY) ? this.downHoverTexture : this.downTexture);
+         graphics.blit(
+            RenderPipelines.GUI_TEXTURED, texture, this.getX(), this.getY(), 0.0F, 0.0F, this.getWidth(), this.getHeight(), this.getWidth(), this.getHeight()
+         );
+      }
 
-        private void renderChoice(GuiGraphics gg, int x, int y, int width, String label, boolean selected, int mouseX, int mouseY) {
-            boolean hovered = mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + 20;
-            ResourceLocation sprite = (selected || hovered)
-                    ? ResourceLocation.withDefaultNamespace("widget/button_highlighted")
-                    : ResourceLocation.withDefaultNamespace("widget/button");
-            gg.blitSprite(sprite, x, y, width, 20);
-            int textColor = selected ? 0xFFA0A0A0 : 0xFFFFFFFF;
-            gg.drawString(font, label, x + (width - font.width(label)) / 2, y + 6, textColor, false);
-        }
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
 
-        @Override
-        protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narration) {
-        }
-    }
+   static final class CategorySubCategorySection extends AbstractWidget {
+      private static final int ROW_HEIGHT = 28;
+      private static final int ROW_GAP = 2;
+      private static final int EDITOR_HEIGHT = 70;
+      private static final int MOVE_SIZE = 14;
+      private static final Identifier MOVE_UP = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_up.png");
+      private static final Identifier MOVE_UP_HOVER = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_up_highlighted.png");
+      private static final Identifier MOVE_DOWN = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_down.png");
+      private static final Identifier MOVE_DOWN_HOVER = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_down_highlighted.png");
+      private final Font font;
+      private final Consumer<QuestEditorModels.SubCategoryData> onSave;
+      private final Consumer<QuestEditorModels.SubCategoryData> onDelete;
+      private final BiConsumer<QuestEditorModels.SubCategoryData, QuestEditorModels.MoveDirection> onMove;
+      private final EditBox nameBox;
+      private final QuestEditorControls.ToggleButton defaultOpenToggle;
+      private List<QuestEditorModels.SubCategoryData> entries = List.of();
+      private QuestEditorModels.SubCategoryData editing;
 
-    private final class QuestTreeBackgroundSelector extends AbstractWidget {
-        private static final int HEIGHT = 34;
-        private String background = "square";
+      CategorySubCategorySection(
+         Font font,
+         Consumer<QuestEditorModels.SubCategoryData> onSave,
+         Consumer<QuestEditorModels.SubCategoryData> onDelete,
+         BiConsumer<QuestEditorModels.SubCategoryData, QuestEditorModels.MoveDirection> onMove
+      ) {
+         super(0, 0, 1, 28, Component.empty());
+         this.font = font;
+         this.onSave = onSave;
+         this.onDelete = onDelete;
+         this.onMove = onMove;
+         this.nameBox = new EditBox(font, 0, 0, 1, 18, Component.translatable("ui.boundless.editor.field.display"));
+         this.nameBox.setMaxLength(128);
+         this.defaultOpenToggle = new QuestEditorControls.ToggleButton(0, 0, 20, 20, true);
+      }
 
-        QuestTreeBackgroundSelector() {
-            super(0, 0, 1, HEIGHT, Component.empty());
-        }
+      void setEntries(List<QuestEditorModels.SubCategoryData> entries) {
+         String editingId = this.editing == null ? "" : value(this.editing.id);
+         boolean newEntry = this.editing != null && this.editing.path == null;
+         this.entries = entries == null ? List.of() : List.copyOf(entries);
+         if (!editingId.isBlank()) {
+            this.editing = this.entries.stream().filter(entry -> editingId.equals(entry.id)).findFirst().orElse(null);
+            if (this.editing != null) {
+               this.loadEditor(this.editing);
+            }
+         } else if (!newEntry) {
+            this.editing = null;
+         }
 
-        void setBackground(String background) {
-            this.background = normalize(background);
-        }
+         this.updateHeight();
+      }
 
-        String background() {
-            return background;
-        }
+      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mouseX = event.x();
+         double mouseY = event.y();
+         int button = event.button();
+         if (this.active && this.visible && button == 1 && this.isMouseOver(mouseX, mouseY)) {
+            int y = this.getY();
 
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!active || !visible || button != 0 || !isMouseOver(mouseX, mouseY)) return false;
-            int index = (int) ((mouseX - getX()) / 20);
-            String[] values = {"circle", "diamond", "rounded_square", "square"};
-            if (index < 0 || index >= values.length || mouseY < getY() + 7 || mouseY > getY() + 19) return false;
-            background = values[index];
-            markCurrentEditorUnsaved();
+            for (QuestEditorModels.SubCategoryData entry : this.entries) {
+               if (mouseY >= y && mouseY <= y + 28) {
+                  int moveX = this.getX() + this.getWidth() - 14 - 3;
+                  if (mouseX >= moveX && mouseX <= moveX + 14) {
+                     if (mouseY < y + 14.0) {
+                        this.onMove.accept(entry, QuestEditorModels.MoveDirection.UP);
+                     } else {
+                        this.onMove.accept(entry, QuestEditorModels.MoveDirection.DOWN);
+                     }
+
+                     return true;
+                  }
+
+                  if (this.editing != null && value(this.editing.id).equals(value(entry.id))) {
+                     this.editing = null;
+                  } else {
+                     this.loadEditor(entry);
+                  }
+
+                  this.updateHeight();
+                  return true;
+               }
+
+               y += 30;
+               if (this.isEditing(entry)) {
+                  if (this.handleEditorClick(mouseX, mouseY, y, event, doubleClick)) {
+                     return true;
+                  }
+
+                  y += 72;
+               }
+            }
+
+            if (this.editing != null && this.editing.path == null) {
+               if (this.handleEditorClick(mouseX, mouseY, y, event, doubleClick)) {
+                  return true;
+               }
+
+               y += 72;
+            }
+
+            if (!(mouseY < y) && !(mouseY > y + 28)) {
+               QuestEditorModels.SubCategoryData created = new QuestEditorModels.SubCategoryData();
+               created.defaultOpen = "true";
+               this.loadEditor(created);
+               this.updateHeight();
+               return true;
+            } else {
+               return false;
+            }
+         } else {
+            return false;
+         }
+      }
+
+      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         int y = this.getY();
+
+         for (QuestEditorModels.SubCategoryData entry : this.entries) {
+            this.renderButton(graphics, mouseX, mouseY, y, safeLabel(entry.name, entry.id));
+            y += 30;
+            if (this.isEditing(entry)) {
+               this.renderEditor(graphics, mouseX, mouseY, y);
+               y += 72;
+            }
+         }
+
+         if (this.editing != null && this.editing.path == null) {
+            this.renderEditor(graphics, mouseX, mouseY, y);
+            y += 72;
+         }
+
+         this.renderButton(graphics, mouseX, mouseY, y, Component.translatable("ui.boundless.editor.create_new_subcategory").getString());
+      }
+
+      private void renderButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int y, String label) {
+         boolean hovered = mouseX >= this.getX() && mouseX <= this.getX() + this.getWidth() && mouseY >= y && mouseY <= y + 28;
+         graphics.blitSprite(
+            RenderPipelines.GUI_TEXTURED,
+            Identifier.withDefaultNamespace(hovered ? "widget/button_highlighted" : "widget/button"),
+            this.getX(),
+            y,
+            this.getWidth(),
+            28
+         );
+         Component clipped = QuestTextFormatting.componentByWidth(label, 16777215, this.font, Math.max(1, this.getWidth() - 14 - 10));
+         graphics.text(this.font, clipped, this.getX() + 4, y + 10, -1, false);
+         if (!Component.translatable("ui.boundless.editor.create_new_subcategory").getString().equals(label)) {
+            int moveX = this.getX() + this.getWidth() - 14 - 3;
+            boolean hoverUp = mouseX >= moveX && mouseX <= moveX + 14 && mouseY >= y && mouseY <= y + 14;
+            boolean hoverDown = mouseX >= moveX && mouseX <= moveX + 14 && mouseY >= y + 14 && mouseY <= y + 28;
+            graphics.blit(RenderPipelines.GUI_TEXTURED, hoverUp ? MOVE_UP_HOVER : MOVE_UP, moveX, y, 0.0F, 0.0F, 14, 14, 14, 14);
+            graphics.blit(RenderPipelines.GUI_TEXTURED, hoverDown ? MOVE_DOWN_HOVER : MOVE_DOWN, moveX, y + 14, 0.0F, 0.0F, 14, 14, 14, 14);
+         }
+      }
+
+      private void renderEditor(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int y) {
+         this.nameBox.setX(this.getX());
+         this.nameBox.setY(y + 10);
+         this.nameBox.setWidth(this.getWidth());
+         this.nameBox.extractRenderState(graphics, mouseX, mouseY, 0.0F);
+         graphics.text(this.font, Component.translatable("ui.boundless.editor.field.display"), this.getX(), y, -3092272, false);
+         int toggleY = y + 31;
+         graphics.text(this.font, Component.translatable("ui.boundless.editor.field.default_open"), this.getX(), toggleY + 6, -3092272, false);
+         this.defaultOpenToggle.setX(this.getX() + this.getWidth() - 20);
+         this.defaultOpenToggle.setY(toggleY);
+         this.defaultOpenToggle.extractRenderState(graphics, mouseX, mouseY, 0.0F);
+         int buttonY = y + 51;
+         int buttonWidth = Math.max(1, (this.getWidth() - 2) / 2);
+         this.renderSmallButton(graphics, mouseX, mouseY, this.getX(), buttonY, buttonWidth, Component.translatable("ui.boundless.editor.save").getString());
+         this.renderSmallButton(
+            graphics,
+            mouseX,
+            mouseY,
+            this.getX() + buttonWidth + 2,
+            buttonY,
+            buttonWidth,
+            Component.translatable("ui.boundless.editor.tooltip.delete").getString()
+         );
+      }
+
+      private void renderSmallButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, String label) {
+         boolean hovered = mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + 18;
+         graphics.blitSprite(
+            RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace(hovered ? "widget/button_highlighted" : "widget/button"), x, y, width, 18
+         );
+         graphics.centeredText(this.font, label, x + width / 2, y + 5, -1);
+      }
+
+      private boolean handleEditorClick(double mouseX, double mouseY, int y, MouseButtonEvent event, boolean doubleClick) {
+         if (mouseY < y || mouseY > y + 70) {
+            return false;
+         }
+
+         if (this.nameBox.mouseClicked(event, doubleClick)) {
             return true;
-        }
+         }
 
-        @Override
-        protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-            String[] values = {"circle", "diamond", "rounded_square", "square"};
-            for (int index = 0; index < values.length; index++) {
-                int x = getX() + index * 20;
-                boolean selected = background.equals(values[index]);
-                if (selected) gg.fill(x - 1, getY() + 5, x + 14, getY() + 21, 0x50FFFFFF);
-                gg.blit(ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/tree/" + values[index].replace('_', '-') + "-incomplete.png"),
-                        x, getY() + 7, 0, 0, 12, 12, 32, 32);
-            }
-        }
-
-        private String normalize(String value) {
-            return switch (safe(value).trim().toLowerCase(Locale.ROOT)) {
-                case "circle", "diamond", "rounded_square", "square" -> safe(value).trim().toLowerCase(Locale.ROOT);
-                default -> "square";
-            };
-        }
-
-        @Override
-        protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narration) {
-        }
-    }
-
-    private final class CategoryWorkspaceTab extends AbstractWidget {
-        private final NamedEntry category;
-
-        CategoryWorkspaceTab(NamedEntry category, int y) {
-            super(leftX - TAB_W + SIDE_TAB_X_OFFSET, y, TAB_W, TAB_H, Component.empty());
-            this.category = category;
-        }
-
-        @Override
-        public boolean mouseClicked(double mouseX, double mouseY, int button) {
-            if (!active || !visible || button != 0 || !isMouseOver(mouseX, mouseY)) return false;
-            if (category == null) {
-                showCategoryEditor(new CategoryData(), null);
-                return true;
-            }
-            selectTreeCategory(category);
+         if (this.defaultOpenToggle.isMouseOver(mouseX, mouseY)) {
+            this.defaultOpenToggle.onPress(event);
             return true;
-        }
+         }
 
-        @Override
-        protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-            boolean selected = category != null && category.id.equals(treeCategoryId);
-            int x = getX() + (selected ? 0 : 1);
-            gg.blit(selected ? ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab_selected.png")
-                            : ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab.png"),
-                    x, getY(), 0, 0, TAB_W, TAB_H, TAB_W, TAB_H);
-            if (category == null) {
-                ResourceLocation plus = ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/tree/button-zoom-in.png");
-                gg.pose().pushPose();
-                gg.pose().translate(x + 7, getY() + 3, 0);
-                gg.pose().scale(3f, 3f, 1f);
-                gg.blit(plus, 0, 0, 0, 0, 7, 7, 7, 7);
-                gg.pose().popPose();
-                if (isMouseOver(mouseX, mouseY)) gg.renderTooltip(font, Component.literal("Create category tree"), mouseX, mouseY);
-                return;
+         int buttonY = y + 51;
+         if (mouseY >= buttonY && mouseY <= buttonY + 18) {
+            int buttonWidth = Math.max(1, (this.getWidth() - 2) / 2);
+            this.editing.name = this.nameBox.getValue();
+            this.editing.defaultOpen = Boolean.toString(this.defaultOpenToggle.isOn());
+            if (mouseX <= this.getX() + buttonWidth) {
+               this.onSave.accept(this.editing);
+            } else if (this.editing.path == null) {
+               this.editing = null;
+               this.updateHeight();
+            } else {
+               this.onDelete.accept(this.editing);
             }
-            ItemStack icon = QuestEditorItemIcons.iconStackFromId(category.icon);
-            if (!icon.isEmpty()) gg.renderItem(icon, x + (TAB_W - 16) / 2, getY() + 5);
-            if (isMouseOver(mouseX, mouseY)) gg.renderTooltip(font, Component.literal(category.name), mouseX, mouseY);
-        }
 
-        @Override
-        protected void updateWidgetNarration(net.minecraft.client.gui.narration.NarrationElementOutput narration) {
-        }
-    }
+            return true;
+         } else {
+            return true;
+         }
+      }
 
+      private void loadEditor(QuestEditorModels.SubCategoryData entry) {
+         this.editing = copy(entry);
+         this.nameBox.setValue(value(this.editing.name));
+         this.defaultOpenToggle.setState(!"false".equalsIgnoreCase(value(this.editing.defaultOpen)));
+      }
 
+      private boolean isEditing(QuestEditorModels.SubCategoryData entry) {
+         return this.editing != null && this.editing.path != null && Objects.equals(this.editing.path, entry.path);
+      }
+
+      private void updateHeight() {
+         int rowsHeight = this.entries.size() * 30;
+         int editorHeight = this.editing == null ? 0 : 72;
+         this.setHeight(rowsHeight + editorHeight + 28);
+      }
+
+      public boolean keyPressed(KeyEvent event) {
+         return this.editing != null && this.nameBox.isFocused() && this.nameBox.keyPressed(event);
+      }
+
+      public boolean charTyped(CharacterEvent event) {
+         return this.editing != null && this.nameBox.isFocused() && this.nameBox.charTyped(event);
+      }
+
+      private static QuestEditorModels.SubCategoryData copy(QuestEditorModels.SubCategoryData source) {
+         QuestEditorModels.SubCategoryData copy = new QuestEditorModels.SubCategoryData();
+         copy.path = source.path;
+         copy.id = value(source.id);
+         copy.category = value(source.category);
+         copy.name = value(source.name);
+         copy.nameTranslations = source.nameTranslations == null ? Map.of() : Map.copyOf(source.nameTranslations);
+         copy.icon = value(source.icon);
+         copy.order = value(source.order);
+         copy.defaultOpen = value(source.defaultOpen);
+         return copy;
+      }
+
+      private static String value(String raw) {
+         return raw == null ? "" : raw;
+      }
+
+      private static String safeLabel(String name, String id) {
+         return name != null && !name.isBlank() ? name : (id == null ? "" : id);
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   protected final class CategoryWorkspaceTab extends AbstractWidget {
+      protected final QuestEditorModels.NamedEntry category;
+
+      CategoryWorkspaceTab(QuestEditorModels.NamedEntry category, int y) {
+         super(QuestEditorScreen.this.leftX - 35 + 4, y, 35, 27, Component.empty());
+         this.category = category;
+      }
+
+      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mouseX = event.x();
+         double mouseY = event.y();
+         int button = event.button();
+         if (!this.active || !this.visible || button != 1 || !this.isMouseOver(mouseX, mouseY)) {
+            return false;
+         } else if (this.category != null) {
+            QuestEditorScreen.this.flushCategoryBackgroundAutosave();
+            QuestEditorScreen.this.selectTreeCategory(this.category);
+            return true;
+         } else if (QuestEditorScreen.this.hasUnsavedEditorChanges()) {
+            QuestEditorScreen.this.setError(QuestEditor.trs("error.save_before_navigation"));
+            return true;
+         } else {
+            QuestEditorScreen.this.flushCategoryBackgroundAutosave();
+            QuestEditorScreen.this.showCategoryEditor(new QuestEditorModels.CategoryData(), null);
+            return true;
+         }
+      }
+
+      protected void extractWidgetRenderState(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTick) {
+         boolean selected = this.category != null && this.category.id.equals(QuestEditorScreen.this.treeCategoryId);
+         int x = this.getX() + (selected ? 0 : 1);
+         gg.blit(
+            RenderPipelines.GUI_TEXTURED,
+            selected
+               ? Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab_selected.png")
+               : Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab.png"),
+            x,
+            this.getY(),
+            0.0F,
+            0.0F,
+            35,
+            27,
+            35,
+            27
+         );
+         if (this.category == null) {
+            Identifier plus = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/tree/button-zoom-in.png");
+            gg.pose().pushMatrix();
+            gg.pose().translate(x + 12, this.getY() + 8);
+            gg.pose().scale(1.5F, 1.5F);
+            gg.blit(RenderPipelines.GUI_TEXTURED, plus, 0, 0, 0.0F, 0.0F, 7, 7, 7, 7);
+            gg.pose().popMatrix();
+            if (this.isMouseOver(mouseX, mouseY)) {
+               QuestEditorScreen.this.queueEditorTooltip(QuestEditor.tr("tooltip.create_category_tree"), mouseX, mouseY);
+            }
+         } else {
+            ItemStack icon = QuestEditorItemIcons.iconStackFromId(this.category.icon);
+            if (!icon.isEmpty()) {
+               gg.item(icon, x + 9, this.getY() + 5);
+            }
+
+            if (this.isMouseOver(mouseX, mouseY)) {
+               QuestEditorScreen.this.queueEditorTooltip(Component.literal(this.category.name), mouseX, mouseY);
+            }
+         }
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   static final class FtbImportSection extends AbstractWidget {
+      private static final int BUTTON_HEIGHT = 20;
+      private final Font font;
+      private final Runnable onImport;
+      private final BooleanSupplier running;
+
+      FtbImportSection(Font font, Runnable onImport, BooleanSupplier running) {
+         super(0, 0, 1, 138, Component.empty());
+         this.font = font;
+         this.onImport = onImport;
+         this.running = running;
+      }
+
+      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mouseX = event.x();
+         double mouseY = event.y();
+         int button = event.button();
+         if (this.active && this.visible && button == 1 && this.isButtonHovered(mouseX, mouseY)) {
+            this.onImport.run();
+            return true;
+         } else {
+            return false;
+         }
+      }
+
+      public boolean isMouseOver(double mouseX, double mouseY) {
+         return this.isButtonHovered(mouseX, mouseY);
+      }
+
+      private boolean isButtonHovered(double mouseX, double mouseY) {
+         return mouseX >= this.getX() && mouseX <= this.getX() + this.getWidth() && mouseY >= this.getY() && mouseY <= this.getY() + 20;
+      }
+
+      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         Identifier sprite = !this.active
+            ? Identifier.withDefaultNamespace("widget/button_disabled")
+            : (
+               this.isButtonHovered(mouseX, mouseY)
+                  ? Identifier.withDefaultNamespace("widget/button_highlighted")
+                  : Identifier.withDefaultNamespace("widget/button")
+            );
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, this.getX(), this.getY(), this.getWidth(), 20);
+         Component label = Component.translatable(this.running.getAsBoolean() ? "ui.boundless.editor.import.running" : "ui.boundless.editor.import.action");
+         graphics.text(this.font, label, this.getX() + (this.getWidth() - this.font.width(label)) / 2, this.getY() + 6, this.active ? -1 : -8355712, false);
+         int lineY = this.getY() + 20 + 6;
+         Component description = Component.translatable("ui.boundless.editor.import.description");
+
+         for (FormattedCharSequence line : this.font.split(description, Math.max(20, this.getWidth()))) {
+            if (lineY + 9 > this.getY() + this.getHeight()) {
+               break;
+            }
+
+            graphics.text(this.font, line, this.getX(), lineY, -6250336, false);
+            lineY += 9;
+         }
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   protected final class LanguageToggleButton extends AbstractButton {
+      protected final boolean description;
+
+      protected LanguageToggleButton(boolean description) {
+         super(0, 0, 14, 20, Component.empty());
+         this.description = description;
+         this.visible = false;
+         this.active = false;
+         this.setTooltip(Tooltip.create(QuestEditor.tr("tooltip.edit_translations")));
+      }
+
+      protected void setVisible(boolean visible) {
+         this.visible = visible;
+         this.active = visible;
+      }
+
+      public void onPress(InputWithModifiers input) {
+         if (this.description) {
+            QuestEditorScreen.this.questDescriptionTranslationsOpen = !QuestEditorScreen.this.questDescriptionTranslationsOpen;
+         } else {
+            QuestEditorScreen.this.questNameTranslationsOpen = !QuestEditorScreen.this.questNameTranslationsOpen;
+         }
+
+         QuestEditorScreen.this.ensureTrailingTranslationRow(this.description);
+      }
+
+      protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         boolean selected = this.description ? QuestEditorScreen.this.questDescriptionTranslationsOpen : QuestEditorScreen.this.questNameTranslationsOpen;
+         int color = !this.isMouseOver(mouseX, mouseY) && !selected ? -6250336 : -1;
+         graphics.blit(
+            RenderPipelines.GUI_TEXTURED,
+            QuestEditorScreen.LANGUAGE_ICON,
+            this.getX() + (this.width - 9) / 2,
+            this.getY() + (this.height - 9) / 2,
+            0.0F,
+            0.0F,
+            9,
+            9,
+            9,
+            9,
+            color
+         );
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   static final class MediaSelector extends AbstractWidget {
+      private final Font font;
+      private final Runnable onBrowse;
+      private final Runnable onClear;
+      private String value = "";
+
+      MediaSelector(Font font, Runnable onBrowse, Runnable onClear) {
+         super(0, 0, 1, 20, Component.empty());
+         this.font = font;
+         this.onBrowse = onBrowse;
+         this.onClear = onClear;
+      }
+
+      String value() {
+         return this.value;
+      }
+
+      void setValue(String value) {
+         this.value = value == null ? "" : value;
+      }
+
+      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mouseX = event.x();
+         double mouseY = event.y();
+         int button = event.button();
+         if (!this.visible || !this.active || !this.isMouseOver(mouseX, mouseY)) {
+            return false;
+         }
+
+         if (button == 3) {
+            this.setValue("");
+            this.onClear.run();
+            return true;
+         }
+
+         if (button != 1) {
+            return false;
+         }
+
+         this.onBrowse.run();
+         return true;
+      }
+
+      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         Identifier sprite = this.isMouseOver(mouseX, mouseY)
+            ? Identifier.withDefaultNamespace("widget/button_highlighted")
+            : Identifier.withDefaultNamespace("widget/button");
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, sprite, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+         String label = Component.translatable("ui.boundless.editor.browse").getString();
+         String clipped = this.font.plainSubstrByWidth(label, Math.max(1, this.getWidth() - 8));
+         graphics.text(this.font, clipped, this.getX() + 4, this.getY() + 6, -1, false);
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   static final class ScaledIconButton extends AbstractButton {
+      private Identifier texture;
+      private Identifier hoverTexture;
+      private final Runnable onPress;
+
+      ScaledIconButton(int x, int y, int size, Identifier texture, Identifier hoverTexture, Runnable onPress) {
+         super(x, y, size, size, Component.empty());
+         this.texture = texture;
+         this.hoverTexture = hoverTexture;
+         this.onPress = onPress;
+      }
+
+      void setTextures(Identifier texture, Identifier hoverTexture) {
+         this.texture = texture;
+         this.hoverTexture = hoverTexture;
+      }
+
+      public void onPress(InputWithModifiers input) {
+         if (this.onPress != null) {
+            this.onPress.run();
+         }
+      }
+
+      protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         Identifier selectedTexture = this.isMouseOver(mouseX, mouseY) ? this.hoverTexture : this.texture;
+         graphics.pose().pushMatrix();
+         graphics.pose().translate(this.getX(), this.getY());
+         graphics.pose().scale(0.5F, 0.5F);
+         graphics.blit(RenderPipelines.GUI_TEXTURED, selectedTexture, 0, 0, 0.0F, 0.0F, 20, 20, 20, 20);
+         graphics.pose().popMatrix();
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   protected final class TranslationLanguageButton extends AbstractButton {
+      protected final QuestEditorScreen.TranslationRow row;
+
+      protected TranslationLanguageButton(QuestEditorScreen.TranslationRow row) {
+         super(0, 0, 12, 12, Component.empty());
+         this.row = row;
+         this.setTooltip(Tooltip.create(Component.literal(row.locale)));
+      }
+
+      public void onPress(InputWithModifiers input) {
+         QuestEditorScreen.this.openTranslationLanguageRow = this.row;
+         QuestEditorScreen.this.openDropdownMenu(
+            this.row.description ? QuestEditorModels.DropdownMenuTarget.QUEST_DESCRIPTION_LANGUAGE : QuestEditorModels.DropdownMenuTarget.QUEST_NAME_LANGUAGE,
+            this.row.box
+         );
+      }
+
+      protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         String text = this.row.locale.length() <= 2 ? this.row.locale : this.row.locale.substring(0, 2);
+         boolean hovered = this.isMouseOver(mouseX, mouseY);
+         int border = !hovered && !this.isFocused() ? -7697782 : -1;
+         graphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, !hovered && !this.isFocused() ? -16777216 : -15724528);
+         graphics.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + 1, border);
+         graphics.fill(this.getX(), this.getY() + this.height - 1, this.getX() + this.width, this.getY() + this.height, border);
+         graphics.fill(this.getX(), this.getY(), this.getX() + 1, this.getY() + this.height, border);
+         graphics.fill(this.getX() + this.width - 1, this.getY(), this.getX() + this.width, this.getY() + this.height, border);
+         float scale = 0.5F;
+         int textWidth = Math.round(QuestEditorScreen.this.font.width(text) * scale);
+         int textHeight = Math.round(9.0F * scale);
+         graphics.pose().pushMatrix();
+         graphics.pose().translate(this.getX() + (this.width - textWidth) / 2.0F, this.getY() + (this.height - textHeight) / 2.0F);
+         graphics.pose().scale(scale, scale);
+         graphics.text(QuestEditorScreen.this.font, text, 0, 0, hovered ? -1 : -256, false);
+         graphics.pose().popMatrix();
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   protected final class TranslationRemoveButton extends AbstractButton {
+      protected final QuestEditorScreen.TranslationRow row;
+
+      protected TranslationRemoveButton(QuestEditorScreen.TranslationRow row) {
+         super(0, 0, 10, 14, Component.literal("X"));
+         this.row = row;
+      }
+
+      public void onPress(InputWithModifiers input) {
+         QuestEditorScreen.this.removeTranslationRow(this.row);
+      }
+
+      protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         graphics.fill(
+            this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, this.isMouseOver(mouseX, mouseY) ? -1436935654 : -1439034862
+         );
+         graphics.text(QuestEditorScreen.this.font, "X", this.getX() + 2, this.getY() + (this.height - 9) / 2, -43691, false);
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   protected final class TranslationRow {
+      protected final boolean description;
+      protected String locale;
+      protected final ScaledMultiLineEditBox box;
+      protected final QuestEditorScreen.TranslationLanguageButton language;
+      protected final QuestEditorScreen.TranslationRemoveButton remove;
+
+      protected TranslationRow(boolean description, String locale) {
+         this.description = description;
+         this.locale = locale;
+         this.box = new ScaledMultiLineEditBox(
+            QuestEditorScreen.this.font,
+            0,
+            0,
+            80,
+            14,
+            QuestEditor.tr(description ? "translation.description" : "translation.title"),
+            Component.empty(),
+            0.5F,
+            false
+         );
+         this.box.setCharacterLimit(description ? 32768 : 512);
+         this.box.setValueListener(value -> QuestEditorScreen.this.ensureTrailingTranslationRow(description));
+         this.language = QuestEditorScreen.this.new TranslationLanguageButton(this);
+         this.remove = QuestEditorScreen.this.new TranslationRemoveButton(this);
+         QuestEditorScreen.this.addRenderableWidget(this.box);
+         QuestEditorScreen.this.addRenderableWidget(this.language);
+         QuestEditorScreen.this.addRenderableWidget(this.remove);
+         this.setVisible(false);
+      }
+
+      protected int height() {
+         if (!this.description) {
+            return 14;
+         }
+
+         int content = (int)Math.ceil(Math.max(1, this.box.getLineCount()) * Math.max(1.0, this.box.getLineHeight())) + 4;
+         return Math.max(14, Math.min(64, content));
+      }
+
+      protected void setVisible(boolean visible) {
+         this.box.visible = visible;
+         this.box.active = visible;
+         this.language.visible = visible;
+         this.language.active = visible;
+         this.remove.visible = visible;
+         this.remove.active = visible;
+      }
+
+      protected void removeWidgets() {
+         QuestEditorScreen.this.removeWidget(this.box);
+         QuestEditorScreen.this.removeWidget(this.language);
+         QuestEditorScreen.this.removeWidget(this.remove);
+      }
+   }
+
+   static final class TreeBackgroundSelector extends AbstractWidget {
+      private static final String[] VALUES = new String[]{"circle", "diamond", "rounded_square", "square"};
+      private final BooleanSupplier hasUnsavedChanges;
+      private final BiConsumer<String, Boolean> onChange;
+      private String background = "square";
+
+      TreeBackgroundSelector(BooleanSupplier hasUnsavedChanges, BiConsumer<String, Boolean> onChange) {
+         super(0, 0, 1, 34, Component.empty());
+         this.hasUnsavedChanges = hasUnsavedChanges;
+         this.onChange = onChange;
+      }
+
+      void setBackground(String background) {
+         this.background = normalize(background);
+      }
+
+      String background() {
+         return this.background;
+      }
+
+      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mouseX = event.x();
+         double mouseY = event.y();
+         int button = event.button();
+         if (this.active && this.visible && button == 1 && this.isMouseOver(mouseX, mouseY)) {
+            int buttonWidth = Math.max(1, (this.getWidth() - 6) / 4);
+            int index = (int)((mouseX - this.getX()) / (buttonWidth + 2));
+            int buttonX = this.getX() + index * (buttonWidth + 2);
+            if (index < 0 || index >= VALUES.length || mouseX > buttonX + buttonWidth || mouseY < this.getY() + 1 || mouseY > this.getY() + 33) {
+               return false;
+            }
+
+            if (this.background.equals(VALUES[index])) {
+               return true;
+            }
+
+            boolean alreadyUnsaved = this.hasUnsavedChanges.getAsBoolean();
+            this.background = VALUES[index];
+            this.onChange.accept(this.background, alreadyUnsaved);
+            return true;
+         } else {
+            return false;
+         }
+      }
+
+      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         int buttonWidth = Math.max(1, (this.getWidth() - 6) / 4);
+
+         for (int index = 0; index < VALUES.length; index++) {
+            int x = this.getX() + index * (buttonWidth + 2);
+            int y = this.getY() + 1;
+            boolean selected = this.background.equals(VALUES[index]);
+            boolean hovered = mouseX >= x && mouseX <= x + buttonWidth && mouseY >= y && mouseY <= y + 32;
+            Identifier buttonTexture = Identifier.withDefaultNamespace(!selected && !hovered ? "widget/button" : "widget/button_highlighted");
+            graphics.blitSprite(RenderPipelines.GUI_TEXTURED, buttonTexture, x, y, buttonWidth, 32);
+            graphics.pose().pushMatrix();
+            graphics.pose().translate(x + (buttonWidth - 20) / 2.0F, y + 6);
+            graphics.pose().scale(0.625F, 0.625F);
+            graphics.blit(
+               RenderPipelines.GUI_TEXTURED,
+               Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/tree/" + VALUES[index].replace('_', '-') + "-incomplete.png"),
+               0,
+               0,
+               0.0F,
+               0.0F,
+               32,
+               32,
+               32,
+               32
+            );
+            graphics.pose().popMatrix();
+         }
+      }
+
+      private static String normalize(String value) {
+         String normalized = value == null ? "" : value.trim().toLowerCase(Locale.ROOT);
+
+         return switch (normalized) {
+            case "circle", "diamond", "rounded_square", "square" -> normalized;
+            default -> "square";
+         };
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   static final class TreeToolButton extends AbstractWidget {
+      private final QuestEditorTreeWidget.Tool tool;
+      private final Runnable onPress;
+      private final Identifier deleteTexture;
+      private final Identifier deleteSelectedTexture;
+      private boolean selected;
+
+      TreeToolButton(QuestEditorTreeWidget.Tool tool, Runnable onPress, int size, Identifier deleteTexture, Identifier deleteSelectedTexture) {
+         super(0, 0, size, size, Component.empty());
+         this.tool = tool;
+         this.onPress = onPress;
+         this.deleteTexture = deleteTexture;
+         this.deleteSelectedTexture = deleteSelectedTexture;
+      }
+
+      void setSelected(boolean selected) {
+         this.selected = selected;
+      }
+
+      void onPress() {
+         if (this.onPress != null) {
+            this.onPress.run();
+         }
+      }
+
+      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+         double mouseX = event.x();
+         double mouseY = event.y();
+         int button = event.button();
+         if (this.active && this.visible && button == 1 && this.isMouseOver(mouseX, mouseY)) {
+            this.onPress();
+            return true;
+         } else {
+            return false;
+         }
+      }
+
+      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+         Identifier background = !this.selected && !this.isMouseOver(mouseX, mouseY)
+            ? Identifier.withDefaultNamespace("widget/button")
+            : Identifier.withDefaultNamespace("widget/button_highlighted");
+         graphics.blitSprite(RenderPipelines.GUI_TEXTURED, background, this.getX(), this.getY(), this.getWidth(), this.getHeight());
+         if (this.tool != QuestEditorTreeWidget.Tool.DELETE) {
+            int iconSize = 9;
+            int iconX = this.getX() + (this.getWidth() - iconSize) / 2;
+            int iconY = this.getY() + (this.getHeight() - iconSize) / 2;
+            graphics.blit(RenderPipelines.GUI_TEXTURED, this.deleteTexture, iconX, iconY, 0.0F, 0.0F, iconSize, iconSize, iconSize, iconSize);
+         } else {
+            Identifier texture = !this.selected && !this.isMouseOver(mouseX, mouseY) ? this.deleteTexture : this.deleteSelectedTexture;
+            graphics.blit(
+               RenderPipelines.GUI_TEXTURED,
+               texture,
+               this.getX(),
+               this.getY(),
+               0.0F,
+               0.0F,
+               this.getWidth(),
+               this.getHeight(),
+               this.getWidth(),
+               this.getHeight()
+            );
+         }
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
 }

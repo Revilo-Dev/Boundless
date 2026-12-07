@@ -2,8 +2,8 @@
   "type": "minecraft:crafting_shapeless",
   "category": "misc",
   "ingredients": [
-    { "item": "minecraft:book" },
-    { "item": "minecraft:lapis_lazuli" }
+    "minecraft:book",
+    "minecraft:lapis_lazuli"
   ],
   "result": { "id": "boundless:quest_book", "count": 1 }
 }

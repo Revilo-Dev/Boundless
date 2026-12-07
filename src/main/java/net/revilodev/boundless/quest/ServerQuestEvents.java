@@ -1,37 +1,39 @@
 package net.revilodev.boundless.quest;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerRespawnEvent;
 import net.revilodev.boundless.network.BoundlessNetwork;
 
 public final class ServerQuestEvents {
-    private ServerQuestEvents() {
-    }
+   private ServerQuestEvents() {
+   }
 
-    // flush quest data on logout
-    public static void onLogout(PlayerEvent.PlayerLoggedOutEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer sp)) return;
-        BoundlessNetwork.clearObjectiveProgressCache(sp);
-        QuestTracker.clearServerRuntimeState(sp);
-        QuestProgressState.get(sp.serverLevel()).setDirty();
-        QuestObjectiveState.get(sp.serverLevel()).setDirty();
-        KillCounterState.get(sp.serverLevel()).setDirty();
-        sp.server.overworld().getDataStorage().save();
-    }
+   public static void onLogout(PlayerLoggedOutEvent e) {
+      if (e.getEntity() instanceof ServerPlayer sp) {
+         BoundlessNetwork.clearObjectiveProgressCache(sp);
+         QuestTracker.clearServerRuntimeState(sp);
+         QuestProgressState.get(sp.level()).setDirty();
+         QuestObjectiveState.get(sp.level()).setDirty();
+         KillCounterState.get(sp.level()).setDirty();
+         sp.level().getServer().overworld().getDataStorage().saveAndJoin();
+      }
+   }
 
-    // refresh quest state after dimension change
-    public static void onChangedDimension(PlayerEvent.PlayerChangedDimensionEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer sp)) return;
-        QuestTracker.markServerStateDirty(sp);
-        QuestTracker.serverTickPlayer(sp);
-        BoundlessNetwork.syncPlayer(sp);
-    }
+   public static void onChangedDimension(PlayerChangedDimensionEvent e) {
+      if (e.getEntity() instanceof ServerPlayer sp) {
+         QuestTracker.markServerStateDirty(sp);
+         QuestTracker.serverTickPlayer(sp);
+         BoundlessNetwork.syncPlayer(sp);
+      }
+   }
 
-    // refresh quest state after respawn
-    public static void onRespawn(PlayerEvent.PlayerRespawnEvent e) {
-        if (!(e.getEntity() instanceof ServerPlayer sp)) return;
-        QuestTracker.markServerStateDirty(sp);
-        QuestTracker.serverTickPlayer(sp);
-        BoundlessNetwork.syncPlayer(sp);
-    }
+   public static void onRespawn(PlayerRespawnEvent e) {
+      if (e.getEntity() instanceof ServerPlayer sp) {
+         QuestTracker.markServerStateDirty(sp);
+         QuestTracker.serverTickPlayer(sp);
+         BoundlessNetwork.syncPlayer(sp);
+      }
+   }
 }

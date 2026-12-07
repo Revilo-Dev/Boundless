@@ -1,7 +1,8 @@
 plugins {
     id 'java-library'
     id 'maven-publish'
-    id 'net.neoforged.gradle.userdev' version '7.0.192'
+    id 'net.neoforged.moddev' version '2.0.148'
+    id 'idea'
 }
 
 tasks.named('wrapper', Wrapper).configure {
@@ -15,37 +16,52 @@ base {
     archivesName = mod_id
 }
 
-// Mojang ships Java 21 for 1.21.1, so we target Java 21
-java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+// minecraft 26.3 requires java 25
+java.toolchain.languageVersion = JavaLanguageVersion.of(25)
 
 repositories {
     maven { url = 'https://maven.blamejared.com' }
 }
 
-runs {
-    configureEach {
-        systemProperty 'forge.logging.markers', 'REGISTRIES'
-        systemProperty 'forge.logging.console.level', 'debug'
-        modSource project.sourceSets.main
+neoForge {
+    version = project.neo_version
+    mods {
+        "${mod_id}" {
+            sourceSet sourceSets.main
+        }
     }
-
-    client {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+    unitTest {
+        enable()
+        testedMod = mods.boundless
     }
+    runs {
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            systemProperty 'forge.logging.console.level', 'debug'
+        }
 
-    server {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-        argument '--nogui'
-    }
+        client {
+            client()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
 
-    gameTestServer {
-        systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
-    }
+        server {
+            server()
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+            programArgument '--nogui'
+        }
 
-    data {
-        arguments.addAll '--mod', project.mod_id, '--all',
-                '--output', file('src/generated/resources/').absolutePath,
-                '--existing', file('src/main/resources/').absolutePath
+        gameTestServer {
+            type = 'gameTestServer'
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
+        }
+
+        data {
+            clientData()
+            programArguments.addAll '--mod', project.mod_id, '--all',
+                    '--output', file('src/generated/resources/').absolutePath,
+                    '--existing', file('src/main/resources/').absolutePath
+        }
     }
 }
 
@@ -58,11 +74,12 @@ configurations {
 }
 
 dependencies {
-    implementation "net.neoforged:neoforge:${neo_version}"
-    compileOnly "mezz.jei:jei-1.21.1-neoforge-api:19.+"
-    localRuntime "mezz.jei:jei-1.21.1-neoforge:19.+"
+    compileOnly "mezz.jei:jei-26.3-common-api:31.17.0.109"
+    compileOnly "mezz.jei:jei-26.3-neoforge-api:31.17.0.109"
+    localRuntime "mezz.jei:jei-26.3-neoforge:31.17.0.109"
     testImplementation platform('org.junit:junit-bom:5.10.2')
     testImplementation 'org.junit.jupiter:junit-jupiter'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
 }
 
 // Replace properties inside neoforge.mods.toml with gradle.properties values

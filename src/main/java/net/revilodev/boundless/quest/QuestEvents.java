@@ -1,15 +1,16 @@
 package net.revilodev.boundless.quest;
 
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent.Post;
 
 public final class QuestEvents {
-    private QuestEvents() {
-    }
+   private QuestEvents() {
+   }
 
-    // tick client quest state
-    public static void onPlayerTick(PlayerTickEvent.Post e) {
-        if (e.getEntity() == null) return;
-        if (!e.getEntity().level().isClientSide) return;
-        QuestTracker.tickPlayer(e.getEntity());
-    }
+   public static void onPlayerTick(Post e) {
+      if (e.getEntity() != null) {
+         if (e.getEntity().level().isClientSide()) {
+            QuestTracker.tickPlayer(e.getEntity());
+         }
+      }
+   }
 }

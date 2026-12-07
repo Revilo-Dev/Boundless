@@ -1,21 +1,26 @@
 package net.revilodev.boundless.quest;
 
 import net.minecraft.server.level.ServerPlayer;
-import net.neoforged.neoforge.event.tick.PlayerTickEvent;
-import net.revilodev.boundless.network.BoundlessNetwork;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent.Post;
 
 public final class ServerQuestTicker {
-    private ServerQuestTicker() {}
+   private static final int CHECK_INTERVAL_TICKS = 20;
 
-    // Check each player once per second, but spread players across the full second.
-    private static final int CHECK_INTERVAL_TICKS = 20;
+   private ServerQuestTicker() {
+   }
 
-    public static void onPlayerTick(PlayerTickEvent.Post e) {
-        if (!(e.getEntity() instanceof ServerPlayer sp)) return;
-        if (sp.level().isClientSide) return;
-        int slot = Math.floorMod(sp.getUUID().hashCode(), CHECK_INTERVAL_TICKS);
-        if ((sp.tickCount % CHECK_INTERVAL_TICKS) != slot) return;
-
-        QuestTracker.serverTickPlayer(sp);
-    }
+   public static void onPlayerTick(Post e) {
+      if (e.getEntity() instanceof ServerPlayer sp) {
+         if (!sp.level().isClientSide()) {
+            if (QuestTracker.hasPendingServerEvaluation(sp)) {
+               QuestTracker.serverTickPlayer(sp);
+            } else {
+               int slot = Math.floorMod(sp.getUUID().hashCode(), 20);
+               if (sp.tickCount % 20 == slot) {
+                  QuestTracker.serverTickPlayer(sp);
+               }
+            }
+         }
+      }
+   }
 }

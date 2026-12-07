@@ -1,257 +1,326 @@
 package net.revilodev.boundless.quest;
 
-import net.minecraft.core.HolderLookup;
-import net.minecraft.nbt.CompoundTag;
-import net.minecraft.nbt.Tag;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.saveddata.SavedData;
-
+import com.mojang.serialization.Codec;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
+import java.util.Map.Entry;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.saveddata.SavedDataType;
 
 public final class QuestObjectiveState extends SavedData {
-    // saved objective progress by player
-    private final Map<String, Map<String, Integer>> itemProgressByPlayer = new HashMap<>();
-    private final Map<String, Map<String, Boolean>> effectProgressByPlayer = new HashMap<>();
-    private final Map<String, Map<String, String>> inputProgressByPlayer = new HashMap<>();
+   private static final Codec<QuestObjectiveState> CODEC = CompoundTag.CODEC.xmap(QuestObjectiveState::load, QuestObjectiveState::save);
+   private static final SavedDataType<QuestObjectiveState> TYPE = new SavedDataType(
+      Identifier.withDefaultNamespace("boundless_quest_objectives"), QuestObjectiveState::new, CODEC
+   );
+   private final Map<String, Map<String, Integer>> itemProgressByPlayer = new HashMap<>();
+   private final Map<String, Map<String, Boolean>> effectProgressByPlayer = new HashMap<>();
+   private final Map<String, Map<String, String>> inputProgressByPlayer = new HashMap<>();
 
-    private QuestObjectiveState() {}
+   private QuestObjectiveState() {
+   }
 
-    public static QuestObjectiveState get(ServerLevel level) {
-        ServerLevel overworld = level.getServer().overworld();
-        return overworld.getDataStorage().computeIfAbsent(
-                new SavedData.Factory<>(QuestObjectiveState::new, QuestObjectiveState::load, null),
-                "boundless_quest_objectives"
-        );
-    }
+   public static QuestObjectiveState get(ServerLevel level) {
+      ServerLevel overworld = level.getServer().overworld();
+      return (QuestObjectiveState)overworld.getDataStorage().computeIfAbsent(TYPE);
+   }
 
-    // load saved objective progress
-    public static QuestObjectiveState load(CompoundTag tag, HolderLookup.Provider provider) {
-        QuestObjectiveState s = new QuestObjectiveState();
+   public static QuestObjectiveState load(CompoundTag tag) {
+      QuestObjectiveState s = new QuestObjectiveState();
+      if (tag.contains("items")) {
+         CompoundTag itemsRoot = tag.getCompoundOrEmpty("items");
 
-        if (tag.contains("items", Tag.TAG_COMPOUND)) {
-            CompoundTag itemsRoot = tag.getCompound("items");
-            for (String playerKey : itemsRoot.getAllKeys()) {
-                CompoundTag inner = itemsRoot.getCompound(playerKey);
-                Map<String, Integer> m = new HashMap<>();
-                for (String k : inner.getAllKeys()) {
-                    if (inner.contains(k, Tag.TAG_INT)) m.put(k, inner.getInt(k));
-                }
-                if (!m.isEmpty()) s.itemProgressByPlayer.put(playerKey, m);
+         for (String playerKey : itemsRoot.keySet()) {
+            CompoundTag inner = itemsRoot.getCompoundOrEmpty(playerKey);
+            Map<String, Integer> m = new HashMap<>();
+
+            for (String k : inner.keySet()) {
+               if (inner.contains(k)) {
+                  m.put(k, inner.getIntOr(k, 0));
+               }
             }
-        }
 
-        if (tag.contains("effects", Tag.TAG_COMPOUND)) {
-            CompoundTag effectsRoot = tag.getCompound("effects");
-            for (String playerKey : effectsRoot.getAllKeys()) {
-                CompoundTag inner = effectsRoot.getCompound(playerKey);
-                Map<String, Boolean> m = new HashMap<>();
-                for (String k : inner.getAllKeys()) {
-                    if (inner.contains(k, Tag.TAG_BYTE)) m.put(k, inner.getBoolean(k));
-                }
-                if (!m.isEmpty()) s.effectProgressByPlayer.put(playerKey, m);
+            if (!m.isEmpty()) {
+               s.itemProgressByPlayer.put(playerKey, m);
             }
-        }
+         }
+      }
 
-        if (tag.contains("inputs", Tag.TAG_COMPOUND)) {
-            CompoundTag inputsRoot = tag.getCompound("inputs");
-            for (String playerKey : inputsRoot.getAllKeys()) {
-                CompoundTag inner = inputsRoot.getCompound(playerKey);
-                Map<String, String> m = new HashMap<>();
-                for (String k : inner.getAllKeys()) {
-                    if (inner.contains(k, Tag.TAG_STRING)) {
-                        String value = inner.getString(k);
-                        if (!value.isBlank()) m.put(k, value);
-                    }
-                }
-                if (!m.isEmpty()) s.inputProgressByPlayer.put(playerKey, m);
+      if (tag.contains("effects")) {
+         CompoundTag effectsRoot = tag.getCompoundOrEmpty("effects");
+
+         for (String playerKey : effectsRoot.keySet()) {
+            CompoundTag inner = effectsRoot.getCompoundOrEmpty(playerKey);
+            Map<String, Boolean> m = new HashMap<>();
+
+            for (String k : inner.keySet()) {
+               if (inner.contains(k)) {
+                  m.put(k, inner.getBooleanOr(k, false));
+               }
             }
-        }
 
-        return s;
-    }
-
-    @Override
-    public CompoundTag save(CompoundTag tag, HolderLookup.Provider provider) {
-        CompoundTag itemsRoot = new CompoundTag();
-        for (Map.Entry<String, Map<String, Integer>> e : itemProgressByPlayer.entrySet()) {
-            CompoundTag inner = new CompoundTag();
-            for (Map.Entry<String, Integer> q : e.getValue().entrySet()) {
-                inner.putInt(q.getKey(), Math.max(0, q.getValue()));
+            if (!m.isEmpty()) {
+               s.effectProgressByPlayer.put(playerKey, m);
             }
-            itemsRoot.put(e.getKey(), inner);
-        }
-        tag.put("items", itemsRoot);
+         }
+      }
 
-        CompoundTag effectsRoot = new CompoundTag();
-        for (Map.Entry<String, Map<String, Boolean>> e : effectProgressByPlayer.entrySet()) {
-            CompoundTag inner = new CompoundTag();
-            for (Map.Entry<String, Boolean> q : e.getValue().entrySet()) {
-                inner.putBoolean(q.getKey(), Boolean.TRUE.equals(q.getValue()));
+      if (tag.contains("inputs")) {
+         CompoundTag inputsRoot = tag.getCompoundOrEmpty("inputs");
+
+         for (String playerKey : inputsRoot.keySet()) {
+            CompoundTag inner = inputsRoot.getCompoundOrEmpty(playerKey);
+            Map<String, String> m = new HashMap<>();
+
+            for (String k : inner.keySet()) {
+               if (inner.contains(k)) {
+                  String value = inner.getStringOr(k, "");
+                  if (!value.isBlank()) {
+                     m.put(k, value);
+                  }
+               }
             }
-            effectsRoot.put(e.getKey(), inner);
-        }
-        tag.put("effects", effectsRoot);
 
-        CompoundTag inputsRoot = new CompoundTag();
-        for (Map.Entry<String, Map<String, String>> e : inputProgressByPlayer.entrySet()) {
-            CompoundTag inner = new CompoundTag();
-            for (Map.Entry<String, String> q : e.getValue().entrySet()) {
-                String value = q.getValue() == null ? "" : q.getValue().trim();
-                if (!value.isBlank()) inner.putString(q.getKey(), value);
+            if (!m.isEmpty()) {
+               s.inputProgressByPlayer.put(playerKey, m);
             }
-            if (!inner.isEmpty()) inputsRoot.put(e.getKey(), inner);
-        }
-        tag.put("inputs", inputsRoot);
+         }
+      }
 
-        return tag;
-    }
+      return s;
+   }
 
-    public int getItemProgress(UUID player, String key) {
-        Map<String, Integer> m = itemProgressByPlayer.get(player.toString());
-        if (m == null) return 0;
-        return Math.max(0, m.getOrDefault(key, 0));
-    }
+   private CompoundTag save() {
+      CompoundTag tag = new CompoundTag();
+      CompoundTag itemsRoot = new CompoundTag();
 
-    public int updateItemProgress(UUID player, String key, int current, int required) {
-        String p = player.toString();
-        Map<String, Integer> m = itemProgressByPlayer.get(p);
-        int prev = m == null ? 0 : Math.max(0, m.getOrDefault(key, 0));
-        int now = Math.max(prev, Math.min(Math.max(0, current), Math.max(0, required)));
-        if (now <= 0) {
-            if (m != null && m.remove(key) != null) {
-                if (m.isEmpty()) itemProgressByPlayer.remove(p);
-                setDirty();
+      for (Entry<String, Map<String, Integer>> e : this.itemProgressByPlayer.entrySet()) {
+         CompoundTag inner = new CompoundTag();
+
+         for (Entry<String, Integer> q : e.getValue().entrySet()) {
+            inner.putInt(q.getKey(), Math.max(0, q.getValue()));
+         }
+
+         itemsRoot.put(e.getKey(), inner);
+      }
+
+      tag.put("items", itemsRoot);
+      CompoundTag effectsRoot = new CompoundTag();
+
+      for (Entry<String, Map<String, Boolean>> e : this.effectProgressByPlayer.entrySet()) {
+         CompoundTag inner = new CompoundTag();
+
+         for (Entry<String, Boolean> q : e.getValue().entrySet()) {
+            inner.putBoolean(q.getKey(), Boolean.TRUE.equals(q.getValue()));
+         }
+
+         effectsRoot.put(e.getKey(), inner);
+      }
+
+      tag.put("effects", effectsRoot);
+      CompoundTag inputsRoot = new CompoundTag();
+
+      for (Entry<String, Map<String, String>> e : this.inputProgressByPlayer.entrySet()) {
+         CompoundTag inner = new CompoundTag();
+
+         for (Entry<String, String> q : e.getValue().entrySet()) {
+            String value = q.getValue() == null ? "" : q.getValue().trim();
+            if (!value.isBlank()) {
+               inner.putString(q.getKey(), value);
             }
-            return 0;
-        }
-        if (now != prev) {
+         }
+
+         if (!inner.isEmpty()) {
+            inputsRoot.put(e.getKey(), inner);
+         }
+      }
+
+      tag.put("inputs", inputsRoot);
+      return tag;
+   }
+
+   public int getItemProgress(UUID player, String key) {
+      Map<String, Integer> m = this.itemProgressByPlayer.get(player.toString());
+      return m == null ? 0 : Math.max(0, m.getOrDefault(key, 0));
+   }
+
+   public int updateItemProgress(UUID player, String key, int current, int required) {
+      String p = player.toString();
+      Map<String, Integer> m = this.itemProgressByPlayer.get(p);
+      int prev = m == null ? 0 : Math.max(0, m.getOrDefault(key, 0));
+      int now = Math.max(prev, Math.min(Math.max(0, current), Math.max(0, required)));
+      if (now <= 0) {
+         if (m != null && m.remove(key) != null) {
+            if (m.isEmpty()) {
+               this.itemProgressByPlayer.remove(p);
+            }
+
+            this.setDirty();
+         }
+
+         return 0;
+      } else {
+         if (now != prev) {
             if (m == null) {
-                m = new HashMap<>();
-                itemProgressByPlayer.put(p, m);
+               m = new HashMap<>();
+               this.itemProgressByPlayer.put(p, m);
             }
+
             m.put(key, now);
-            setDirty();
-        }
-        return now;
-    }
+            this.setDirty();
+         }
 
-    public boolean getEffectDone(UUID player, String key) {
-        return getFlagDone(player, key);
-    }
+         return now;
+      }
+   }
 
-    public boolean getFlagDone(UUID player, String key) {
-        Map<String, Boolean> m = effectProgressByPlayer.get(player.toString());
-        if (m == null) return false;
-        return Boolean.TRUE.equals(m.get(key));
-    }
+   public boolean getEffectDone(UUID player, String key) {
+      return this.getFlagDone(player, key);
+   }
 
-    public boolean updateEffectDone(UUID player, String key, boolean hasNow) {
-        return updateFlagDone(player, key, hasNow);
-    }
+   public boolean getFlagDone(UUID player, String key) {
+      Map<String, Boolean> m = this.effectProgressByPlayer.get(player.toString());
+      return m == null ? false : Boolean.TRUE.equals(m.get(key));
+   }
 
-    public boolean updateFlagDone(UUID player, String key, boolean hasNow) {
-        String p = player.toString();
-        Map<String, Boolean> m = effectProgressByPlayer.get(p);
-        boolean prev = m != null && Boolean.TRUE.equals(m.get(key));
-        boolean now = prev || hasNow;
-        if (now) {
-            if (!prev) {
-                if (m == null) {
-                    m = new HashMap<>();
-                    effectProgressByPlayer.put(p, m);
-                }
-                m.put(key, true);
-                setDirty();
+   public boolean updateEffectDone(UUID player, String key, boolean hasNow) {
+      return this.updateFlagDone(player, key, hasNow);
+   }
+
+   public boolean updateFlagDone(UUID player, String key, boolean hasNow) {
+      String p = player.toString();
+      Map<String, Boolean> m = this.effectProgressByPlayer.get(p);
+      boolean prev = m != null && Boolean.TRUE.equals(m.get(key));
+      boolean now = prev || hasNow;
+      if (now) {
+         if (!prev) {
+            if (m == null) {
+               m = new HashMap<>();
+               this.effectProgressByPlayer.put(p, m);
             }
-        } else {
+
+            m.put(key, true);
+            this.setDirty();
+         }
+      } else if (m != null && m.remove(key) != null) {
+         if (m.isEmpty()) {
+            this.effectProgressByPlayer.remove(p);
+         }
+
+         this.setDirty();
+      }
+
+      return now;
+   }
+
+   public String getInputProgress(UUID player, String key) {
+      if (key != null && !key.isBlank()) {
+         Map<String, String> m = this.inputProgressByPlayer.get(player.toString());
+         return m == null ? "" : m.getOrDefault(key, "");
+      } else {
+         return "";
+      }
+   }
+
+   public void setInputProgress(UUID player, String key, String value) {
+      if (key != null && !key.isBlank()) {
+         String p = player.toString();
+         String normalized = value == null ? "" : value.trim();
+         Map<String, String> m = this.inputProgressByPlayer.get(p);
+         if (normalized.isBlank()) {
             if (m != null && m.remove(key) != null) {
-                if (m.isEmpty()) effectProgressByPlayer.remove(p);
-                setDirty();
+               if (m.isEmpty()) {
+                  this.inputProgressByPlayer.remove(p);
+               }
+
+               this.setDirty();
             }
-        }
-        return now;
-    }
+         } else {
+            String prev = m == null ? null : m.get(key);
+            if (!normalized.equals(prev)) {
+               if (m == null) {
+                  m = new HashMap<>();
+                  this.inputProgressByPlayer.put(p, m);
+               }
 
-    public String getInputProgress(UUID player, String key) {
-        if (key == null || key.isBlank()) return "";
-        Map<String, String> m = inputProgressByPlayer.get(player.toString());
-        if (m == null) return "";
-        return m.getOrDefault(key, "");
-    }
-
-    public void setInputProgress(UUID player, String key, String value) {
-        if (key == null || key.isBlank()) return;
-        String p = player.toString();
-        String normalized = value == null ? "" : value.trim();
-        Map<String, String> m = inputProgressByPlayer.get(p);
-        if (normalized.isBlank()) {
-            if (m != null && m.remove(key) != null) {
-                if (m.isEmpty()) inputProgressByPlayer.remove(p);
-                setDirty();
+               m.put(key, normalized);
+               this.setDirty();
             }
-            return;
-        }
-        String prev = m == null ? null : m.get(key);
-        if (normalized.equals(prev)) return;
-        if (m == null) {
-            m = new HashMap<>();
-            inputProgressByPlayer.put(p, m);
-        }
-        m.put(key, normalized);
-        setDirty();
-    }
+         }
+      }
+   }
 
-    public void clearPlayer(UUID player) {
-        String p = player.toString();
-        boolean changed = itemProgressByPlayer.remove(p) != null;
-        changed |= effectProgressByPlayer.remove(p) != null;
-        changed |= inputProgressByPlayer.remove(p) != null;
-        if (changed) setDirty();
-    }
+   public void clearPlayer(UUID player) {
+      String p = player.toString();
+      boolean changed = this.itemProgressByPlayer.remove(p) != null;
+      changed |= this.effectProgressByPlayer.remove(p) != null;
+      changed |= this.inputProgressByPlayer.remove(p) != null;
+      if (changed) {
+         this.setDirty();
+      }
+   }
 
-    public void clearQuest(UUID player, String questId) {
-        String p = player.toString();
-        if (questId == null || questId.isBlank()) return;
-        boolean changed = false;
-
-        Map<String, Integer> items = itemProgressByPlayer.get(p);
-        if (items != null) {
+   public void clearQuest(UUID player, String questId) {
+      String p = player.toString();
+      if (questId != null && !questId.isBlank()) {
+         boolean changed = false;
+         Map<String, Integer> items = this.itemProgressByPlayer.get(p);
+         if (items != null) {
             boolean removed = items.entrySet().removeIf(entry -> entry.getKey() != null && entry.getKey().startsWith(questId + ":"));
-            if (removed) changed = true;
-            if (items.isEmpty()) itemProgressByPlayer.remove(p);
-        }
+            if (removed) {
+               changed = true;
+            }
 
-        Map<String, Boolean> effects = effectProgressByPlayer.get(p);
-        if (effects != null) {
+            if (items.isEmpty()) {
+               this.itemProgressByPlayer.remove(p);
+            }
+         }
+
+         Map<String, Boolean> effects = this.effectProgressByPlayer.get(p);
+         if (effects != null) {
             boolean removed = effects.entrySet().removeIf(entry -> entry.getKey() != null && entry.getKey().startsWith(questId + ":"));
-            if (removed) changed = true;
-            if (effects.isEmpty()) effectProgressByPlayer.remove(p);
-        }
+            if (removed) {
+               changed = true;
+            }
 
-        Map<String, String> inputs = inputProgressByPlayer.get(p);
-        if (inputs != null) {
+            if (effects.isEmpty()) {
+               this.effectProgressByPlayer.remove(p);
+            }
+         }
+
+         Map<String, String> inputs = this.inputProgressByPlayer.get(p);
+         if (inputs != null) {
             boolean removed = inputs.entrySet().removeIf(entry -> entry.getKey() != null && entry.getKey().startsWith(questId + ":"));
-            if (removed) changed = true;
-            if (inputs.isEmpty()) inputProgressByPlayer.remove(p);
-        }
+            if (removed) {
+               changed = true;
+            }
 
-        if (changed) setDirty();
-    }
+            if (inputs.isEmpty()) {
+               this.inputProgressByPlayer.remove(p);
+            }
+         }
 
-    public Map<String, Integer> itemSnapshotFor(UUID player) {
-        Map<String, Integer> snapshot = itemProgressByPlayer.get(player.toString());
-        return snapshot == null || snapshot.isEmpty() ? Map.of() : Map.copyOf(snapshot);
-    }
+         if (changed) {
+            this.setDirty();
+         }
+      }
+   }
 
-    public Map<String, Boolean> flagSnapshotFor(UUID player) {
-        Map<String, Boolean> snapshot = effectProgressByPlayer.get(player.toString());
-        return snapshot == null || snapshot.isEmpty() ? Map.of() : Map.copyOf(snapshot);
-    }
+   public Map<String, Integer> itemSnapshotFor(UUID player) {
+      Map<String, Integer> snapshot = this.itemProgressByPlayer.get(player.toString());
+      return snapshot != null && !snapshot.isEmpty() ? Map.copyOf(snapshot) : Map.of();
+   }
 
-    public Map<String, String> inputSnapshotFor(UUID player) {
-        Map<String, String> snapshot = inputProgressByPlayer.get(player.toString());
-        return snapshot == null || snapshot.isEmpty() ? Map.of() : Map.copyOf(snapshot);
-    }
+   public Map<String, Boolean> flagSnapshotFor(UUID player) {
+      Map<String, Boolean> snapshot = this.effectProgressByPlayer.get(player.toString());
+      return snapshot != null && !snapshot.isEmpty() ? Map.copyOf(snapshot) : Map.of();
+   }
+
+   public Map<String, String> inputSnapshotFor(UUID player) {
+      Map<String, String> snapshot = this.inputProgressByPlayer.get(player.toString());
+      return snapshot != null && !snapshot.isEmpty() ? Map.copyOf(snapshot) : Map.of();
+   }
 }

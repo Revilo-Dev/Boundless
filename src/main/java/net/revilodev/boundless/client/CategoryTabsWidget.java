@@ -1,499 +1,392 @@
-
 package net.revilodev.boundless.client;
-
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.revilodev.boundless.Config;
-import net.revilodev.boundless.quest.QuestData;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.item.ItemStack;
+import net.revilodev.boundless.Config;
+import net.revilodev.boundless.client.editor.QuestEditorTooltips;
+import net.revilodev.boundless.quest.QuestData;
+import net.revilodev.boundless.quest.QuestTracker;
 
-@OnlyIn(Dist.CLIENT)
 public final class CategoryTabsWidget extends AbstractWidget {
+   private static final Identifier TAB = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab.png");
+   private static final Identifier TAB_SELECTED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab_selected.png");
+   private static final Identifier MOVE_DOWN = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_down.png");
+   private static final Identifier MOVE_UP = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_up.png");
+   private static final Identifier MOVE_DOWN_HIGHLIGHTED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_down-highlighted.png");
+   private static final Identifier MOVE_UP_HIGHLIGHTED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_up-highlighted.png");
+   private static final Identifier ATTENTION = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/icons/attention.png");
+   private static final int PAGE_SIZE = 5;
+   private static final int CONTROL_ICON_BASE = 16;
+   private static final float CONTROL_ICON_SCALE = 1.0F;
+   private static final int CONTROL_ICON = 16;
+   private static final int CONTROL_GAP = 3;
+   private static final int CONTROL_X_SHIFT = 3;
+   private final Minecraft mc = Minecraft.getInstance();
+   private final Consumer<String> onSelect;
+   private final List<QuestData.Category> categories = new ArrayList<>();
+   private String selected = "";
+   private int firstVisibleIndex = 0;
+   private static final int TAB_W = 35;
+   private static final int TAB_H = 27;
+   private int cellW = 35;
+   private int cellH = 27;
+   private int gap = 2;
+   private Component pendingTooltip;
+   private int pendingTooltipX;
+   private int pendingTooltipY;
 
-    // tab textures
-    private static final ResourceLocation TAB =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab.png");
+   private int tabRenderX() {
+      return this.getX() + Math.max(0, this.width - this.cellW);
+   }
 
-    private static final ResourceLocation TAB_SELECTED =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab_selected.png");
+   public CategoryTabsWidget(int x, int y, int w, int h, Consumer<String> onSelect) {
+      super(x, y, w, h, Component.empty());
+      this.onSelect = onSelect;
+   }
 
-    // page button textures
-    private static final ResourceLocation MOVE_DOWN =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_down.png");
+   public void setBounds(int x, int y, int w, int h) {
+      this.setX(x);
+      this.setY(y);
+      this.width = w;
+      this.height = h;
+   }
 
-    private static final ResourceLocation MOVE_UP =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_up.png");
+   public void setCategories(List<QuestData.Category> list) {
+      this.categories.clear();
 
-    private static final ResourceLocation MOVE_DOWN_HIGHLIGHTED =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_down-highlighted.png");
+      for (QuestData.Category c : list) {
+         if (c != null
+            && !"all".equalsIgnoreCase(c.id)
+            && !Config.isCategoryDisabled(c.id)
+            && (this.mc.player == null || QuestData.isCategoryUnlocked(c, this.mc.player))) {
+            this.categories.add(c);
+         }
+      }
 
-    private static final ResourceLocation MOVE_UP_HIGHLIGHTED =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_up-highlighted.png");
+      if (this.categories.isEmpty()) {
+         this.selected = "";
+         this.firstVisibleIndex = 0;
+      } else {
+         boolean hasSelected = false;
 
-    // show 5 tabs on each page
-    private static final int PAGE_SIZE = 5;
+         for (QuestData.Category c : this.categories) {
+            if (c.id.equalsIgnoreCase(this.selected)) {
+               hasSelected = true;
+               break;
+            }
+         }
 
-    // page button sizes
-    private static final int CONTROL_ICON_BASE = 16;
-    private static final float CONTROL_ICON_SCALE = 1.0f;
-    private static final int CONTROL_ICON = (int) (CONTROL_ICON_BASE * CONTROL_ICON_SCALE);
-    private static final int CONTROL_GAP = 3;
-    private static final int CONTROL_X_SHIFT = -2;
+         if (!hasSelected) {
+            this.selected = this.categories.get(0).id;
+         }
 
-    private final Minecraft mc = Minecraft.getInstance();
+         this.ensureSelectedVisible();
+      }
+   }
 
-    // called when a tab gets selected
-    private final Consumer<String> onSelect;
+   public void setSelected(String id) {
+      this.selected = id == null ? "" : id;
+      this.ensureSelectedVisible();
+   }
 
-    private final List<QuestData.Category> categories = new ArrayList<>();
+   public String getSelectedId() {
+      return this.selected;
+   }
 
-    private String selected = "";
-    private int pageIndex = 0;
+   public String getSelectedName() {
+      if (this.selected != null && !this.selected.isBlank()) {
+         for (QuestData.Category c : this.categories) {
+            if (c.id.equalsIgnoreCase(this.selected)) {
+               return c.name;
+            }
+         }
 
-    private static final int TAB_W = 35;
-    private static final int TAB_H = 27;
+         return "";
+      } else {
+         return "";
+      }
+   }
 
-    private int cellW = TAB_W;
-    private int cellH = TAB_H;
-    private int gap = 2;
+   public String selectFirstCategory() {
+      if (this.categories.isEmpty()) {
+         this.selected = "";
+         this.firstVisibleIndex = 0;
+         return "";
+      } else {
+         this.selected = this.categories.get(0).id;
+         this.ensureSelectedVisible();
+         return this.selected;
+      }
+   }
 
-    // tooltip gets drawn after the main widget
-    private Component pendingTooltip;
-    private int pendingTooltipX;
-    private int pendingTooltipY;
+   public void renderHoverTooltipOnTop(GuiGraphicsExtractor gg) {
+      if (this.pendingTooltip != null) {
+         gg.pose().pushMatrix();
+         gg.nextStratum();
+         QuestEditorTooltips.render(gg, this.mc.font, this.pendingTooltip, this.pendingTooltipX, this.pendingTooltipY);
+         gg.pose().popMatrix();
+         this.pendingTooltip = null;
+      }
+   }
 
-    // lines the tabs up on the right side
-    private int tabRenderX() {
-        return getX() + Math.max(0, width - cellW);
-    }
+   protected void extractWidgetRenderState(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTick) {
+      if (this.visible) {
+         this.pendingTooltip = null;
+         int visibleCount = this.visibleTabCount();
+         if (visibleCount > 0) {
+            this.clampFirstVisible();
+            int x = this.tabRenderX();
+            int y = this.getY();
+            int start = this.firstVisibleIndex;
+            int end = Math.min(this.categories.size(), start + visibleCount);
 
-    public CategoryTabsWidget(int x, int y, int w, int h, Consumer<String> onSelect) {
-        super(x, y, w, h, Component.empty());
-        this.onSelect = onSelect;
-    }
+            for (int idx = start; idx < end; idx++) {
+               QuestData.Category c = this.categories.get(idx);
+               int i = idx - start;
+               int top = y + i * (this.cellH + this.gap);
+               boolean sel = !this.selected.isBlank() && c.id.equalsIgnoreCase(this.selected);
+               Identifier tex = sel ? TAB_SELECTED : TAB;
+               int renderX = x + 2 - (sel ? 1 : 0);
+               gg.blit(RenderPipelines.GUI_TEXTURED, tex, renderX, top, 0.0F, 0.0F, 35, 27, 35, 27);
+               c.iconItem().ifPresent(it -> gg.item(new ItemStack(it), renderX + 10, top + 5));
+               if (this.hasRedeemableQuest(c)) {
+                  gg.blit(RenderPipelines.GUI_TEXTURED, ATTENTION, renderX + 27, top + 2, 0.0F, 0.0F, 4, 11, 4, 11);
+               }
 
-    // update the widget position and size
-    public void setBounds(int x, int y, int w, int h) {
-        this.setX(x);
-        this.setY(y);
-        this.width = w;
-        this.height = h;
-    }
-
-    // reload the category list
-    public void setCategories(List<QuestData.Category> list) {
-        categories.clear();
-
-        for (QuestData.Category c : list) {
-            if (c == null) continue;
-
-            // all is handled on its own
-            if ("all".equalsIgnoreCase(c.id)) continue;
-
-            // skip categories disabled in the config
-            if (Config.isCategoryDisabled(c.id)) continue;
-
-            categories.add(c);
-        }
-
-        if (!categories.isEmpty()) {
-            boolean hasSelected = false;
-
-            // check if the current category still exists
-            for (QuestData.Category c : categories) {
-                if (c.id.equalsIgnoreCase(selected)) {
-                    hasSelected = true;
-                    break;
-                }
+               boolean hover = mouseX >= x && mouseX < x + this.cellW && mouseY >= top && mouseY < top + this.cellH;
+               if (hover) {
+                  this.pendingTooltip = QuestTextFormatting.component(c.name, 16777215);
+                  this.pendingTooltipX = mouseX;
+                  this.pendingTooltipY = mouseY;
+               }
             }
 
-            // use the 1st category if the old one is gone
-            if (!hasSelected) {
-                selected = categories.get(0).id;
-            }
-        } else {
-            selected = "";
-            pageIndex = 0;
-            return;
-        }
+            this.renderScrollControls(gg, mouseX, mouseY, visibleCount);
+         }
+      }
+   }
 
-        clampPage();
-    }
+   public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+      double mouseX = event.x();
+      double mouseY = event.y();
+      int button = event.button();
+      if (this.visible && this.active) {
+         if (button != 1) {
+            return false;
+         }
 
-    // change the selected category
-    public void setSelected(String id) {
-        this.selected = id == null ? "" : id;
-        ensureSelectedVisible();
-    }
+         int visibleCount = this.visibleTabCount();
+         if (visibleCount <= 0) {
+            return false;
+         }
 
-    public String getSelectedId() {
-        return selected;
-    }
+         this.clampFirstVisible();
+         int x = this.tabRenderX();
+         int y = this.getY();
+         int start = this.firstVisibleIndex;
+         int end = Math.min(this.categories.size(), start + visibleCount);
 
-    public String getSelectedName() {
-        if (selected == null || selected.isBlank()) return "";
-
-        for (QuestData.Category c : categories) {
-            if (c.id.equalsIgnoreCase(selected)) {
-                return c.name;
-            }
-        }
-
-        return "";
-    }
-
-    // select the 1st category in the list
-    public String selectFirstCategory() {
-        if (categories.isEmpty()) {
-            selected = "";
-            pageIndex = 0;
-            return "";
-        }
-
-        selected = categories.get(0).id;
-        ensureSelectedVisible();
-
-        return selected;
-    }
-
-    // call this after the screen has finished rendering
-    // this keeps the tooltip above the rest of the gui
-    public void renderHoverTooltipOnTop(GuiGraphics gg) {
-        if (pendingTooltip == null) return;
-
-        gg.pose().pushPose();
-        gg.pose().translate(0.0F, 0.0F, 500.0F);
-        gg.renderTooltip(mc.font, pendingTooltip, pendingTooltipX, pendingTooltipY);
-        gg.pose().popPose();
-
-        pendingTooltip = null;
-    }
-
-    @Override
-    protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-        if (!visible) return;
-
-        pendingTooltip = null;
-
-        int visibleCount = visibleTabCount();
-        if (visibleCount <= 0) return;
-
-        clampPage();
-
-        int x = tabRenderX();
-        int y = getY();
-
-        // work out which categories are on this page
-        int start = pageIndex * PAGE_SIZE;
-        int end = Math.min(categories.size(), start + visibleCount);
-
-        for (int idx = start; idx < end; idx++) {
-            QuestData.Category c = categories.get(idx);
-
+         for (int idx = start; idx < end; idx++) {
             int i = idx - start;
-            int top = y + i * (cellH + gap);
+            int top = y + i * (this.cellH + this.gap);
+            if (mouseX >= x && mouseX < x + this.cellW && mouseY >= top && mouseY < top + this.cellH) {
+               String id = this.categories.get(idx).id;
+               this.selected = id;
+               if (this.onSelect != null) {
+                  this.onSelect.accept(id);
+               }
 
-            boolean sel = !selected.isBlank() && c.id.equalsIgnoreCase(selected);
-            ResourceLocation tex = sel ? TAB_SELECTED : TAB;
-
-            // selected tabs move 1 pixel to the left
-            int renderX = x + 2 - (sel ? 1 : 0);
-
-            gg.blit(tex, renderX, top, 0, 0, TAB_W, TAB_H, TAB_W, TAB_H);
-
-            // draw the category item inside the tab
-            c.iconItem().ifPresent(it ->
-                    gg.renderItem(new ItemStack(it), renderX + 10, top + 5)
-            );
-
-            boolean hover =
-                    mouseX >= x &&
-                            mouseX < x + cellW &&
-                            mouseY >= top &&
-                            mouseY < top + cellH;
-
-            // save the tooltip so it can be drawn later
-            if (hover) {
-                pendingTooltip = Component.literal(c.name);
-                pendingTooltipX = mouseX;
-                pendingTooltipY = mouseY;
+               return true;
             }
-        }
+         }
 
-        // page buttons go under the last tab
-        renderPageControls(
-                gg,
-                mouseX,
-                mouseY,
-                getX(),
-                y + visibleCount * (cellH + gap)
-        );
-    }
-
-    @Override
-    public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (!visible || !active) return false;
-
-        // only use left click
-        if (button != 0) return false;
-
-        int visibleCount = visibleTabCount();
-        if (visibleCount <= 0) return false;
-
-        clampPage();
-
-        int x = tabRenderX();
-        int y = getY();
-
-        int start = pageIndex * PAGE_SIZE;
-        int end = Math.min(categories.size(), start + visibleCount);
-
-        // check if a category tab was clicked
-        for (int idx = start; idx < end; idx++) {
-            int i = idx - start;
-            int top = y + i * (cellH + gap);
-
-            if (mouseX >= x &&
-                    mouseX < x + cellW &&
-                    mouseY >= top &&
-                    mouseY < top + cellH) {
-
-                String id = categories.get(idx).id;
-                selected = id;
-
-                if (onSelect != null) {
-                    onSelect.accept(id);
-                }
-
-                return true;
-            }
-        }
-
-        // check the page buttons
-        if (categories.size() > PAGE_SIZE) {
-            int controlsY = y + visibleCount * (cellH + gap);
-
-            if (isOverUp(mouseX, mouseY, getX(), controlsY) && pageIndex > 0) {
-                pageIndex--;
-                return true;
+         if (this.categories.size() > 5) {
+            if (this.isOverUp(mouseX, mouseY) && this.firstVisibleIndex > 0) {
+               this.firstVisibleIndex--;
+               return true;
             }
 
-            if (isOverDown(mouseX, mouseY, getX(), controlsY) &&
-                    pageIndex < maxPageIndex()) {
-
-                pageIndex++;
-                return true;
+            if (this.isOverDown(mouseX, mouseY, visibleCount) && this.firstVisibleIndex < this.maxFirstVisibleIndex()) {
+               this.firstVisibleIndex++;
+               return true;
             }
-        }
+         }
 
-        return false;
-    }
+         return false;
+      } else {
+         return false;
+      }
+   }
 
-    @Override
-    public boolean mouseScrolled(
-            double mouseX,
-            double mouseY,
-            double scrollX,
-            double scrollY
-    ) {
-        return false;
-    }
+   public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+      if (this.visible && this.active && this.categories.size() > 5 && scrollY != 0.0 && this.isMouseOver(mouseX, mouseY)) {
+         int previous = this.firstVisibleIndex;
+         this.firstVisibleIndex += scrollY > 0.0 ? -1 : 1;
+         this.clampFirstVisible();
+         return previous != this.firstVisibleIndex;
+      } else {
+         return false;
+      }
+   }
 
-    // always show up to 5 tabs
-    private int visibleTabCount() {
-        return PAGE_SIZE;
-    }
+   public boolean isMouseOver(double mouseX, double mouseY) {
+      int visibleCount = this.visibleTabCount();
+      int left = this.tabRenderX();
+      int top = this.categories.size() > 5 ? this.upControlY() : this.getY();
+      int bottom = this.categories.size() > 5 ? this.downControlY(visibleCount) + 16 : this.getY() + visibleCount * (this.cellH + this.gap);
+      return this.visible && mouseX >= left && mouseX < left + this.cellW && mouseY >= top && mouseY < bottom;
+   }
 
-    // get the last valid page number
-    private int maxPageIndex() {
-        return Math.max(0, (categories.size() - 1) / PAGE_SIZE);
-    }
+   private int visibleTabCount() {
+      return 5;
+   }
 
-    // stop the page number going out of range
-    private void clampPage() {
-        pageIndex = Math.max(0, Math.min(pageIndex, maxPageIndex()));
-    }
+   private int maxFirstVisibleIndex() {
+      return Math.max(0, this.categories.size() - 5);
+   }
 
-    // move to the page that has the selected category
-    private void ensureSelectedVisible() {
-        if (selected == null || selected.isBlank() || categories.isEmpty()) {
-            clampPage();
-            return;
-        }
+   private void clampFirstVisible() {
+      this.firstVisibleIndex = Math.max(0, Math.min(this.firstVisibleIndex, this.maxFirstVisibleIndex()));
+   }
 
-        int selectedIndex = -1;
+   private void ensureSelectedVisible() {
+      if (this.selected != null && !this.selected.isBlank() && !this.categories.isEmpty()) {
+         int selectedIndex = -1;
 
-        for (int i = 0; i < categories.size(); i++) {
-            if (categories.get(i).id.equalsIgnoreCase(selected)) {
-                selectedIndex = i;
-                break;
+         for (int i = 0; i < this.categories.size(); i++) {
+            if (this.categories.get(i).id.equalsIgnoreCase(this.selected)) {
+               selectedIndex = i;
+               break;
             }
-        }
+         }
 
-        if (selectedIndex < 0) {
-            clampPage();
-            return;
-        }
+         if (selectedIndex < 0) {
+            this.clampFirstVisible();
+         } else {
+            if (selectedIndex < this.firstVisibleIndex) {
+               this.firstVisibleIndex = selectedIndex;
+            } else if (selectedIndex >= this.firstVisibleIndex + 5) {
+               this.firstVisibleIndex = selectedIndex - 5 + 1;
+            }
 
-        pageIndex = selectedIndex / PAGE_SIZE;
-        clampPage();
-    }
+            this.clampFirstVisible();
+         }
+      } else {
+         this.clampFirstVisible();
+      }
+   }
 
-    // draw the up and down page buttons
-    private void renderPageControls(
-            GuiGraphics gg,
-            int mouseX,
-            int mouseY,
-            int x,
-            int y
-    ) {
-        if (categories.size() <= PAGE_SIZE) return;
+   private void renderScrollControls(GuiGraphicsExtractor gg, int mouseX, int mouseY, int visibleCount) {
+      if (this.categories.size() > 5) {
+         int iconX = this.controlsIconX();
+         int upY = this.upControlY();
+         int downY = this.downControlY(visibleCount);
+         boolean hoverUp = this.isOverUp(mouseX, mouseY);
+         boolean hoverDown = this.isOverDown(mouseX, mouseY, visibleCount);
+         this.drawScaledIcon(gg, hoverUp ? MOVE_UP_HIGHLIGHTED : MOVE_UP, iconX, upY);
+         this.drawScaledIcon(gg, hoverDown ? MOVE_DOWN_HIGHLIGHTED : MOVE_DOWN, iconX, downY);
+         if (this.hasRedeemableQuestBefore(this.firstVisibleIndex)) {
+            gg.blit(RenderPipelines.GUI_TEXTURED, ATTENTION, iconX + 16 + 1, upY - 1, 0.0F, 0.0F, 4, 11, 4, 11);
+         }
 
-        int controlsY = y + 1;
-        int iconX = controlsIconX();
-        int downY = controlsY + CONTROL_ICON + CONTROL_GAP;
+         if (this.hasRedeemableQuestAfter(this.firstVisibleIndex + visibleCount)) {
+            gg.blit(RenderPipelines.GUI_TEXTURED, ATTENTION, iconX + 16 + 1, downY - 1, 0.0F, 0.0F, 4, 11, 4, 11);
+         }
 
-        boolean hoverUp = isOverUp(mouseX, mouseY, x, y);
-        boolean hoverDown = isOverDown(mouseX, mouseY, x, y);
+         if (hoverUp && this.firstVisibleIndex > 0) {
+            this.pendingTooltip = Component.translatable("ui.boundless.pagination.previous");
+            this.pendingTooltipX = mouseX;
+            this.pendingTooltipY = mouseY;
+         } else if (hoverDown && this.firstVisibleIndex < this.maxFirstVisibleIndex()) {
+            this.pendingTooltip = Component.translatable("ui.boundless.pagination.next");
+            this.pendingTooltipX = mouseX;
+            this.pendingTooltipY = mouseY;
+         }
+      }
+   }
 
-        // use highlighted textures while hovering
-        drawScaledIcon(
-                gg,
-                hoverUp ? MOVE_UP_HIGHLIGHTED : MOVE_UP,
-                iconX,
-                controlsY
-        );
+   private boolean isOverUp(double mouseX, double mouseY) {
+      int iconX = this.controlsIconX();
+      int controlsY = this.upControlY();
+      return mouseX >= iconX && mouseX < iconX + 16 && mouseY >= controlsY && mouseY < controlsY + 16;
+   }
 
-        drawScaledIcon(
-                gg,
-                hoverDown ? MOVE_DOWN_HIGHLIGHTED : MOVE_DOWN,
-                iconX,
-                downY
-        );
+   private boolean isOverDown(double mouseX, double mouseY, int visibleCount) {
+      int iconX = this.controlsIconX();
+      int downY = this.downControlY(visibleCount);
+      return mouseX >= iconX && mouseX < iconX + 16 && mouseY >= downY && mouseY < downY + 16;
+   }
 
-        // page number like 1/3
-        String text = (pageIndex + 1) + "/" + (maxPageIndex() + 1);
+   private int controlsIconX() {
+      return this.tabRenderX() + (this.cellW - 16) / 2 + 3;
+   }
 
-        int textX =
-                iconX +
-                        (CONTROL_ICON / 2) -
-                        (int) ((mc.font.width(text) * 0.8f) / 2f);
+   private int upControlY() {
+      return this.getY() - 16 - 3;
+   }
 
-        int textY = downY + CONTROL_ICON + 2;
+   private int downControlY(int visibleCount) {
+      return this.getY() + visibleCount * (this.cellH + this.gap) + 1;
+   }
 
-        drawScaledString(gg, text, 0.8f, textX, textY, 0xFFFFFFFF);
+   private boolean hasRedeemableQuestBefore(int endExclusive) {
+      for (int index = 0; index < Math.min(endExclusive, this.categories.size()); index++) {
+         if (this.hasRedeemableQuest(this.categories.get(index))) {
+            return true;
+         }
+      }
 
-        // show page button tooltips when the button can be used
-        if (hoverUp && pageIndex > 0) {
-            pendingTooltip =
-                    Component.translatable("ui.boundless.pagination.previous");
+      return false;
+   }
 
-            pendingTooltipX = mouseX;
-            pendingTooltipY = mouseY;
-        } else if (hoverDown && pageIndex < maxPageIndex()) {
-            pendingTooltip =
-                    Component.translatable("ui.boundless.pagination.next");
+   private boolean hasRedeemableQuestAfter(int startInclusive) {
+      for (int index = Math.max(0, startInclusive); index < this.categories.size(); index++) {
+         if (this.hasRedeemableQuest(this.categories.get(index))) {
+            return true;
+         }
+      }
 
-            pendingTooltipX = mouseX;
-            pendingTooltipY = mouseY;
-        }
-    }
+      return false;
+   }
 
-    // check if the mouse is over the up button
-    private boolean isOverUp(double mouseX, double mouseY, int x, int y) {
-        int controlsY = y + 1;
-        int iconX = controlsIconX();
+   private boolean hasRedeemableQuest(QuestData.Category category) {
+      if (category != null && this.mc.player != null) {
+         for (QuestData.Quest quest : QuestData.all()) {
+            if (quest != null && category.id.equalsIgnoreCase(quest.category)) {
+               QuestTracker.Status status = QuestTracker.getStatus(quest, this.mc.player);
+               if (status != QuestTracker.Status.REDEEMED
+                  && status != QuestTracker.Status.REJECTED
+                  && QuestTracker.dependenciesMet(quest, this.mc.player)
+                  && (QuestTracker.isReady(quest, this.mc.player) || QuestTracker.canAcknowledge(quest, this.mc.player))) {
+                  return true;
+               }
+            }
+         }
 
-        return mouseX >= iconX &&
-                mouseX < iconX + CONTROL_ICON &&
-                mouseY >= controlsY &&
-                mouseY < controlsY + CONTROL_ICON;
-    }
+         return false;
+      } else {
+         return false;
+      }
+   }
 
-    // check if the mouse is over the down button
-    private boolean isOverDown(double mouseX, double mouseY, int x, int y) {
-        int controlsY = y + 1;
-        int iconX = controlsIconX();
-        int downY = controlsY + CONTROL_ICON + CONTROL_GAP;
+   private void drawScaledIcon(GuiGraphicsExtractor gg, Identifier tex, int x, int y) {
+      gg.pose().pushMatrix();
+      gg.pose().translate(x, y);
+      gg.pose().scale(1.0F, 1.0F);
+      gg.blit(RenderPipelines.GUI_TEXTURED, tex, 0, 0, 0.0F, 0.0F, 16, 16, 16, 16);
+      gg.pose().popMatrix();
+   }
 
-        return mouseX >= iconX &&
-                mouseX < iconX + CONTROL_ICON &&
-                mouseY >= downY &&
-                mouseY < downY + CONTROL_ICON;
-    }
-
-    // center the page buttons under the tabs
-    private int controlsIconX() {
-        return tabRenderX() +
-                (cellW - CONTROL_ICON) / 2 +
-                CONTROL_X_SHIFT;
-    }
-
-    // draw smaller text using the pose scale
-    private void drawScaledString(
-            GuiGraphics gg,
-            String text,
-            float scale,
-            int x,
-            int y,
-            int color
-    ) {
-        if (text == null || text.isEmpty()) return;
-
-        gg.pose().pushPose();
-        gg.pose().scale(scale, scale, 1f);
-
-        float inv = 1f / scale;
-
-        gg.drawString(
-                mc.font,
-                text,
-                (int) (x * inv),
-                (int) (y * inv),
-                color,
-                false
-        );
-
-        gg.pose().popPose();
-    }
-
-    // draw an icon using the set scale
-    private void drawScaledIcon(
-            GuiGraphics gg,
-            ResourceLocation tex,
-            int x,
-            int y
-    ) {
-        gg.pose().pushPose();
-        gg.pose().translate(x, y, 0.0F);
-        gg.pose().scale(CONTROL_ICON_SCALE, CONTROL_ICON_SCALE, 1.0F);
-
-        gg.blit(
-                tex,
-                0,
-                0,
-                0,
-                0,
-                CONTROL_ICON_BASE,
-                CONTROL_ICON_BASE,
-                CONTROL_ICON_BASE,
-                CONTROL_ICON_BASE
-        );
-
-        gg.pose().popPose();
-    }
-
-    @Override
-    protected void updateWidgetNarration(NarrationElementOutput narration) {
-    }
+   protected void updateWidgetNarration(NarrationElementOutput narration) {
+   }
 }

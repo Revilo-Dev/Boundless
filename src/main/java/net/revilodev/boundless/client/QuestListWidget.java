@@ -1,686 +1,791 @@
 package net.revilodev.boundless.client;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.gui.components.AbstractWidget;
-import net.minecraft.client.gui.narration.NarrationElementOutput;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.Mth;
-import net.minecraft.world.item.ItemStack;
-import net.neoforged.api.distmarker.Dist;
-import net.neoforged.api.distmarker.OnlyIn;
-import net.revilodev.boundless.Config;
-import net.revilodev.boundless.quest.QuestData;
-import net.revilodev.boundless.quest.QuestTracker;
-
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.Map.Entry;
 import java.util.function.Consumer;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.narration.NarrationElementOutput;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.ItemStack;
+import net.revilodev.boundless.Config;
+import net.revilodev.boundless.client.editor.QuestEditorCustomIcons;
+import net.revilodev.boundless.client.editor.QuestEditorEmojis;
+import net.revilodev.boundless.client.editor.QuestEditorItemIcons;
+import net.revilodev.boundless.quest.QuestData;
+import net.revilodev.boundless.quest.QuestTracker;
 
-@OnlyIn(Dist.CLIENT)
 public final class QuestListWidget extends AbstractWidget {
+   private static final Identifier ROW_TEX = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget.png");
+   private static final Identifier ROW_TEX_DISABLED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_disabled.png");
+   private static final Identifier ROW_TEX_REDEEMABLE = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_redeemable.png");
+   private static final Identifier ROW_TEX_COMPLETED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_completed.png");
+   private static final Identifier ROW_TEX_DISCARDED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_discarded.png");
+   private static final Map<Identifier, Boolean> TEXTURE_EXISTS_CACHE = new HashMap<>();
+   private static final Map<String, Boolean> SUBCATEGORY_OPEN_STATES = new HashMap<>();
+   private final Minecraft mc = Minecraft.getInstance();
+   private final List<QuestData.Quest> quests = new ArrayList<>();
+   private final Consumer<QuestData.Quest> onClick;
+   private float scrollY = 0.0F;
+   private final int rowH = 27;
+   private final int pad = 1;
+   private final int subHeaderH = 12;
+   private String category = "all";
+   private String background = "";
+   private float backgroundTileScale = 0.5F;
+   private boolean backgroundDarkening;
+   private float backgroundDarkeningOpacity = 0.45F;
+   private int backgroundX;
+   private int backgroundY;
+   private int backgroundWidth;
+   private int backgroundHeight;
+   private boolean customBackgroundBounds;
+   private boolean bypassFilters = false;
+   private List<QuestListWidget.RowEntry> cachedRows = List.of();
+   private int cachedContentHeight = 0;
+   private long cachedTick = Long.MIN_VALUE;
+   private String cachedCategory = null;
+   private boolean cachedBypassFilters = false;
+   private boolean cachedAllowCompleted = false;
+   private boolean cachedAllowRejected = false;
+   private boolean cachedAllowLocked = true;
+   private final Map<String, QuestListWidget.QuestRenderState> cachedQuestStates = new HashMap<>();
+   private long cachedQuestStateTick = Long.MIN_VALUE;
+   private String searchQuery = "";
+   private int topInset = 0;
+   private boolean useConfigScaling = true;
+   private boolean alwaysShowIcons;
 
-    // quest row textures for each quest state
-    private static final ResourceLocation ROW_TEX =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget.png");
-    private static final ResourceLocation ROW_TEX_DISABLED =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_disabled.png");
-    private static final ResourceLocation ROW_TEX_REDEEMABLE =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_redeemable.png");
-    private static final ResourceLocation ROW_TEX_COMPLETED =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_completed.png");
-    private static final ResourceLocation ROW_TEX_DISCARDED =
-            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_discarded.png");
-    private static final Map<ResourceLocation, Boolean> TEXTURE_EXISTS_CACHE = new HashMap<>();
+   public QuestListWidget(int x, int y, int w, int h, Consumer<QuestData.Quest> onClick) {
+      super(x, y, w, h, Component.empty());
+      this.onClick = onClick;
+   }
 
-    private final Minecraft mc = Minecraft.getInstance();
-    private final List<QuestData.Quest> quests = new ArrayList<>();
-    private final Consumer<QuestData.Quest> onClick;
-    private final Map<String, Boolean> subOpen = new HashMap<>();
+   public void setQuests(Iterable<QuestData.Quest> qs) {
+      this.quests.clear();
 
-    // scrolling and row sizing
-    private float scrollY = 0;
-    private final int rowH = 27;
-    private final int pad = 1;
-    private final int subHeaderH = 12;
+      for (QuestData.Quest q : qs) {
+         this.quests.add(q);
+      }
 
-    // cached visible rows
-    private String category = "all";
-    private boolean bypassFilters = false;
-    private List<RowEntry> cachedRows = List.of();
-    private int cachedContentHeight = 0;
-    private long cachedTick = Long.MIN_VALUE;
-    private String cachedCategory = null;
-    private boolean cachedBypassFilters = false;
-    private boolean cachedAllowCompleted = false;
-    private boolean cachedAllowRejected = false;
-    private boolean cachedAllowLocked = true;
-    private String searchQuery = "";
-    private int topInset = 0;
-    private boolean useConfigScaling = true;
+      this.quests.sort(Comparator.comparing(QuestData.Quest::sourceSortKey));
+      this.scrollY = 0.0F;
+      this.invalidateRowsCache();
+   }
 
-    public QuestListWidget(int x, int y, int w, int h, Consumer<QuestData.Quest> onClick) {
-        super(x, y, w, h, Component.empty());
-        this.onClick = onClick;
-    }
+   public void beginQuestLoad() {
+      this.quests.clear();
+      this.scrollY = 0.0F;
+      this.invalidateRowsCache();
+   }
 
-    // replace the quest source with the current sorted list
-    public void setQuests(Iterable<QuestData.Quest> qs) {
-        quests.clear();
-        for (QuestData.Quest q : qs) quests.add(q);
-        quests.sort(Comparator.comparing(QuestData.Quest::sourceSortKey));
-        scrollY = 0;
-        invalidateRowsCache();
-    }
+   public void appendQuests(List<QuestData.Quest> loadedQuests) {
+      if (loadedQuests != null && !loadedQuests.isEmpty()) {
+         this.quests.addAll(loadedQuests);
+         this.invalidateRowsCache();
+      }
+   }
 
-    // filter the list to one category or all
-    public void setCategory(String cat) {
-        category = cat == null ? "all" : cat;
-        scrollY = 0;
-        invalidateRowsCache();
-    }
+   public void setCategory(String cat) {
+      this.category = cat == null ? "all" : cat;
+      QuestData.Category categoryData = QuestData.categoryById(this.category).orElse(null);
+      this.background = categoryData == null ? "" : categoryData.background;
+      this.backgroundTileScale = categoryData == null ? 0.5F : categoryData.backgroundTileScale;
+      this.backgroundDarkening = categoryData != null && categoryData.backgroundDarkening;
+      this.backgroundDarkeningOpacity = categoryData == null ? 0.45F : categoryData.backgroundDarkeningOpacity;
+      this.scrollY = 0.0F;
+      this.invalidateRowsCache();
+   }
 
-    // bypass category and visibility filters
-    public void setBypassFilters(boolean bypass) {
-        this.bypassFilters = bypass;
-        invalidateRowsCache();
-    }
+   public void setBypassFilters(boolean bypass) {
+      this.bypassFilters = bypass;
+      this.invalidateRowsCache();
+   }
 
-    // sync list bounds with the parent panel
-    public void setBounds(int x, int y, int w, int h) {
-        this.setX(x);
-        this.setY(y);
-        this.width = w;
-        this.height = h;
-    }
+   public void setBounds(int x, int y, int w, int h) {
+      this.setX(x);
+      this.setY(y);
+      this.width = w;
+      this.height = h;
+   }
 
-    // apply the live quest search text
-    public void setSearchQuery(String searchQuery) {
-        String next = searchQuery == null ? "" : searchQuery.trim().toLowerCase(java.util.Locale.ROOT);
-        if (Objects.equals(this.searchQuery, next)) return;
-        this.searchQuery = next;
-        scrollY = 0;
-        invalidateRowsCache();
-    }
+   public void setBackgroundBounds(int x, int y, int width, int height) {
+      this.backgroundX = x;
+      this.backgroundY = y;
+      this.backgroundWidth = width;
+      this.backgroundHeight = height;
+      this.customBackgroundBounds = true;
+   }
 
-    // reserve space for the search box above the list
-    public void setTopInset(int topInset) {
-        this.topInset = Math.max(0, topInset);
-    }
+   public void setSearchQuery(String searchQuery) {
+      String next = searchQuery == null ? "" : searchQuery.trim().toLowerCase(Locale.ROOT);
+      if (!Objects.equals(this.searchQuery, next)) {
+         this.searchQuery = next;
+         this.scrollY = 0.0F;
+         this.invalidateRowsCache();
+      }
+   }
 
-    // disable config scaling for reused list variants
-    public void setUseConfigScaling(boolean useConfigScaling) {
-        this.useConfigScaling = useConfigScaling;
-    }
+   public void setTopInset(int topInset) {
+      this.topInset = Math.max(0, topInset);
+   }
 
-    private float configuredTextScale() {
-        return useConfigScaling ? Config.questTextScale() : 1.0f;
-    }
+   public void setUseConfigScaling(boolean useConfigScaling) {
+      this.useConfigScaling = useConfigScaling;
+   }
 
-    private float configuredIconScale() {
-        return useConfigScaling ? Config.questIconScale() : 1.0f;
-    }
+   public void setAlwaysShowIcons(boolean alwaysShowIcons) {
+      this.alwaysShowIcons = alwaysShowIcons;
+   }
 
-    private int configuredWidgetTextColor() {
-        return useConfigScaling ? Config.questWidgetTextColor() : 0xFFFFFF;
-    }
+   private float configuredTextScale() {
+      return this.useConfigScaling ? Config.questTextScale() : 1.0F;
+   }
 
-    // row model for headers and quests
-    private static final class RowEntry {
-        final QuestData.SubCategory subCategory;
-        final QuestData.Quest quest;
+   private float configuredIconScale() {
+      return this.useConfigScaling ? Config.questIconScale() : 1.0F;
+   }
 
-        RowEntry(QuestData.SubCategory subCategory) {
-            this.subCategory = subCategory;
-            this.quest = null;
-        }
+   private int configuredWidgetTextColor() {
+      return this.useConfigScaling ? Config.questWidgetTextColor() : 16777215;
+   }
 
-        RowEntry(QuestData.Quest quest) {
-            this.quest = quest;
-            this.subCategory = null;
-        }
+   private String subKey(String cat, String subId) {
+      String c = cat == null ? "" : cat;
+      String s = subId == null ? "" : subId;
+      return c + "::" + s;
+   }
 
-        boolean isHeader() {
-            return subCategory != null;
-        }
-    }
+   private boolean isSubOpen(QuestData.SubCategory sc) {
+      if (sc == null) {
+         return true;
+      }
 
-    // build a stable key for sub category open state
-    private String subKey(String cat, String subId) {
-        String c = cat == null ? "" : cat;
-        String s = subId == null ? "" : subId;
-        return c + "::" + s;
-    }
+      String key = this.subKey(sc.category, sc.id);
+      return SUBCATEGORY_OPEN_STATES.getOrDefault(key, sc.defaultOpen);
+   }
 
-    // remember whether a sub category is expanded
-    private boolean isSubOpen(QuestData.SubCategory sc) {
-        if (sc == null) return true;
-        String key = subKey(sc.category, sc.id);
-        return subOpen.getOrDefault(key, sc.defaultOpen);
-    }
+   private void toggleSubOpen(QuestData.SubCategory sc) {
+      if (sc != null) {
+         String key = this.subKey(sc.category, sc.id);
+         boolean next = !this.isSubOpen(sc);
+         SUBCATEGORY_OPEN_STATES.put(key, next);
+         this.invalidateRowsCache();
+      }
+   }
 
-    // collapse or expand one sub category group
-    private void toggleSubOpen(QuestData.SubCategory sc) {
-        if (sc == null) return;
-        String key = subKey(sc.category, sc.id);
-        boolean next = !isSubOpen(sc);
-        subOpen.put(key, next);
-        invalidateRowsCache();
-    }
+   private String prettifyId(String raw) {
+      if (raw != null && !raw.isBlank()) {
+         String clean = raw.replace('_', ' ').replace('-', ' ').trim();
+         String[] parts = clean.split("\\s+");
+         StringBuilder out = new StringBuilder();
 
-    // turn raw ids into readable labels
-    private String prettifyId(String raw) {
-        if (raw == null || raw.isBlank()) return "";
-        String clean = raw.replace('_', ' ').replace('-', ' ').trim();
-        String[] parts = clean.split("\\s+");
-        StringBuilder out = new StringBuilder();
-        for (String part : parts) {
-            if (part.isEmpty()) continue;
-            if (out.length() > 0) out.append(' ');
-            out.append(Character.toUpperCase(part.charAt(0)));
-            if (part.length() > 1) out.append(part.substring(1));
-        }
-        return out.toString();
-    }
+         for (String part : parts) {
+            if (!part.isEmpty()) {
+               if (out.length() > 0) {
+                  out.append(' ');
+               }
 
-    // draw scaled text without changing callers
-    private void drawScaledString(GuiGraphics gg, String text, float scale, int x, int y, int color) {
-        if (text == null || text.isEmpty()) return;
-        gg.pose().pushPose();
-        gg.pose().scale(scale, scale, 1f);
-        float inv = 1f / scale;
-        gg.drawString(mc.font, text, Mth.floor(x * inv), Mth.floor(y * inv), color, false);
-        gg.pose().popPose();
-    }
+               out.append(Character.toUpperCase(part.charAt(0)));
+               if (part.length() > 1) {
+                  out.append(part.substring(1));
+               }
+            }
+         }
 
-    // check whether the selected category is unlocked
-    private boolean categoryUnlocked(String catId) {
-        var c = QuestData.categoryById(catId).orElse(null);
-        if (mc.player == null) return true;
-        return QuestData.isCategoryUnlocked(c, mc.player);
-    }
+         return out.toString();
+      } else {
+         return "";
+      }
+   }
 
-    // decide if a quest belongs in the all tab
-    private boolean includeInAll(QuestData.Quest q) {
-        if (mc.player == null) return true;
-        return QuestData.includeQuestInAll(q, mc.player);
-    }
+   private void drawScaledString(GuiGraphicsExtractor gg, String text, float scale, int x, int y, int color) {
+      if (text != null && !text.isEmpty()) {
+         gg.pose().pushMatrix();
+         gg.pose().scale(scale, scale);
+         float inv = 1.0F / scale;
+         gg.text(this.mc.font, text, Mth.floor(x * inv), Mth.floor(y * inv), QuestTextFormatting.opaque(color), false);
+         gg.pose().popMatrix();
+      }
+   }
 
-    // filter quests by the active category
-    private boolean matchesCategory(QuestData.Quest q) {
-        if (bypassFilters) return true;
-        if (Config.isCategoryDisabled(q.category)) return false;
-        if ("all".equalsIgnoreCase(category)) return includeInAll(q);
-        if (!q.category.equalsIgnoreCase(category)) return false;
-        return categoryUnlocked(q.category);
-    }
+   private boolean categoryUnlocked(String catId) {
+      QuestData.Category c = QuestData.categoryById(catId).orElse(null);
+      return this.mc.player == null ? true : QuestData.isCategoryUnlocked(c, this.mc.player);
+   }
 
-    // hide quests that should not appear yet
-    private boolean isActuallyVisible(QuestData.Quest q) {
-        if (bypassFilters) return true;
-        if (mc.player == null) return true;
-        QuestTracker.Status st = QuestTracker.getStatus(q, mc.player);
-        if (st == QuestTracker.Status.INCOMPLETE) {
-            return QuestTracker.isVisible(q, mc.player);
-        }
-        return true;
-    }
+   private boolean includeInAll(QuestData.Quest q) {
+      return this.mc.player == null ? true : QuestData.includeQuestInAll(q, this.mc.player);
+   }
 
-    // apply redeemed rejected and locked filters
-    private boolean passesFilters(QuestData.Quest q) {
-        if (bypassFilters) return true;
-        if (mc.player == null) return true;
+   private boolean matchesCategory(QuestData.Quest q) {
+      if (this.bypassFilters) {
+         return true;
+      } else if (Config.isCategoryDisabled(q.category)) {
+         return false;
+      } else if ("all".equalsIgnoreCase(this.category)) {
+         return this.includeInAll(q);
+      } else {
+         return !q.category.equalsIgnoreCase(this.category) ? false : this.categoryUnlocked(q.category);
+      }
+   }
 
-        QuestTracker.Status st = QuestTracker.getStatus(q, mc.player);
-        boolean deps = QuestTracker.dependenciesMet(q, mc.player);
+   private boolean isActuallyVisible(QuestData.Quest q) {
+      if (this.bypassFilters) {
+         return true;
+      }
 
-        if (!QuestFilterBar.allowCompleted() && st == QuestTracker.Status.REDEEMED) {
+      if (this.mc.player == null) {
+         return true;
+      }
+
+      QuestListWidget.QuestRenderState state = this.questState(q);
+      return state.status != QuestTracker.Status.INCOMPLETE ? true : !q.hiddenUnderDependency || q.dependencies.isEmpty() || state.dependenciesMet;
+   }
+
+   private boolean passesFilters(QuestData.Quest q) {
+      if (this.bypassFilters) {
+         return true;
+      } else if (this.mc.player == null) {
+         return true;
+      } else {
+         QuestListWidget.QuestRenderState state = this.questState(q);
+         if (!QuestFilterBar.allowCompleted() && state.status == QuestTracker.Status.REDEEMED) {
             return false;
-        }
+         } else {
+            return !QuestFilterBar.allowRejected() && state.status == QuestTracker.Status.REJECTED
+               ? false
+               : QuestFilterBar.allowLocked() || state.dependenciesMet;
+         }
+      }
+   }
 
-        if (!QuestFilterBar.allowRejected() && st == QuestTracker.Status.REJECTED) {
-            return false;
-        }
+   private boolean matchesSearch(QuestData.Quest q) {
+      if (q == null) {
+         return false;
+      } else {
+         return this.searchQuery != null && !this.searchQuery.isBlank() ? q.name != null && q.name.toLowerCase(Locale.ROOT).contains(this.searchQuery) : true;
+      }
+   }
 
-        if (!QuestFilterBar.allowLocked() && !deps) {
-            return false;
-        }
+   private List<QuestListWidget.RowEntry> buildRows() {
+      List<QuestListWidget.RowEntry> rows = new ArrayList<>();
+      if (this.mc.player == null) {
+         return rows;
+      }
 
-        return true;
-    }
+      List<QuestData.Quest> ungrouped = new ArrayList<>();
+      Map<String, List<QuestData.Quest>> grouped = new HashMap<>();
 
-    // match quests against the current search text
-    private boolean matchesSearch(QuestData.Quest q) {
-        if (q == null) return false;
-        if (searchQuery == null || searchQuery.isBlank()) return true;
-        return q.name != null && q.name.toLowerCase(java.util.Locale.ROOT).contains(searchQuery);
-    }
-
-    // build the visible list rows from quests and sub categories
-    private List<RowEntry> buildRows() {
-        List<RowEntry> rows = new ArrayList<>();
-        if (mc.player == null) return rows;
-
-        List<QuestData.Quest> ungrouped = new ArrayList<>();
-        Map<String, List<QuestData.Quest>> grouped = new HashMap<>();
-
-        for (QuestData.Quest q : quests) {
-            if (!matchesCategory(q)) continue;
-            if (!isActuallyVisible(q)) continue;
-            if (!passesFilters(q)) continue;
-            if (!matchesSearch(q)) continue;
-
-            if (q.subCategory == null || q.subCategory.isBlank()) {
-                ungrouped.add(q);
+      for (QuestData.Quest q : this.quests) {
+         if (this.matchesCategory(q) && this.isActuallyVisible(q) && this.passesFilters(q) && this.matchesSearch(q)) {
+            if (q.subCategory != null && !q.subCategory.isBlank()) {
+               String key = this.subKey(q.category, q.subCategory);
+               grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(q);
             } else {
-                String key = subKey(q.category, q.subCategory);
-                grouped.computeIfAbsent(key, k -> new ArrayList<>()).add(q);
+               ungrouped.add(q);
             }
-        }
+         }
+      }
 
-        for (QuestData.Quest q : ungrouped) {
-            rows.add(new RowEntry(q));
-        }
+      for (QuestData.Quest q : ungrouped) {
+         rows.add(new QuestListWidget.RowEntry(q));
+      }
 
-        Set<String> seen = new HashSet<>();
-        List<QuestData.SubCategory> subCats = "all".equalsIgnoreCase(category)
-                ? QuestData.subCategoriesAllOrdered()
-                : QuestData.subCategoriesForCategory(category);
+      Set<String> seen = new HashSet<>();
 
-        for (QuestData.SubCategory sc : subCats) {
-            String key = subKey(sc.category, sc.id);
-            List<QuestData.Quest> qs = grouped.get(key);
-            if (qs == null || qs.isEmpty()) continue;
-
-            rows.add(new RowEntry(sc));
-            if (isSubOpen(sc)) {
-                for (QuestData.Quest q : qs) rows.add(new RowEntry(q));
+      for (QuestData.SubCategory sc : "all".equalsIgnoreCase(this.category)
+         ? QuestData.subCategoriesAllOrdered()
+         : QuestData.subCategoriesForCategory(this.category)) {
+         String key = this.subKey(sc.category, sc.id);
+         List<QuestData.Quest> qs = grouped.get(key);
+         if (qs != null && !qs.isEmpty()) {
+            rows.add(new QuestListWidget.RowEntry(sc));
+            if (this.isSubOpen(sc)) {
+               for (QuestData.Quest q : qs) {
+                  rows.add(new QuestListWidget.RowEntry(q));
+               }
             }
+
             seen.add(key);
-        }
+         }
+      }
 
-        for (var entry : grouped.entrySet()) {
-            if (seen.contains(entry.getKey())) continue;
+      for (Entry<String, List<QuestData.Quest>> entry : grouped.entrySet()) {
+         if (!seen.contains(entry.getKey())) {
             List<QuestData.Quest> qs = entry.getValue();
-            if (qs == null || qs.isEmpty()) continue;
-
-            QuestData.Quest first = qs.get(0);
-            QuestData.SubCategory sc = new QuestData.SubCategory(
-                    first.subCategory,
-                    first.category,
-                    first.icon,
-                    prettifyId(first.subCategory),
-                    0,
-                    true,
-                    List.of(),
-                    ""
-            );
-
-            rows.add(new RowEntry(sc));
-            if (isSubOpen(sc)) {
-                for (QuestData.Quest q : qs) rows.add(new RowEntry(q));
+            if (qs != null && !qs.isEmpty()) {
+               QuestData.Quest first = qs.get(0);
+               QuestData.SubCategory sc = new QuestData.SubCategory(
+                  first.subCategory, first.category, first.icon, this.prettifyId(first.subCategory), 0, true, List.of(), ""
+               );
+               rows.add(new QuestListWidget.RowEntry(sc));
+               if (this.isSubOpen(sc)) {
+                  for (QuestData.Quest q : qs) {
+                     rows.add(new QuestListWidget.RowEntry(q));
+                  }
+               }
             }
-        }
+         }
+      }
 
-        return rows;
-    }
+      return rows;
+   }
 
-    // drop cached rows when visible state changes
-    private void invalidateRowsCache() {
-        cachedRows = List.of();
-        cachedContentHeight = 0;
-        cachedTick = Long.MIN_VALUE;
-    }
+   private void invalidateRowsCache() {
+      this.cachedRows = List.of();
+      this.cachedContentHeight = 0;
+      this.cachedTick = Long.MIN_VALUE;
+      this.cachedQuestStates.clear();
+      this.cachedQuestStateTick = Long.MIN_VALUE;
+   }
 
-    // rebuild rows only when list state changes
-    private List<RowEntry> rowsForCurrentState() {
-        if (mc.player == null) return List.of();
+   private QuestListWidget.QuestRenderState questState(QuestData.Quest quest) {
+      long tick = this.mc.level == null ? Long.MIN_VALUE : this.mc.level.getGameTime();
+      if (this.cachedQuestStateTick != tick) {
+         this.cachedQuestStates.clear();
+         this.cachedQuestStateTick = tick;
+      }
 
-        long tick = mc.level != null ? mc.level.getGameTime() : Long.MIN_VALUE;
-        boolean allowCompleted = QuestFilterBar.allowCompleted();
-        boolean allowRejected = QuestFilterBar.allowRejected();
-        boolean allowLocked = QuestFilterBar.allowLocked();
+      return this.cachedQuestStates
+         .computeIfAbsent(
+            quest.id,
+            ignored -> new QuestListWidget.QuestRenderState(QuestTracker.getStatus(quest, this.mc.player), QuestTracker.dependenciesMet(quest, this.mc.player))
+         );
+   }
 
-        boolean stale = cachedTick != tick
-                || !Objects.equals(cachedCategory, category)
-                || cachedBypassFilters != bypassFilters
-                || cachedAllowCompleted != allowCompleted
-                || cachedAllowRejected != allowRejected
-                || cachedAllowLocked != allowLocked;
+   private boolean isReady(QuestData.Quest quest, QuestListWidget.QuestRenderState state) {
+      if (!state.dependenciesMet) {
+         return false;
+      }
 
-        if (stale) {
-            cachedRows = buildRows();
-            cachedContentHeight = contentHeight(cachedRows);
-            cachedTick = tick;
-            cachedCategory = category;
-            cachedBypassFilters = bypassFilters;
-            cachedAllowCompleted = allowCompleted;
-            cachedAllowRejected = allowRejected;
-            cachedAllowLocked = allowLocked;
-        }
+      if (state.ready == null) {
+         state.ready = QuestTracker.isReady(quest, this.mc.player);
+      }
 
-        return cachedRows;
-    }
+      return state.ready;
+   }
 
-    // pick the rendered height for each row type
-    private int rowHeight(RowEntry row) {
-        if (row == null) return 0;
-        return (row.isHeader() ? subHeaderH : rowH) + pad;
-    }
+   private List<QuestListWidget.RowEntry> rowsForCurrentState() {
+      if (this.mc.player == null) {
+         return List.of();
+      }
 
-    // measure total scrollable list height
-    private int contentHeight(List<RowEntry> rows) {
-        int total = 0;
-        for (RowEntry row : rows) {
-            total += rowHeight(row);
-        }
-        return total;
-    }
+      long tick = this.mc.level != null ? this.mc.level.getGameTime() : Long.MIN_VALUE;
+      boolean allowCompleted = QuestFilterBar.allowCompleted();
+      boolean allowRejected = QuestFilterBar.allowRejected();
+      boolean allowLocked = QuestFilterBar.allowLocked();
+      boolean stale = this.cachedTick != tick
+         || !Objects.equals(this.cachedCategory, this.category)
+         || this.cachedBypassFilters != this.bypassFilters
+         || this.cachedAllowCompleted != allowCompleted
+         || this.cachedAllowRejected != allowRejected
+         || this.cachedAllowLocked != allowLocked;
+      if (stale) {
+         this.cachedRows = this.buildRows();
+         this.cachedContentHeight = this.contentHeight(this.cachedRows);
+         this.cachedTick = tick;
+         this.cachedCategory = this.category;
+         this.cachedBypassFilters = this.bypassFilters;
+         this.cachedAllowCompleted = allowCompleted;
+         this.cachedAllowRejected = allowRejected;
+         this.cachedAllowLocked = allowLocked;
+      }
 
-    private int contentHeight() {
-        rowsForCurrentState();
-        return cachedContentHeight;
-    }
+      return this.cachedRows;
+   }
 
-    // render the current quest rows inside the scissor area
-    @Override
-    protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float pt) {
-        if (!visible || mc.player == null) return;
+   private int rowHeight(QuestListWidget.RowEntry row) {
+      return row == null ? 0 : (row.isHeader() ? 12 : 27) + 1;
+   }
 
-        RenderSystem.enableBlend();
-        int contentTop = getY() + topInset;
-        int viewportHeight = Math.max(0, height - topInset);
-        gg.enableScissor(getX(), contentTop, getX() + width, contentTop + viewportHeight);
+   private int contentHeight(List<QuestListWidget.RowEntry> rows) {
+      int total = 0;
 
-        int yOff = contentTop - Mth.floor(scrollY);
-        int yCursor = yOff;
+      for (QuestListWidget.RowEntry row : rows) {
+         total += this.rowHeight(row);
+      }
 
-        List<RowEntry> rows = rowsForCurrentState();
-        boolean hideIcons = Config.hideQuestWidgetIcons();
-        int widgetTextColor = configuredWidgetTextColor();
-        for (RowEntry row : rows) {
-            int h = row.isHeader() ? subHeaderH : rowH;
+      return total;
+   }
+
+   private int contentHeight() {
+      this.rowsForCurrentState();
+      return this.cachedContentHeight;
+   }
+
+   protected void extractWidgetRenderState(GuiGraphicsExtractor gg, int mouseX, int mouseY, float pt) {
+      if (this.visible && this.mc.player != null) {
+         QuestCategoryBackgroundRenderer.render(
+            gg,
+            this.background,
+            this.backgroundDarkening,
+            this.backgroundDarkeningOpacity,
+            this.backgroundTileScale,
+            this.customBackgroundBounds ? this.backgroundX : this.getX(),
+            this.customBackgroundBounds ? this.backgroundY : this.getY(),
+            this.customBackgroundBounds ? this.backgroundWidth : this.width,
+            this.customBackgroundBounds ? this.backgroundHeight : this.height
+         );
+         int contentTop = this.getY() + this.topInset;
+         int viewportHeight = Math.max(0, this.height - this.topInset);
+         gg.enableScissor(this.getX(), contentTop, this.getX() + this.width, contentTop + viewportHeight);
+         int yOff = contentTop - Mth.floor(this.scrollY);
+         int yCursor = yOff;
+         List<QuestListWidget.RowEntry> rows = this.rowsForCurrentState();
+         List<QuestListWidget.HeaderRender> visibleHeaders = new ArrayList<>();
+         boolean hideIcons = !this.alwaysShowIcons && Config.hideQuestWidgetIcons();
+         int widgetTextColor = this.configuredWidgetTextColor();
+
+         for (QuestListWidget.RowEntry row : rows) {
+            int h = row.isHeader() ? 12 : 27;
             int top = yCursor;
+            if (top > contentTop + viewportHeight) {
+               break;
+            }
 
-            if (top > contentTop + viewportHeight) break;
             if (top + h < contentTop) {
-                yCursor += rowHeight(row);
-                continue;
-            }
-
-            if (row.isHeader()) {
-                QuestData.SubCategory sc = row.subCategory;
-                boolean open = isSubOpen(sc);
-
-                float iconScale = 0.45f * configuredIconScale();
-                int iconSize = (int) (16 * iconScale);
-                int iconX = getX() + 2;
-                int iconY = top + (h - iconSize) / 2;
-                int textIconSize = hideIcons ? 0 : iconSize;
-
-                if (!hideIcons) {
-                    sc.iconItem().ifPresent(item -> {
-                        gg.pose().pushPose();
-                        gg.pose().translate(iconX, iconY, 0);
-                        gg.pose().scale(iconScale, iconScale, 1f);
-                        gg.renderItem(new ItemStack(item), 0, 0);
-                        gg.pose().popPose();
-                    });
-                }
-
-                float textScale = 0.66f * configuredTextScale();
-                String name = sc.name;
-                int textX = iconX + textIconSize + 2;
-                int textH = (int) (mc.font.lineHeight * textScale);
-                int textY = top + (h - textH) / 2 + 1;
-
-                String sym = open ? "-" : "+";
-                int symW = (int) (mc.font.width(sym) * textScale);
-                int symX = getX() + width - symW - 2;
-                int maxW = symX - textX - 2;
-                int maxWUnscaled = maxW > 0 ? (int) (maxW / textScale) : 0;
-                if (mc.font.width(name) > maxWUnscaled) {
-                    name = mc.font.plainSubstrByWidth(name, Math.max(0, maxWUnscaled - mc.font.width("..."))) + "...";
-                }
-
-                drawScaledString(gg, name, textScale, textX, textY, widgetTextColor);
-                drawScaledString(gg, sym, textScale, symX, textY, widgetTextColor);
+               yCursor += this.rowHeight(row);
             } else {
-                QuestData.Quest q = row.quest;
-                if (q != null && q.id != null && q.id.startsWith("settings_spacer_")) {
-                    yCursor += rowHeight(row);
-                    continue;
-                }
-                QuestTracker.Status st = QuestTracker.getStatus(q, mc.player);
-                boolean deps = QuestTracker.dependenciesMet(q, mc.player);
-                boolean ready = deps && QuestTracker.isReady(q, mc.player);
+               if (row.isHeader()) {
+                  visibleHeaders.add(new QuestListWidget.HeaderRender(row.subCategory, top));
+               } else {
+                  QuestData.Quest q = row.quest;
+                  if (q != null && q.id != null && q.id.startsWith("settings_spacer_")) {
+                     yCursor += this.rowHeight(row);
+                     continue;
+                  }
 
-                ResourceLocation tex;
-                if (!deps) {
-                    tex = ROW_TEX_DISABLED;
-                } else if (st == QuestTracker.Status.REJECTED) {
-                    tex = ROW_TEX_DISCARDED;
-                } else if (st == QuestTracker.Status.REDEEMED) {
-                    tex = ROW_TEX_COMPLETED;
-                } else if (st == QuestTracker.Status.COMPLETED || ready) {
-                    tex = ROW_TEX_REDEEMABLE;
-                } else {
-                    tex = ROW_TEX;
-                }
+                  QuestListWidget.QuestRenderState state = this.questState(q);
+                  QuestTracker.Status st = state.status;
+                  boolean deps = state.dependenciesMet;
+                  boolean ready = this.isReady(q, state);
+                  Identifier tex;
+                  if (!deps) {
+                     tex = ROW_TEX_DISABLED;
+                  } else if (st == QuestTracker.Status.REJECTED) {
+                     tex = ROW_TEX_DISCARDED;
+                  } else if (st == QuestTracker.Status.REDEEMED) {
+                     tex = ROW_TEX_COMPLETED;
+                  } else if (ready) {
+                     tex = ROW_TEX_REDEEMABLE;
+                  } else {
+                     tex = ROW_TEX;
+                  }
 
-                boolean hovered = this.active
-                        && mouseX >= getX() && mouseX <= getX() + width
-                        && mouseY >= top && mouseY <= top + h;
-                blitQuestWidget(gg, tex, getX(), top, 127, 27, hovered);
+                  boolean hovered = this.active && mouseX >= this.getX() && mouseX <= this.getX() + this.width && mouseY >= top && mouseY <= top + h;
+                  this.blitQuestWidget(gg, tex, this.getX(), top, 127, 27, hovered);
+                  int textX = this.getX() + 23;
+                  if (!hideIcons) {
+                     this.renderQuestIcon(gg, q, this.getX() + 6, top + 7);
+                  } else {
+                     textX = this.getX() + 6;
+                  }
 
-                int textX = getX() + 23;
-                if (!hideIcons) {
-                    renderQuestIcon(gg, q, getX() + 6, top + 5);
-                } else {
-                    textX = getX() + 6;
-                }
+                  float textScale = this.configuredTextScale();
+                  String name = q.name == null ? "" : q.name;
+                  int maxW = this.getX() + this.width - textX - 4;
+                  int maxWUnscaled = maxW > 0 ? (int)(maxW / textScale) : 0;
+                  if (this.mc.font.width(name) > maxWUnscaled) {
+                     name = this.mc.font.plainSubstrByWidth(name, Math.max(0, maxWUnscaled - this.mc.font.width("..."))) + "...";
+                  }
 
-                float textScale = configuredTextScale();
-                String name = q.name == null ? "" : q.name;
-                int maxW = getX() + width - textX - 4;
-                int maxWUnscaled = maxW > 0 ? (int) (maxW / textScale) : 0;
-                if (mc.font.width(name) > maxWUnscaled) {
-                    name = mc.font.plainSubstrByWidth(name, Math.max(0, maxWUnscaled - mc.font.width("..."))) + "...";
-                }
-                int textH = Math.round(mc.font.lineHeight * textScale);
-                int textY = top + (h - textH) / 2 + 1;
-                drawScaledString(gg, name, textScale, textX, textY,
-                        deps ? widgetTextColor : 0xA0A0A0);
+                  int textH = Math.round(9.0F * textScale);
+                  int textY = top + (h - textH) / 2 + 1;
+                  this.drawScaledString(gg, name, textScale, textX, textY, deps ? widgetTextColor : 10526880);
+               }
+
+               yCursor += this.rowHeight(row);
             }
+         }
 
-            yCursor += rowHeight(row);
-        }
+         gg.pose().pushMatrix();
+         gg.nextStratum();
 
-        if (Config.stickySubCategoryHeaders() && scrollY > 0f) {
-            renderStickySubCategoryHeader(gg, rows, contentTop, hideIcons, widgetTextColor);
-        }
+         for (QuestListWidget.HeaderRender header : visibleHeaders) {
+            this.renderSubCategoryHeader(gg, header.subCategory, header.y, hideIcons, widgetTextColor);
+         }
 
-        gg.disableScissor();
+         gg.pose().popMatrix();
+         if (Config.stickySubCategoryHeaders() && this.scrollY > 0.0F) {
+            gg.pose().pushMatrix();
+            gg.nextStratum();
+            this.renderStickySubCategoryHeader(gg, rows, contentTop, hideIcons, widgetTextColor);
+            gg.pose().popMatrix();
+         }
 
-        int content = contentHeight(rows);
-        if (content > viewportHeight) {
+         gg.disableScissor();
+         int content = this.contentHeight(rows);
+         if (content > viewportHeight) {
             float maxScroll = content - viewportHeight;
-            float ratio = (float) viewportHeight / (float) content;
-            int barH = Math.max(12, (int) (viewportHeight * ratio));
-            float scrollRatio = maxScroll <= 0 ? 0f : scrollY / maxScroll;
-            int barY = contentTop + (int) ((viewportHeight - barH) * scrollRatio);
-            gg.fill(getX() + width + 4, barY, getX() + width + 6, barY + barH, 0xFF808080);
-        }
-    }
+            float ratio = (float)viewportHeight / content;
+            int barH = Math.max(12, (int)(viewportHeight * ratio));
+            float scrollRatio = maxScroll <= 0.0F ? 0.0F : this.scrollY / maxScroll;
+            int barY = contentTop + (int)((viewportHeight - barH) * scrollRatio);
+            gg.fill(this.getX() + this.width + 4, barY, this.getX() + this.width + 6, barY + barH, -8355712);
+         }
+      }
+   }
 
-    private void renderStickySubCategoryHeader(GuiGraphics gg, List<RowEntry> rows, int contentTop,
-                                               boolean hideIcons, int widgetTextColor) {
-        int offset = 0;
-        QuestData.SubCategory activeHeader = null;
-        for (RowEntry row : rows) {
-            if (row.isHeader() && offset <= scrollY) activeHeader = row.subCategory;
-            if (offset > scrollY) break;
-            offset += rowHeight(row);
-        }
-        if (activeHeader == null) return;
+   private void renderStickySubCategoryHeader(
+      GuiGraphicsExtractor gg, List<QuestListWidget.RowEntry> rows, int contentTop, boolean hideIcons, int widgetTextColor
+   ) {
+      int offset = 0;
+      QuestData.SubCategory activeHeader = null;
 
-        int h = subHeaderH;
-        gg.fill(getX(), contentTop, getX() + width, contentTop + h, 0xFF373737);
-        float iconScale = 0.45f * configuredIconScale();
-        int iconSize = (int) (16 * iconScale);
-        int iconX = getX() + 2;
-        int iconY = contentTop + (h - iconSize) / 2;
-        if (!hideIcons) {
-            activeHeader.iconItem().ifPresent(item -> {
-                gg.pose().pushPose();
-                gg.pose().translate(iconX, iconY, 0);
-                gg.pose().scale(iconScale, iconScale, 1f);
-                gg.renderItem(new ItemStack(item), 0, 0);
-                gg.pose().popPose();
-            });
-        }
-        float textScale = 0.66f * configuredTextScale();
-        int textX = iconX + (hideIcons ? 0 : iconSize) + 2;
-        String name = activeHeader.name == null ? "" : activeHeader.name;
-        int maxWidth = (int) ((getX() + width - textX - 4) / textScale);
-        if (mc.font.width(name) > maxWidth) {
-            name = mc.font.plainSubstrByWidth(name, Math.max(0, maxWidth - mc.font.width("..."))) + "...";
-        }
-        int textY = contentTop + (h - (int) (mc.font.lineHeight * textScale)) / 2 + 1;
-        drawScaledString(gg, name, textScale, textX, textY, widgetTextColor);
-    }
+      for (QuestListWidget.RowEntry row : rows) {
+         if (row.isHeader() && offset <= this.scrollY) {
+            activeHeader = row.subCategory;
+         }
 
-    // draw one quest row texture with hover brightening
-    private void blitQuestWidget(GuiGraphics gg, ResourceLocation texture, int x, int y, int w, int h, boolean hovered) {
-        if (hovered) RenderSystem.setShaderColor(1.1f, 1.1f, 1.1f, 1.0f);
-        gg.blit(texture, x, y, 0, 0, w, h, w, h);
-        if (hovered) RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
-    }
+         if (offset > this.scrollY) {
+            break;
+         }
 
-    // draw a scaled item icon in the quest row slot
-    private void renderScaledItem(GuiGraphics gg, ItemStack stack, int x, int y) {
-        if (stack == null || stack.isEmpty()) return;
-        float scale = configuredIconScale();
-        int size = Math.max(1, Math.round(16 * scale));
-        int dx = x + (16 - size) / 2;
-        int dy = y + (16 - size) / 2;
-        gg.pose().pushPose();
-        gg.pose().translate(dx, dy, 0);
-        gg.pose().scale(scale, scale, 1f);
-        gg.renderItem(stack, 0, 0);
-        gg.pose().popPose();
-    }
+         offset += this.rowHeight(row);
+      }
 
-    // resolve and draw the quest icon
-    private void renderQuestIcon(GuiGraphics gg, QuestData.Quest quest, int x, int y) {
-        if (quest == null) return;
-        ResourceLocation texture = textureIcon(quest.icon);
-        if (texture != null) {
-            renderScaledTextureIcon(gg, texture, x, y);
-            return;
-        }
-        quest.iconItem().ifPresent(item -> renderScaledItem(gg, new ItemStack(item), x, y));
-    }
+      if (activeHeader != null) {
+         this.renderSubCategoryHeader(gg, activeHeader, contentTop, hideIcons, widgetTextColor);
+      }
+   }
 
-    // treat texture paths as direct icon sources
-    private ResourceLocation textureIcon(String icon) {
-        if (icon == null || icon.isBlank()) return null;
-        try {
-            ResourceLocation rl = ResourceLocation.parse(icon);
-            if (!rl.getPath().startsWith("textures/")) return null;
-            return textureExists(rl) ? rl : null;
-        } catch (Exception ignored) {
-            return null;
-        }
-    }
+   private void renderSubCategoryHeader(GuiGraphicsExtractor gg, QuestData.SubCategory activeHeader, int contentTop, boolean hideIcons, int widgetTextColor) {
+      int h = 12;
+      float iconScale = 0.45F * this.configuredIconScale();
+      int iconSize = (int)(16.0F * iconScale);
+      int iconX = this.getX() + 2;
+      int iconY = contentTop + (h - iconSize) / 2;
+      if (!hideIcons) {
+         activeHeader.iconItem().ifPresent(item -> {
+            gg.pose().pushMatrix();
+            gg.pose().translate(iconX, iconY);
+            gg.pose().scale(iconScale, iconScale);
+            gg.item(new ItemStack(item), 0, 0);
+            gg.pose().popMatrix();
+         });
+      }
 
-    // cache texture existence checks for icon paths
-    private boolean textureExists(ResourceLocation texture) {
-        if (texture == null) return false;
-        Boolean cached = TEXTURE_EXISTS_CACHE.get(texture);
-        if (cached != null) return cached;
-        boolean exists = false;
-        try {
-            exists = mc.getResourceManager().getResource(texture).isPresent();
-        } catch (Exception ignored) {
-        }
-        TEXTURE_EXISTS_CACHE.put(texture, exists);
-        return exists;
-    }
+      float textScale = 0.66F * this.configuredTextScale();
+      int textX = iconX + (hideIcons ? 0 : iconSize) + 2;
+      String name = activeHeader.name == null ? "" : activeHeader.name;
+      String symbol = this.isSubOpen(activeHeader) ? "-" : "+";
+      int symbolWidth = (int)(this.mc.font.width(symbol) * textScale);
+      int symbolX = this.getX() + this.width - symbolWidth - 2;
+      int maxWidth = (int)((symbolX - textX - 2) / textScale);
+      Component formattedName = QuestTextFormatting.componentByWidth(name, widgetTextColor, this.mc.font, maxWidth);
+      int textY = contentTop + (h - (int)(9.0F * textScale)) / 2 + 1;
+      QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, this.mc.font, formattedName, textScale, textX, textY, widgetTextColor);
+      QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, this.mc.font, symbol, textScale, symbolX, textY, widgetTextColor);
+   }
 
-    // draw a scaled texture icon in the quest row slot
-    private void renderScaledTextureIcon(GuiGraphics gg, ResourceLocation texture, int x, int y) {
-        float scale = configuredIconScale();
-        int size = Math.max(1, Math.round(16 * scale));
-        int dx = x + (16 - size) / 2;
-        int dy = y + (16 - size) / 2;
-        gg.pose().pushPose();
-        gg.pose().translate(dx, dy, 0);
-        gg.pose().scale(scale, scale, 1f);
-        gg.blit(texture, 0, 0, 0, 0, 16, 16, 16, 16);
-        gg.pose().popPose();
-    }
+   private void blitQuestWidget(GuiGraphicsExtractor gg, Identifier texture, int x, int y, int w, int h, boolean hovered) {
+      gg.blit(RenderPipelines.GUI_TEXTURED, texture, x, y, 0.0F, 0.0F, w, h, w, h);
+   }
 
-    // open quests or toggle sub category headers on click
-    @Override
-    public boolean mouseClicked(double mxD, double myD, int button) {
-        if (!visible || !active || button != 0) return false;
+   private void renderScaledItem(GuiGraphicsExtractor gg, ItemStack stack, int x, int y) {
+      if (stack != null && !stack.isEmpty()) {
+         float scale = this.configuredIconScale();
+         int size = Math.max(1, Math.round(16.0F * scale));
+         int dx = x + (16 - size) / 2;
+         int dy = y + (16 - size) / 2;
+         gg.pose().pushMatrix();
+         gg.pose().translate(dx, dy);
+         gg.pose().scale(scale, scale);
+         gg.item(stack, 0, 0);
+         gg.pose().popMatrix();
+      }
+   }
 
-        int mx = (int) mxD;
-        int my = (int) myD;
-
-        if (!isMouseOver(mx, my)) return false;
-        if (mc.player == null) return false;
-        if (my < getY() + topInset) return false;
-
-        int localY = (int) (my - (getY() + topInset) + scrollY);
-        int yCursor = 0;
-
-        List<RowEntry> rows = rowsForCurrentState();
-        for (RowEntry row : rows) {
-            int h = rowHeight(row);
-            if (localY >= yCursor && localY < yCursor + h) {
-                if (row.isHeader()) {
-                    toggleSubOpen(row.subCategory);
-                    return true;
-                }
-                if (row.quest != null && onClick != null) {
-                    onClick.accept(row.quest);
-                    return true;
-                }
-                return false;
+   private void renderQuestIcon(GuiGraphicsExtractor gg, QuestData.Quest quest, int x, int y) {
+      if (quest != null) {
+         if (quest.icon != null && quest.icon.startsWith("boundless:effect/")) {
+            String effectId = quest.icon.substring("boundless:effect/".length()).replaceFirst("/", ":");
+            QuestEditorItemIcons.renderEffectPickerIcon(gg, QuestEditorItemIcons.effectIconStack(effectId), x, y);
+         } else {
+            String emoji = QuestEditorEmojis.nameFromIconId(quest.icon);
+            if (emoji != null) {
+               this.renderScaledTextureIcon(gg, QuestEditorEmojis.texture(emoji), x, y);
+            } else {
+               Identifier customTexture = QuestEditorCustomIcons.texture(quest.icon);
+               if (customTexture != null) {
+                  this.renderScaledTextureIcon(gg, customTexture, x, y);
+               } else {
+                  Identifier texture = this.textureIcon(quest.icon);
+                  if (texture != null) {
+                     this.renderScaledTextureIcon(gg, texture, x, y);
+                  } else {
+                     quest.iconItem().ifPresent(item -> this.renderScaledItem(gg, new ItemStack(item), x, y));
+                  }
+               }
             }
+         }
+      }
+   }
+
+   private Identifier textureIcon(String icon) {
+      if (icon != null && !icon.isBlank()) {
+         try {
+            Identifier rl = Identifier.parse(icon);
+            if (!rl.getPath().startsWith("textures/")) {
+               return null;
+            } else {
+               return this.textureExists(rl) ? rl : null;
+            }
+         } catch (Exception ignored) {
+            return null;
+         }
+      } else {
+         return null;
+      }
+   }
+
+   private boolean textureExists(Identifier texture) {
+      if (texture == null) {
+         return false;
+      }
+
+      Boolean cached = TEXTURE_EXISTS_CACHE.get(texture);
+      if (cached != null) {
+         return cached;
+      }
+
+      boolean exists = false;
+
+      try {
+         exists = this.mc.getResourceManager().getResource(texture).isPresent();
+      } catch (Exception var5) {
+      }
+
+      TEXTURE_EXISTS_CACHE.put(texture, exists);
+      return exists;
+   }
+
+   private void renderScaledTextureIcon(GuiGraphicsExtractor gg, Identifier texture, int x, int y) {
+      float scale = this.configuredIconScale();
+      int size = Math.max(1, Math.round(16.0F * scale));
+      int dx = x + (16 - size) / 2;
+      int dy = y + (16 - size) / 2;
+      gg.pose().pushMatrix();
+      gg.pose().translate(dx, dy);
+      gg.pose().scale(scale, scale);
+      gg.blit(RenderPipelines.GUI_TEXTURED, texture, 0, 0, 0.0F, 0.0F, 16, 16, 16, 16);
+      gg.pose().popMatrix();
+   }
+
+   public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
+      double mxD = event.x();
+      double myD = event.y();
+      int button = event.button();
+      if (this.visible && this.active && button == 1) {
+         int mx = (int)mxD;
+         int my = (int)myD;
+         if (!this.isMouseOver(mx, my)) {
+            return false;
+         }
+
+         if (this.mc.player == null) {
+            return false;
+         }
+
+         if (my < this.getY() + this.topInset) {
+            return false;
+         }
+
+         int localY = (int)(my - (this.getY() + this.topInset) + this.scrollY);
+         int yCursor = 0;
+
+         for (QuestListWidget.RowEntry row : this.rowsForCurrentState()) {
+            int h = this.rowHeight(row);
+            if (localY >= yCursor && localY < yCursor + h) {
+               if (row.isHeader()) {
+                  this.toggleSubOpen(row.subCategory);
+                  return true;
+               }
+
+               if (row.quest != null && this.onClick != null) {
+                  this.onClick.accept(row.quest);
+                  return true;
+               }
+
+               return false;
+            }
+
             yCursor += h;
-        }
+         }
 
-        return false;
-    }
+         return false;
+      } else {
+         return false;
+      }
+   }
 
-    // scroll the quest list inside the viewport
-    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
-        if (!visible || !active) return false;
-        int content = contentHeight();
-        int viewportHeight = Math.max(0, height - topInset);
-        if (content <= viewportHeight) return false;
+   public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+      if (this.visible && this.active) {
+         int content = this.contentHeight();
+         int viewportHeight = Math.max(0, this.height - this.topInset);
+         if (content <= viewportHeight) {
+            return false;
+         }
 
-        float max = content - viewportHeight;
-        scrollY = Mth.clamp(scrollY - (float) (delta * 12), 0f, max);
-        return true;
-    }
+         float max = content - viewportHeight;
+         this.scrollY = Mth.clamp(this.scrollY - (float)(delta * 12.0), 0.0F, max);
+         return true;
+      } else {
+         return false;
+      }
+   }
 
-    public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
-        return mouseScrolled(mouseX, mouseY, deltaY);
-    }
+   public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
+      return this.mouseScrolled(mouseX, mouseY, deltaY);
+   }
 
-    @Override
-    protected void updateWidgetNarration(NarrationElementOutput n) {
-    }
+   protected void updateWidgetNarration(NarrationElementOutput n) {
+   }
+
+   private record HeaderRender(QuestData.SubCategory subCategory, int y) {
+   }
+
+   private static final class QuestRenderState {
+      final QuestTracker.Status status;
+      final boolean dependenciesMet;
+      Boolean ready;
+
+      QuestRenderState(QuestTracker.Status status, boolean dependenciesMet) {
+         this.status = status;
+         this.dependenciesMet = dependenciesMet;
+      }
+   }
+
+   private static final class RowEntry {
+      final QuestData.SubCategory subCategory;
+      final QuestData.Quest quest;
+
+      RowEntry(QuestData.SubCategory subCategory) {
+         this.subCategory = subCategory;
+         this.quest = null;
+      }
+
+      RowEntry(QuestData.Quest quest) {
+         this.quest = quest;
+         this.subCategory = null;
+      }
+
+      boolean isHeader() {
+         return this.subCategory != null;
+      }
+   }
 }

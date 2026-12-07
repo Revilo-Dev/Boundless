@@ -1,68 +1,86 @@
 package net.revilodev.boundless.client.toast;
 
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.Font;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.toasts.Toast;
-import net.minecraft.client.gui.components.toasts.ToastComponent;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceLocation;
+import net.minecraft.client.gui.components.toasts.ToastManager;
+import net.minecraft.client.gui.components.toasts.Toast.Visibility;
+import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.revilodev.boundless.Config;
 
 public final class QuestUnlockedToast implements Toast {
-    // quest unlock toast texture
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_toast.png");
-    private final Component title;
-    private final Component subtitle;
-    private final Item icon;
+   private static final Identifier TEXTURE = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_toast.png");
+   private final Component title;
+   private final Component subtitle;
+   private final Item icon;
+   private Visibility visibility = Visibility.SHOW;
 
-    public QuestUnlockedToast(Component title, Component subtitle, Item icon) {
-        this.title = title;
-        this.subtitle = subtitle;
-        this.icon = icon;
-    }
+   public QuestUnlockedToast(Component title, Component subtitle, Item icon) {
+      this.title = title;
+      this.subtitle = subtitle;
+      this.icon = icon;
+   }
 
-    // show the default unlock toast
-    public static void show(String questName, Item icon) {
-        if (!Config.enableQuestToasts()) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null) return;
-        mc.getToasts().addToast(new QuestUnlockedToast(
-                Component.translatable("toast.boundless.quest_unlocked"),
-                Component.literal(questName),
-                icon
-        ));
-    }
+   public static void show(String questName, Item icon) {
+      if (Config.enableQuestToasts()) {
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null) {
+            mc.gui
+               .toastManager()
+               .addToast(new QuestUnlockedToast(Component.translatable("toast.boundless.quest_unlocked"), Component.literal(questName), icon));
+         }
+      }
+   }
 
-    public static void showCustom(String title, String description, String iconId) {
-        if (!Config.enableQuestToasts()) return;
-        Minecraft mc = Minecraft.getInstance();
-        if (mc == null) return;
-        Item icon = null;
-        try {
-            if (iconId != null && !iconId.isBlank()) {
-                icon = BuiltInRegistries.ITEM.getOptional(ResourceLocation.parse(iconId)).orElse(null);
+   public static void showCustom(String title, String description, String iconId) {
+      if (Config.enableQuestToasts()) {
+         Minecraft mc = Minecraft.getInstance();
+         if (mc != null) {
+            Item icon = null;
+
+            try {
+               if (iconId != null && !iconId.isBlank()) {
+                  icon = (Item)BuiltInRegistries.ITEM.getOptional(Identifier.parse(iconId)).orElse(null);
+               }
+            } catch (Exception var6) {
             }
-        } catch (Exception ignored) {}
-        mc.getToasts().addToast(new QuestUnlockedToast(
-                Component.literal(title == null ? "" : title),
-                Component.literal(description == null ? "" : description),
-                icon
-        ));
-    }
 
+            mc.gui
+               .toastManager()
+               .addToast(new QuestUnlockedToast(Component.literal(title == null ? "" : title), Component.literal(description == null ? "" : description), icon));
+         }
+      }
+   }
 
-    // draw the toast contents
-    public Visibility render(GuiGraphics gg, ToastComponent component, long time) {
-        gg.blit(TEXTURE, 0, 0, 0, 0, this.width(), this.height(), this.width(), this.height());
-        if (icon != null) gg.renderItem(new ItemStack(icon), 6, 6);
-        gg.drawString(Minecraft.getInstance().font, title, 30, 7, 0x242424, false);
-        gg.drawString(Minecraft.getInstance().font, subtitle, 30, 18, 0x8f8f8f, false);
-        return time >= 5000L ? Visibility.HIDE : Visibility.SHOW;
-    }
+   public Visibility getWantedVisibility() {
+      return this.visibility;
+   }
 
-    public int width() { return 160; }
-    public int height() { return 32; }
+   public void update(ToastManager manager, long time) {
+      this.visibility = time >= 5000L ? Visibility.HIDE : Visibility.SHOW;
+   }
+
+   public void extractRenderState(GuiGraphicsExtractor gg, Font font, long time) {
+      gg.blit(RenderPipelines.GUI_TEXTURED, TEXTURE, 0, 0, 0.0F, 0.0F, this.width(), this.height(), this.width(), this.height());
+      if (this.icon != null) {
+         gg.item(new ItemStack(this.icon), 6, 6);
+      }
+
+      gg.text(font, this.title, 30, 7, -14408668, false);
+      gg.text(font, this.subtitle, 30, 18, -7368817, false);
+   }
+
+   public int width() {
+      return 160;
+   }
+
+   public int height() {
+      return 32;
+   }
 }

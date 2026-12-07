@@ -4,10 +4,10 @@
 # The name of the mod loader type to load - for regular FML @Mod mods it should be javafml
 modLoader="javafml" #mandatory
 # A version range to match for said mod loader - for regular FML @Mod it will be the neoforge loader
-loaderVersion="[4,)" #mandatory
+loaderVersion="[1,)" #mandatory
 
 # The license for your mod. This is mandatory metadata and allows for easier comprehension of your redistributive properties.
-license="${mod_license}"
+license="All Rights Reserved"
 
 # A URL to refer people to when problems occur with this mod
 #issueTrackerURL="https://change.me.to.your.issue.tracker.example.invalid/" #optional
@@ -18,44 +18,44 @@ license="${mod_license}"
 # A list of mods - how many allowed here is determined by the individual mod loader
 [[mods]] #mandatory
 # The modid of the mod
-modId="${mod_id}" #mandatory
+modId="boundless" #mandatory
 # The version number of the mod
 version="${mod_version}" #mandatory
 # A display name for the mod
-displayName="${mod_name}" #mandatory
+displayName="Boundless: Quests" #mandatory
 # A PNG logo file in the root of the mod jar
-logoFile="${mod_logo_file}" #optional
+iconFile="icon.png" #optional
 # A text field displayed in the mod UI
-authors="${mod_authors}" #optional
+authors="ReviloDev" #optional
 # A text field displayed in the mod UI
 #credits="" #optional
 
 # The description text for the mod (multi line!) (#mandatory)
-description='''${mod_description}'''
+description='''Quests In Minecraft: A Comprehensive Questing Mod For Modpack Creators'''
 
 # A dependency - use the . to indicate dependency for a specific modid. Dependencies are optional.
-[[dependencies.runic]] #optional
+[[dependencies.boundless]] #optional
 modId="neoforge" #mandatory
 mandatory=true #mandatory
-versionRange="[21.1,)" #mandatory (NeoForge 1.21.1+)
+versionRange="[26.3,26.4)" #mandatory
 ordering="NONE"
 side="BOTH"
 
 # Here's another dependency
-[[dependencies.runic]]
+[[dependencies.boundless]]
 modId="minecraft"
 mandatory=true
-versionRange="[1.21.1]" # match the exact Minecraft version
+versionRange="${minecraft_version_range}" # match the Minecraft version
 ordering="NONE"
 side="BOTH"
 
-[[dependencies.runic]]
+[[dependencies.boundless]]
 modId="jei"
 mandatory=false
-versionRange="[19,)"
+versionRange="[20,)"
 ordering="AFTER"
 side="CLIENT"
 
 # Features are specific properties of the game environment that your mod requires
-#[features.${mod_id}]
+#[features.boundless]
 #openGLVersion="[3.2,)"

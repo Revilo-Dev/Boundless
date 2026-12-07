@@ -1,55 +1,46 @@
-
 package net.revilodev.boundless.client;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
-import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
-import net.neoforged.neoforge.event.level.LevelEvent;
+import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingIn;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut;
+import net.neoforged.neoforge.event.level.LevelEvent.Unload;
 import net.revilodev.boundless.quest.QuestData;
 import net.revilodev.boundless.quest.QuestTracker;
 
 public final class ClientQuestEvents {
+   public static void onRegisterClientReloadListeners(AddClientReloadListenersEvent event) {
+      event.addListener(Identifier.fromNamespaceAndPath("boundless", "quest_data"), new SimplePreparableReloadListener<Void>() {
+         protected Void prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
+            return null;
+         }
 
-    public static void onRegisterClientReloadListeners(RegisterClientReloadListenersEvent event) {
-        event.registerReloadListener(new SimplePreparableReloadListener<Void>() {
-            @Override
-            protected Void prepare(ResourceManager resourceManager, ProfilerFiller profiler) {
-                return null;
-            }
+         protected void apply(Void ignored, ResourceManager resourceManager, ProfilerFiller profiler) {
+            QuestData.loadClient(true);
+            QuestData.relocalizeClientTranslations();
+            QuestPanelClient.applyConfigChanges();
+         }
+      });
+   }
 
-            @Override
-            protected void apply(Void ignored, ResourceManager resourceManager, ProfilerFiller profiler) {
-                QuestData.loadClient(true);
-                QuestPanelClient.applyConfigChanges();
-            }
-        });
-    }
+   public static void onClientLogin(LoggingIn e) {
+      QuestData.loadClient(true);
+      QuestTracker.setClientMultiplayer(!Minecraft.getInstance().hasSingleplayerServer());
+   }
 
-    // load quest data when the player joins
-    public static void onClientLogin(ClientPlayerNetworkEvent.LoggingIn e) {
-        QuestData.loadClient(true);
+   public static void onClientLogout(LoggingOut e) {
+      QuestTracker.forceSave();
+      QuestTracker.setClientMultiplayer(false);
+   }
 
-        // check if the player joined a multiplayer server
-        QuestTracker.setClientMultiplayer(
-                !Minecraft.getInstance().hasSingleplayerServer()
-        );
-    }
-
-    // save quest progress when the player leaves
-    public static void onClientLogout(ClientPlayerNetworkEvent.LoggingOut e) {
-        QuestTracker.forceSave();
-        QuestTracker.setClientMultiplayer(false);
-    }
-
-    // save again when the client world closes
-    public static void onClientLevelUnload(LevelEvent.Unload e) {
-        // ignore server side worlds
-        if (!e.getLevel().isClientSide()) return;
-
-        QuestTracker.forceSave();
-        QuestTracker.setClientMultiplayer(false);
-    }
+   public static void onClientLevelUnload(Unload e) {
+      if (e.getLevel().isClientSide()) {
+         QuestTracker.forceSave();
+         QuestTracker.setClientMultiplayer(false);
+      }
+   }
 }
