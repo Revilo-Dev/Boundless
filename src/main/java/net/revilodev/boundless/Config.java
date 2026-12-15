@@ -48,16 +48,26 @@ public final class Config {
    public static final ConfigValue<Boolean> HIDE_QUEST_BOOK_IN_INVENTORY = BUILDER.comment("If true, hides the quest book button in the inventory screen.")
       .define("hideQuestBookInInventory", false);
    public static final ConfigValue<String> QUEST_BOOK_INVENTORY_BUTTON_POSITION = BUILDER.comment(
-         "Quest book button position in inventory: beside_recipe_book, above_offhand_slot"
+         "Quest book button position in inventory: beside_recipe_book, above_offhand_slot, custom"
       )
       .define("questBookInventoryButtonPosition", "beside_recipe_book", o -> {
          if (!(o instanceof String s)) {
             return false;
          } else {
             String var2 = s.trim().toLowerCase();
-            return var2.equals("beside_recipe_book") || var2.equals("above_offhand_slot");
+            return var2.equals("beside_recipe_book") || var2.equals("above_offhand_slot") || var2.equals("custom");
          }
       });
+   public static final ModConfigSpec.IntValue QUEST_BOOK_INVENTORY_BUTTON_X = BUILDER.comment(
+         "Custom quest book button X position relative to the inventory GUI."
+      )
+      .defineInRange("questBookInventoryButtonX", 125, -512, 512);
+   public static final ModConfigSpec.IntValue QUEST_BOOK_INVENTORY_BUTTON_Y = BUILDER.comment(
+         "Custom quest book button Y position relative to the inventory GUI."
+      )
+      .defineInRange("questBookInventoryButtonY", 61, -512, 512);
+   public static final ConfigValue<String> QUEST_BOOK_SIDE = BUILDER.comment("Side of the inventory GUI for the questbook: left or right.")
+      .define("questBookSide", "left", o -> o instanceof String s && (s.trim().equalsIgnoreCase("left") || s.trim().equalsIgnoreCase("right")));
    public static final ConfigValue<Boolean> CENTER_INVENTORY_WITH_QUEST_PANEL = BUILDER.comment(
          "If true, centers inventory and quest panel together when the quest panel is open."
       )
@@ -442,7 +452,20 @@ public final class Config {
       }
 
       s = s.trim().toLowerCase();
-      return !s.equals("beside_recipe_book") && !s.equals("above_offhand_slot") ? "beside_recipe_book" : s;
+      return !s.equals("beside_recipe_book") && !s.equals("above_offhand_slot") && !s.equals("custom") ? "beside_recipe_book" : s;
+   }
+
+   public static int questBookInventoryButtonX() {
+      return QUEST_BOOK_INVENTORY_BUTTON_X.get();
+   }
+
+   public static int questBookInventoryButtonY() {
+      return QUEST_BOOK_INVENTORY_BUTTON_Y.get();
+   }
+
+   public static boolean questBookOnRight() {
+      Object value = QUEST_BOOK_SIDE.get();
+      return value instanceof String s && "right".equalsIgnoreCase(s.trim());
    }
 
    public static boolean centerInventoryWithQuestPanel() {

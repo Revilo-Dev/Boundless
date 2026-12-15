@@ -34,6 +34,7 @@ public final class QuestListWidget extends AbstractWidget {
    private static final Identifier ROW_TEX_REDEEMABLE = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_redeemable.png");
    private static final Identifier ROW_TEX_COMPLETED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_completed.png");
    private static final Identifier ROW_TEX_DISCARDED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_discarded.png");
+   private static final Identifier ICON_ATTENTION = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/icons/attention.png");
    private static final Map<Identifier, Boolean> TEXTURE_EXISTS_CACHE = new HashMap<>();
    private static final Map<String, Boolean> SUBCATEGORY_OPEN_STATES = new HashMap<>();
    private final Minecraft mc = Minecraft.getInstance();
@@ -68,6 +69,7 @@ public final class QuestListWidget extends AbstractWidget {
    private int topInset = 0;
    private boolean useConfigScaling = true;
    private boolean alwaysShowIcons;
+   private boolean draggingScrollbar;
 
    public QuestListWidget(int x, int y, int w, int h, Consumer<QuestData.Quest> onClick) {
       super(x, y, w, h, Component.empty());
@@ -490,7 +492,7 @@ public final class QuestListWidget extends AbstractWidget {
                   this.blitQuestWidget(gg, tex, this.getX(), top, 127, 27, hovered);
                   int textX = this.getX() + 23;
                   if (!hideIcons) {
-                     this.renderQuestIcon(gg, q, this.getX() + 6, top + 7);
+                     this.renderQuestIcon(gg, q, this.getX() + 4, top + 5);
                   } else {
                      textX = this.getX() + 6;
                   }
@@ -506,6 +508,9 @@ public final class QuestListWidget extends AbstractWidget {
                   int textH = Math.round(9.0F * textScale);
                   int textY = top + (h - textH) / 2 + 1;
                   this.drawScaledString(gg, name, textScale, textX, textY, deps ? widgetTextColor : 10526880);
+                  if (QuestTracker.canAcknowledge(q, this.mc.player)) {
+                     gg.blit(RenderPipelines.GUI_TEXTURED, ICON_ATTENTION, this.getX() + 119, top + 7, 0.0F, 0.0F, 6, 13, 6, 13);
+                  }
                }
 
                yCursor += this.rowHeight(row);
@@ -628,7 +633,10 @@ public final class QuestListWidget extends AbstractWidget {
                   if (texture != null) {
                      this.renderScaledTextureIcon(gg, texture, x, y);
                   } else {
-                     quest.iconItem().ifPresent(item -> this.renderScaledItem(gg, new ItemStack(item), x, y));
+                     ItemStack stack = QuestEditorItemIcons.iconStackFromId(quest.icon);
+                     if (!stack.isEmpty()) {
+                        this.renderScaledItem(gg, stack, x, y);
+                     }
                   }
                }
             }
@@ -701,6 +709,12 @@ public final class QuestListWidget extends AbstractWidget {
             return false;
          }
 
+         if (this.scrollbarContains(mxD, myD)) {
+            this.draggingScrollbar = true;
+            this.setScrollFromMouse(myD);
+            return true;
+         }
+
          if (my < this.getY() + this.topInset) {
             return false;
          }
@@ -733,6 +747,11 @@ public final class QuestListWidget extends AbstractWidget {
       }
    }
 
+   @Override
+   public boolean isMouseOver(double mouseX, double mouseY) {
+      return super.isMouseOver(mouseX, mouseY) || this.scrollbarContains(mouseX, mouseY);
+   }
+
    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
       if (this.visible && this.active) {
          int content = this.contentHeight();
@@ -751,6 +770,57 @@ public final class QuestListWidget extends AbstractWidget {
 
    public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
       return this.mouseScrolled(mouseX, mouseY, deltaY);
+   }
+
+   public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+      if (this.draggingScrollbar && event.button() == 1) {
+         this.setScrollFromMouse(event.y());
+         return true;
+      }
+
+      return false;
+   }
+
+   public boolean mouseReleased(MouseButtonEvent event) {
+      if (event.button() == 1 && this.draggingScrollbar) {
+         this.draggingScrollbar = false;
+         return true;
+      }
+
+      return false;
+   }
+
+   private boolean scrollbarContains(double mouseX, double mouseY) {
+      int viewportHeight = Math.max(0, this.height - this.topInset);
+      int content = this.contentHeight();
+      if (content <= viewportHeight) {
+         return false;
+      }
+
+      int barHeight = Math.max(12, viewportHeight * viewportHeight / content);
+      int barY = this.scrollbarY();
+      return mouseX >= this.getX() + this.width + 2
+         && mouseX <= this.getX() + this.width + 9
+         && mouseY >= barY
+         && mouseY <= barY + barHeight;
+   }
+
+   private int scrollbarY() {
+      int viewportHeight = Math.max(0, this.height - this.topInset);
+      int content = this.contentHeight();
+      int barHeight = Math.max(12, viewportHeight * viewportHeight / Math.max(1, content));
+      float maxScroll = Math.max(0.0F, content - viewportHeight);
+      float ratio = maxScroll <= 0.0F ? 0.0F : this.scrollY / maxScroll;
+      return this.getY() + this.topInset + (int)((viewportHeight - barHeight) * ratio);
+   }
+
+   private void setScrollFromMouse(double mouseY) {
+      int viewportHeight = Math.max(0, this.height - this.topInset);
+      int content = this.contentHeight();
+      int barHeight = Math.max(12, viewportHeight * viewportHeight / Math.max(1, content));
+      int track = Math.max(1, viewportHeight - barHeight);
+      double target = mouseY - this.getY() - this.topInset - barHeight * 0.5;
+      this.scrollY = Mth.clamp((float)(target / track * Math.max(0, content - viewportHeight)), 0.0F, Math.max(0, content - viewportHeight));
    }
 
    protected void updateWidgetNarration(NarrationElementOutput n) {

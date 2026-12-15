@@ -316,6 +316,16 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
    }
 
    protected void extractDecorations(GuiGraphicsExtractor guiGraphics) {
+      double maxScroll = Math.max(0.0, this.getInnerHeight() - (this.height - this.totalInnerPadding()));
+      if (maxScroll > 0.0) {
+         int trackTop = this.getY() + 2;
+         int trackBottom = this.getY() + this.height - 2;
+         int trackHeight = Math.max(1, trackBottom - trackTop);
+         int barHeight = Math.max(10, (int)(trackHeight * (this.height - this.totalInnerPadding()) / (double)this.getInnerHeight()));
+         int barY = trackTop + (int)((trackHeight - barHeight) * (this.scrollAmount() / maxScroll));
+         guiGraphics.fill(this.getX() + this.width - 4, trackTop, this.getX() + this.width - 2, trackBottom, -12566464);
+         guiGraphics.fill(this.getX() + this.width - 4, barY, this.getX() + this.width - 2, barY + barHeight, -6250336);
+      }
    }
 
    public int getInnerHeight() {
@@ -395,6 +405,12 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
       StringBuilder segment = new StringBuilder();
 
       for (int i = 0; i < text.length(); i++) {
+         if (i + 1 < text.length() && ((text.charAt(i) == '\\' && text.charAt(i + 1) == '/') || (text.charAt(i) == '/' && text.charAt(i + 1) == '/'))) {
+            segment.append('/');
+            i++;
+            continue;
+         }
+
          if (this.startsWithColorToken(text, i)) {
             if (!segment.isEmpty()) {
                if (guiGraphics != null) {
@@ -463,6 +479,22 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
       int segmentStart = 0;
 
       for (int i = 0; i < text.length(); i++) {
+         if (i + 1 < text.length() && ((text.charAt(i) == '\\' && text.charAt(i + 1) == '/') || (text.charAt(i) == '/' && text.charAt(i + 1) == '/'))) {
+            if (i > segmentStart) {
+               String segment = text.substring(segmentStart, i);
+               if (guiGraphics != null) {
+                  guiGraphics.text(this.font, segment, drawX, y, QuestTextFormatting.opaque(color), false);
+               }
+
+               drawX += this.font.width(segment);
+            }
+
+            drawX += this.font.width("/");
+            i++;
+            segmentStart = i + 1;
+            continue;
+         }
+
          int emojiEnd = QuestEditorEmojis.tokenEnd(text, i);
          if (emojiEnd >= 0) {
             if (i > segmentStart) {

@@ -1099,6 +1099,11 @@ public final class QuestTracker {
 
    public static boolean isObservingTarget(Player player, String targetId) {
       if (player != null && targetId != null && !targetId.isBlank()) {
+         if (targetId.startsWith("#")) {
+            Identifier tagId = tryParseCached(targetId.substring(1));
+            return tagId != null && (isLookingAtBlockTag(player, tagId) || isLookingAtItemTag(player, tagId));
+         }
+
          Identifier rl = tryParseCached(targetId);
          if (rl == null) {
             return false;
@@ -1112,6 +1117,38 @@ public final class QuestTracker {
       } else {
          return false;
       }
+   }
+
+   private static boolean isLookingAtBlockTag(Player player, Identifier tagId) {
+      HitResult hit = player.pick(24.0, 0.0F, false);
+      if (hit instanceof BlockHitResult blockHit && hit.getType() == Type.BLOCK) {
+         TagKey<Block> tag = TagKey.create(Registries.BLOCK, tagId);
+         return player.level().getBlockState(blockHit.getBlockPos()).getBlock().builtInRegistryHolder().is(tag);
+      }
+
+      return false;
+   }
+
+   private static boolean isLookingAtItemTag(Player player, Identifier tagId) {
+      HitResult hit = player.pick(24.0, 0.0F, false);
+      TagKey<Item> tag = TagKey.create(Registries.ITEM, tagId);
+      if (hit instanceof BlockHitResult blockHit && hit.getType() == Type.BLOCK) {
+         Item blockItem = player.level().getBlockState(blockHit.getBlockPos()).getBlock().asItem();
+         return blockItem != null && blockItem.builtInRegistryHolder().is(tag);
+      }
+
+      Vec3 start = player.getEyePosition();
+      Vec3 look = player.getViewVector(1.0F);
+      Vec3 end = start.add(look.scale(24.0));
+      AABB bounds = player.getBoundingBox().expandTowards(look.scale(24.0)).inflate(1.0);
+      EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(player, start, end, bounds, entity -> {
+         if (!(entity instanceof ItemEntity itemEntity) || !entity.isPickable()) {
+            return false;
+         }
+
+         return itemEntity.getItem().is(tag);
+      }, 576.0);
+      return entityHit != null;
    }
 
    private static boolean isLookingAtBlock(Player player, Identifier targetId) {

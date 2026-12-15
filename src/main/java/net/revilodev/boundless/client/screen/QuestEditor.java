@@ -741,7 +741,7 @@ public abstract class QuestEditor extends Screen {
       ScaledMultiLineEditBox box = new ScaledMultiLineEditBox(
          this.font, 0, 0, this.pw - 4, height, Component.literal(hint), Component.empty(), 0.5F, allowColorFormatting
       );
-      box.setCharacterLimit(4096);
+      box.setCharacterLimit(32768);
       box.visible = false;
       box.active = false;
       this.addRenderableWidget(box);

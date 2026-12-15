@@ -131,9 +131,16 @@ public final class QuestEditorSuggestionCaches {
             .getTags()
             .map(named -> named.key().location())
             .filter(Objects::nonNull)
-            .filter(rl -> !"c".equals(rl.getNamespace()))
             .map(rl -> "#" + rl)
             .distinct()
+            .sorted(String::compareTo)
+            .forEach(this.itemTagIds::add);
+         BuiltInRegistries.BLOCK
+            .getTags()
+            .map(named -> named.key().location())
+            .filter(Objects::nonNull)
+            .map(rl -> "#" + rl)
+            .filter(tag -> !this.itemTagIds.contains(tag))
             .sorted(String::compareTo)
             .forEach(this.itemTagIds::add);
       }
@@ -184,6 +191,16 @@ public final class QuestEditorSuggestionCaches {
                this.observeIds.add(entityId);
             }
          }
+
+         BuiltInRegistries.BLOCK.getTags()
+            .map(named -> named.key().location())
+            .filter(Objects::nonNull)
+            .map(rl -> "#" + rl)
+            .forEach(tag -> {
+               if (!this.observeIds.contains(tag)) {
+                  this.observeIds.add(tag);
+               }
+            });
 
          this.observeIds.sort(String::compareTo);
       }

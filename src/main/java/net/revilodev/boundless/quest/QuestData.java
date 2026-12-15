@@ -828,6 +828,11 @@ public final class QuestData {
             return catx;
          }
 
+         int order = Integer.compare(a.order, b.order);
+         if (order != 0) {
+            return order;
+         }
+
          String ak = a.sourceSortKey();
          String bk = b.sourceSortKey();
          int sk = ak.compareToIgnoreCase(bk);

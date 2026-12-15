@@ -82,6 +82,10 @@ public final class QuestSettingsScreen extends Screen {
    private static final int HEADER_TEX_W = 72;
    private static final int HEADER_TEX_H = 10;
    private static final int HEADER_SLICE = 3;
+   private static final int[] COLOR_PICKER_PALETTE = {
+      0xFFFFFF, 0xFF9F0F, 0x1D9633, 0xFF5555, 0x55FFFF, 0xB46CFF, 0x55CC55, 0xA8FFA8,
+      0x55FF55, 0xFFD700, 0xCFCFCF, 0x555555, 0xFFAA55, 0x55CCFF, 0xFFAAFF, 0x000000
+   };
    private static final String MENU_ID_CONFIG = "01_settings_config";
    private static final String MENU_ID_EDITOR = "02_settings_editor";
    private static final String MENU_ID_ASSETS = "03_settings_assets";
@@ -100,6 +104,7 @@ public final class QuestSettingsScreen extends Screen {
    private QuestSettingsScreen.ConfigRow uiPinnedRow;
    private QuestSettingsScreen.ConfigRow uiHideInventoryRow;
    private QuestSettingsScreen.ConfigRow uiInventoryButtonPositionRow;
+   private QuestSettingsScreen.ConfigRow uiQuestBookSideRow;
    private QuestSettingsScreen.ConfigRow uiCenterInventoryWithPanelRow;
    private QuestSettingsScreen.ConfigRow uiHideHeaderRow;
    private QuestSettingsScreen.ConfigRow uiFilterDisplayRow;
@@ -119,9 +124,12 @@ public final class QuestSettingsScreen extends Screen {
    private QuestSettingsScreen.ConfigRow uiDescriptionTextColorRow;
    private EditBox questWidgetTextColorField;
    private EditBox descriptionTextColorField;
+   private EditBox questBookInventoryButtonXField;
+   private EditBox questBookInventoryButtonYField;
    private EditBox configSearchField;
    private String configSearchQuery = "";
    private final List<QuestSettingsScreen.ColorConfigControl> detailColorControls = new ArrayList<>();
+   private QuestSettingsScreen.ColorConfigControl openColorPicker;
    private QuestSettingsScreen.ConfigRow uiEnableDescriptionReadMoreRow;
    private QuestSettingsScreen.ConfigRow uiEnableDescriptionWrappingRow;
    private QuestSettingsScreen.ConfigRow uiDescriptionAlignmentRow;
@@ -152,6 +160,7 @@ public final class QuestSettingsScreen extends Screen {
    private int uiPinnedBaseY;
    private int uiHideInventoryBaseY;
    private int uiInventoryButtonPositionBaseY;
+   private int uiQuestBookSideBaseY;
    private int uiCenterInventoryWithPanelBaseY;
    private int uiHideHeaderBaseY;
    private int uiFilterDisplayBaseY;
@@ -178,6 +187,9 @@ public final class QuestSettingsScreen extends Screen {
    private String pinnedHudPos;
    private boolean hideQuestBookInInventory;
    private String questBookInventoryButtonPosition;
+   private int questBookInventoryButtonX;
+   private int questBookInventoryButtonY;
+   private String questBookSide;
    private boolean centerInventoryWithQuestPanel;
    private boolean hideCategoryHeader;
    private String filterDisplayMode;
@@ -287,23 +299,24 @@ public final class QuestSettingsScreen extends Screen {
       this.uiPinnedBaseY = uiRow1;
       this.uiHideInventoryBaseY = uiRow1 + rowGap;
       this.uiInventoryButtonPositionBaseY = uiRow1 + rowGap * 2;
-      this.uiCenterInventoryWithPanelBaseY = uiRow1 + rowGap * 3;
-      this.uiHideHeaderBaseY = uiRow1 + rowGap * 4;
-      this.uiFilterDisplayBaseY = uiRow1 + rowGap * 5;
-      this.uiDisableCategoriesBaseY = uiRow1 + rowGap * 6;
-      this.uiShowIdFieldBaseY = uiRow1 + rowGap * 7;
-      this.uiHideQuestWidgetIconsBaseY = uiRow1 + rowGap * 8;
-      this.uiQuestTextScaleBaseY = uiRow1 + rowGap * 9;
-      this.uiQuestIconScaleBaseY = uiRow1 + rowGap * 10;
-      this.uiEnableSearchBoxBaseY = uiRow1 + rowGap * 11;
-      this.uiEnableDescriptionColorsBaseY = uiRow1 + rowGap * 12;
-      this.uiQuestWidgetTextColorBaseY = uiRow1 + rowGap * 13;
-      this.uiDescriptionTextColorBaseY = uiRow1 + rowGap * 14;
-      this.uiEnableDescriptionReadMoreBaseY = uiRow1 + rowGap * 15;
-      this.uiEnableDescriptionWrappingBaseY = uiRow1 + rowGap * 16;
-      this.uiDescriptionAlignmentBaseY = uiRow1 + rowGap * 17;
-      this.uiEnableQuestToastsBaseY = uiRow1 + rowGap * 18;
-      this.functionalityHeaderBaseY = uiRow1 + rowGap * 19 + 4;
+      this.uiQuestBookSideBaseY = uiRow1 + rowGap * 3;
+      this.uiCenterInventoryWithPanelBaseY = uiRow1 + rowGap * 4;
+      this.uiHideHeaderBaseY = uiRow1 + rowGap * 5;
+      this.uiFilterDisplayBaseY = uiRow1 + rowGap * 6;
+      this.uiDisableCategoriesBaseY = uiRow1 + rowGap * 7;
+      this.uiShowIdFieldBaseY = uiRow1 + rowGap * 8;
+      this.uiHideQuestWidgetIconsBaseY = uiRow1 + rowGap * 9;
+      this.uiQuestTextScaleBaseY = uiRow1 + rowGap * 10;
+      this.uiQuestIconScaleBaseY = uiRow1 + rowGap * 11;
+      this.uiEnableSearchBoxBaseY = uiRow1 + rowGap * 12;
+      this.uiEnableDescriptionColorsBaseY = uiRow1 + rowGap * 13;
+      this.uiQuestWidgetTextColorBaseY = uiRow1 + rowGap * 14;
+      this.uiDescriptionTextColorBaseY = uiRow1 + rowGap * 15;
+      this.uiEnableDescriptionReadMoreBaseY = uiRow1 + rowGap * 16;
+      this.uiEnableDescriptionWrappingBaseY = uiRow1 + rowGap * 17;
+      this.uiDescriptionAlignmentBaseY = uiRow1 + rowGap * 18;
+      this.uiEnableQuestToastsBaseY = uiRow1 + rowGap * 19;
+      this.functionalityHeaderBaseY = uiRow1 + rowGap * 20 + 4;
       this.functionalityDisablePinningBaseY = this.functionalityHeaderBaseY + 10;
       this.functionalityAutoClaimBaseY = this.functionalityDisablePinningBaseY + rowGap;
       this.functionalityQuestRejectingBaseY = this.functionalityAutoClaimBaseY + rowGap;
@@ -337,6 +350,15 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.book_gui_position.subtitle"),
          this::formatQuestBookInventoryButtonPosition,
          this::cycleQuestBookInventoryButtonPosition
+      );
+      this.uiQuestBookSideRow = new QuestSettingsScreen.ConfigRow(
+         this.px,
+         this.uiQuestBookSideBaseY,
+         this.pw,
+         trs("row.questbook_side"),
+         trs("row.questbook_side.subtitle"),
+         this::formatQuestBookSide,
+         this::cycleQuestBookSide
       );
       this.uiCenterInventoryWithPanelRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -626,6 +648,7 @@ public final class QuestSettingsScreen extends Screen {
       this.addConfigRow(this.uiPinnedRow, QuestSettingsScreen.ConfigTab.UI);
       this.addConfigRow(this.uiHideInventoryRow, QuestSettingsScreen.ConfigTab.UI);
       this.addConfigRow(this.uiInventoryButtonPositionRow, QuestSettingsScreen.ConfigTab.UI);
+      this.addConfigRow(this.uiQuestBookSideRow, QuestSettingsScreen.ConfigTab.UI);
       this.addConfigRow(this.uiCenterInventoryWithPanelRow, QuestSettingsScreen.ConfigTab.UI);
       this.addConfigRow(this.uiFilterDisplayRow, QuestSettingsScreen.ConfigTab.UI);
       this.addConfigRow(this.uiDisableCategoriesRow, QuestSettingsScreen.ConfigTab.UI);
@@ -646,6 +669,7 @@ public final class QuestSettingsScreen extends Screen {
       this.addConfigRow(this.gameplaySpawnWithBookRow, QuestSettingsScreen.ConfigTab.FEATURES);
       this.addConfigTabButton(QuestSettingsScreen.ConfigTab.ALL, CONFIG_TAB_ALL_TEX, trs("tab.all"));
       this.addConfigTabButton(QuestSettingsScreen.ConfigTab.STYLE, CONFIG_TAB_STYLE_TEX, trs("tab.style"));
+      this.addConfigTabButton(QuestSettingsScreen.ConfigTab.COLORS, CONFIG_TAB_STYLE_TEX, trs("tab.colors"));
       this.addConfigTabButton(QuestSettingsScreen.ConfigTab.UI, CONFIG_TAB_UI_TEX, trs("tab.ui"));
       this.addConfigTabButton(QuestSettingsScreen.ConfigTab.FEATURES, CONFIG_TAB_FEATURES_TEX, trs("tab.features"));
       this.addConfigScopeButton(QuestSettingsScreen.ConfigScope.CLIENT, CLIENT_SCOPE_ICON, trs("scope.client"));
@@ -675,6 +699,35 @@ public final class QuestSettingsScreen extends Screen {
       this.configureColorField(this.descriptionTextColorField, false);
       this.addRenderableWidget(this.questWidgetTextColorField);
       this.addRenderableWidget(this.descriptionTextColorField);
+      this.questBookInventoryButtonXField = this.createCoordinateField();
+      this.questBookInventoryButtonYField = this.createCoordinateField();
+      this.addRenderableWidget(this.questBookInventoryButtonXField);
+      this.addRenderableWidget(this.questBookInventoryButtonYField);
+   }
+
+   private EditBox createCoordinateField() {
+      EditBox field = new EditBox(this.font, 0, 0, 30, 14, Component.empty());
+      field.setMaxLength(4);
+      field.setEditable(true);
+      field.setResponder(value -> {
+         if (value.matches("-?[0-9]{0,3}") && !value.isBlank()) {
+            try {
+               int parsed = Integer.parseInt(value);
+               if (field == this.questBookInventoryButtonXField) {
+                  this.questBookInventoryButtonX = Math.max(-512, Math.min(512, parsed));
+               } else {
+                  this.questBookInventoryButtonY = Math.max(-512, Math.min(512, parsed));
+               }
+               if (field.isFocused()) {
+                  this.configDirty = true;
+               }
+            } catch (NumberFormatException ignored) {
+            }
+         } else if (!value.isBlank()) {
+            field.setValue(field == this.questBookInventoryButtonXField ? Integer.toString(this.questBookInventoryButtonX) : Integer.toString(this.questBookInventoryButtonY));
+         }
+      });
+      return field;
    }
 
    private void configureColorField(EditBox field, boolean widgetColor) {
@@ -765,6 +818,7 @@ public final class QuestSettingsScreen extends Screen {
 
    private void setPage(QuestSettingsScreen.Page next) {
       this.popupMenus.close();
+      this.openColorPicker = null;
       this.page = next;
       boolean menu = this.page == QuestSettingsScreen.Page.MENU;
       this.menuList.visible = menu;
@@ -780,6 +834,16 @@ public final class QuestSettingsScreen extends Screen {
          this.descriptionTextColorField.active = false;
       }
 
+      if (this.questBookInventoryButtonXField != null) {
+         this.questBookInventoryButtonXField.visible = false;
+         this.questBookInventoryButtonXField.active = false;
+      }
+
+      if (this.questBookInventoryButtonYField != null) {
+         this.questBookInventoryButtonYField.visible = false;
+         this.questBookInventoryButtonYField.active = false;
+      }
+
       if (this.configSearchField != null) {
          this.configSearchField.visible = false;
          this.configSearchField.active = false;
@@ -789,6 +853,11 @@ public final class QuestSettingsScreen extends Screen {
          if (control.field != null) {
             control.field.visible = false;
             control.field.active = false;
+         }
+
+         if (control.swatch != null) {
+            control.swatch.visible = false;
+            control.swatch.active = false;
          }
       }
 
@@ -835,6 +904,9 @@ public final class QuestSettingsScreen extends Screen {
       this.pinnedHudPos = this.normalizeHudPos(Config.pinnedQuestHudPosition());
       this.hideQuestBookInInventory = Config.hideQuestBookInInventory();
       this.questBookInventoryButtonPosition = this.normalizeQuestBookInventoryButtonPosition(Config.questBookInventoryButtonPosition());
+      this.questBookInventoryButtonX = Config.questBookInventoryButtonX();
+      this.questBookInventoryButtonY = Config.questBookInventoryButtonY();
+      this.questBookSide = Config.questBookOnRight() ? "right" : "left";
       this.centerInventoryWithQuestPanel = Config.centerInventoryWithQuestPanel();
       this.hideCategoryHeader = Config.hideCategoryHeader();
       this.filterDisplayMode = Config.filterDisplayMode();
@@ -865,6 +937,14 @@ public final class QuestSettingsScreen extends Screen {
          if (control.field != null) {
             control.field.setValue(control.value);
          }
+      }
+
+      if (this.questBookInventoryButtonXField != null) {
+         this.questBookInventoryButtonXField.setValue(Integer.toString(this.questBookInventoryButtonX));
+      }
+
+      if (this.questBookInventoryButtonYField != null) {
+         this.questBookInventoryButtonYField.setValue(Integer.toString(this.questBookInventoryButtonY));
       }
 
       this.enableDescriptionReadMore = Config.enableDescriptionReadMore();
@@ -905,13 +985,27 @@ public final class QuestSettingsScreen extends Screen {
    }
 
    private void cycleQuestBookInventoryButtonPosition() {
-      this.questBookInventoryButtonPosition = "above_offhand_slot".equals(this.questBookInventoryButtonPosition) ? "beside_recipe_book" : "above_offhand_slot";
+      this.questBookInventoryButtonPosition = switch (this.questBookInventoryButtonPosition) {
+         case "beside_recipe_book" -> "above_offhand_slot";
+         case "above_offhand_slot" -> "custom";
+         default -> "beside_recipe_book";
+      };
    }
 
    private String formatQuestBookInventoryButtonPosition() {
-      return "above_offhand_slot".equals(this.questBookInventoryButtonPosition)
-         ? trs("book_position.above_offhand_slot")
-         : trs("book_position.beside_recipe_book");
+      return switch (this.questBookInventoryButtonPosition) {
+         case "above_offhand_slot" -> trs("book_position.above_offhand_slot");
+         case "custom" -> trs("book_position.custom");
+         default -> trs("book_position.beside_recipe_book");
+      };
+   }
+
+   private void cycleQuestBookSide() {
+      this.questBookSide = "right".equals(this.questBookSide) ? "left" : "right";
+   }
+
+   private String formatQuestBookSide() {
+      return trs("book_side." + ("right".equals(this.questBookSide) ? "right" : "left"));
    }
 
    private void cycleQuestTextScale() {
@@ -938,26 +1032,26 @@ public final class QuestSettingsScreen extends Screen {
 
    private void initDetailColorControls() {
       this.detailColorControls.clear();
-      this.addDetailColorControl("Description title color", "Quest title color in the details panel.", Config.DESCRIPTION_TITLE_COLOR, "FFFFFF");
-      this.addDetailColorControl("Requires text color", "Requires heading color.", Config.REQUIRES_TEXT_COLOR, "FF9F0F");
-      this.addDetailColorControl("Submit text color", "Submit and input heading color.", Config.SUBMIT_TEXT_COLOR, "1D9633");
-      this.addDetailColorControl("Collect text color", "Collect heading color.", Config.COLLECT_TEXT_COLOR, "1D9633");
-      this.addDetailColorControl("Kill text color", "Kill heading color.", Config.KILL_TEXT_COLOR, "FF5555");
-      this.addDetailColorControl("Effect text color", "Effect heading color.", Config.EFFECT_TEXT_COLOR, "55FFFF");
-      this.addDetailColorControl("Achieve text color", "Advancement heading color.", Config.ACHIEVE_TEXT_COLOR, "55FFFF");
-      this.addDetailColorControl("Observe text color", "Observation heading color.", Config.OBSERVE_TEXT_COLOR, "B46CFF");
-      this.addDetailColorControl("Biome text color", "Biome heading color.", Config.BIOME_TEXT_COLOR, "55CC55");
-      this.addDetailColorControl("Dimension text color", "Dimension heading color.", Config.DIMENSION_TEXT_COLOR, "FF5555");
-      this.addDetailColorControl("Reward text color", "Reward heading and entry color.", Config.REWARD_TEXT_COLOR, "A8FFA8");
-      this.addDetailColorControl("Completed text color", "Completed objective progress color.", Config.COMPLETED_TEXT_COLOR, "55FF55");
-      this.addDetailColorControl("Incomplete text color", "Incomplete and invalid objective color.", Config.INCOMPLETE_TEXT_COLOR, "FF5555");
-      this.addDetailColorControl("Unlock text color", "Category unlock message color.", Config.UNLOCK_TEXT_COLOR, "FFD700");
+      this.addDetailColorControl("color.description_title", "color.description_title.subtitle", Config.DESCRIPTION_TITLE_COLOR, "FFFFFF");
+      this.addDetailColorControl("color.requires", "color.requires.subtitle", Config.REQUIRES_TEXT_COLOR, "FF9F0F");
+      this.addDetailColorControl("color.submit", "color.submit.subtitle", Config.SUBMIT_TEXT_COLOR, "1D9633");
+      this.addDetailColorControl("color.collect", "color.collect.subtitle", Config.COLLECT_TEXT_COLOR, "1D9633");
+      this.addDetailColorControl("color.kill", "color.kill.subtitle", Config.KILL_TEXT_COLOR, "FF5555");
+      this.addDetailColorControl("color.effect", "color.effect.subtitle", Config.EFFECT_TEXT_COLOR, "55FFFF");
+      this.addDetailColorControl("color.achieve", "color.achieve.subtitle", Config.ACHIEVE_TEXT_COLOR, "55FFFF");
+      this.addDetailColorControl("color.observe", "color.observe.subtitle", Config.OBSERVE_TEXT_COLOR, "B46CFF");
+      this.addDetailColorControl("color.biome", "color.biome.subtitle", Config.BIOME_TEXT_COLOR, "55CC55");
+      this.addDetailColorControl("color.dimension", "color.dimension.subtitle", Config.DIMENSION_TEXT_COLOR, "FF5555");
+      this.addDetailColorControl("color.reward", "color.reward.subtitle", Config.REWARD_TEXT_COLOR, "A8FFA8");
+      this.addDetailColorControl("color.completed", "color.completed.subtitle", Config.COMPLETED_TEXT_COLOR, "55FF55");
+      this.addDetailColorControl("color.incomplete", "color.incomplete.subtitle", Config.INCOMPLETE_TEXT_COLOR, "FF5555");
+      this.addDetailColorControl("color.unlock", "color.unlock.subtitle", Config.UNLOCK_TEXT_COLOR, "FFD700");
    }
 
    private void addDetailColorControl(String label, String subtitle, ConfigValue<String> config, String fallback) {
       QuestSettingsScreen.ColorConfigControl control = new QuestSettingsScreen.ColorConfigControl(config, fallback);
-      control.row = new QuestSettingsScreen.ConfigRow(this.px, this.uiDescriptionTextColorBaseY, this.pw, label, subtitle, () -> "", null);
-      this.addConfigRow(control.row, QuestSettingsScreen.ConfigTab.STYLE);
+      control.row = new QuestSettingsScreen.ConfigRow(this.px, this.uiDescriptionTextColorBaseY, this.pw, trs(label), trs(subtitle), () -> "", null);
+      this.addConfigRow(control.row, QuestSettingsScreen.ConfigTab.COLORS);
       control.field = new EditBox(this.font, this.px + this.pw - 45, this.uiDescriptionTextColorBaseY + 3, 39, 14, Component.empty());
       control.field.setMaxLength(7);
       control.field.setEditable(true);
@@ -973,8 +1067,10 @@ public final class QuestSettingsScreen extends Screen {
             this.updateColorFieldText(control.field, value, control.fallback);
          }
       });
+      control.swatch = new QuestSettingsScreen.ColorSwatchButton(control);
       this.detailColorControls.add(control);
       this.addRenderableWidget(control.field);
+      this.addRenderableWidget(control.swatch);
    }
 
    private void cycleQuestWidgetTextColor() {
@@ -1089,6 +1185,9 @@ public final class QuestSettingsScreen extends Screen {
          Config.PINNED_QUEST_HUD_POSITION.set(this.pinnedHudPos);
          Config.HIDE_QUEST_BOOK_IN_INVENTORY.set(this.hideQuestBookInInventory);
          Config.QUEST_BOOK_INVENTORY_BUTTON_POSITION.set(this.questBookInventoryButtonPosition);
+         Config.QUEST_BOOK_INVENTORY_BUTTON_X.set(Math.max(-512, Math.min(512, this.questBookInventoryButtonX)));
+         Config.QUEST_BOOK_INVENTORY_BUTTON_Y.set(Math.max(-512, Math.min(512, this.questBookInventoryButtonY)));
+         Config.QUEST_BOOK_SIDE.set("right".equals(this.questBookSide) ? "right" : "left");
          Config.CENTER_INVENTORY_WITH_QUEST_PANEL.set(this.centerInventoryWithQuestPanel);
          Config.HIDE_CATEGORY_HEADER.set(this.hideCategoryHeader);
          Config.FILTER_DISPLAY_MODE.set(this.filterDisplayMode);
@@ -1196,6 +1295,9 @@ public final class QuestSettingsScreen extends Screen {
          this.pinnedHudPos = "bottom_left";
          this.hideQuestBookInInventory = false;
          this.questBookInventoryButtonPosition = "beside_recipe_book";
+         this.questBookInventoryButtonX = 125;
+         this.questBookInventoryButtonY = 61;
+         this.questBookSide = "left";
          this.centerInventoryWithQuestPanel = true;
          this.filterDisplayMode = "tabs";
          if (this.canManageServerSettings()) {
@@ -1207,7 +1309,7 @@ public final class QuestSettingsScreen extends Screen {
          this.expandTreeToggle = true;
       }
 
-      if (tab == QuestSettingsScreen.ConfigTab.ALL || tab == QuestSettingsScreen.ConfigTab.STYLE) {
+      if (tab == QuestSettingsScreen.ConfigTab.ALL || tab == QuestSettingsScreen.ConfigTab.STYLE || tab == QuestSettingsScreen.ConfigTab.COLORS) {
          this.hideQuestWidgetIcons = false;
          this.questTextScale = 1.0;
          this.questIconScale = 1.0;
@@ -1295,7 +1397,7 @@ public final class QuestSettingsScreen extends Screen {
       }
 
       String lower = raw.trim().toLowerCase();
-      return !"beside_recipe_book".equals(lower) && !"above_offhand_slot".equals(lower) ? "beside_recipe_book" : lower;
+      return !"beside_recipe_book".equals(lower) && !"above_offhand_slot".equals(lower) && !"custom".equals(lower) ? "beside_recipe_book" : lower;
    }
 
    private String normalizeDescriptionTextAlignment(String raw) {
@@ -1424,6 +1526,7 @@ public final class QuestSettingsScreen extends Screen {
 
          this.renderConfigScrollbar(gg);
          this.popupMenus.renderDropdownMenu(gg, this.font, mouseX, mouseY, this::preferredLanguageOptions);
+         this.renderColorPicker(gg, mouseX, mouseY);
          if (!this.popupMenus.hasOpenMenu()) {
             this.renderPendingTooltipOnTop(gg);
          }
@@ -1558,9 +1661,11 @@ public final class QuestSettingsScreen extends Screen {
 
       this.layoutColorField(this.questWidgetTextColorField, this.uiQuestWidgetTextColorRow, top, bottom);
       this.layoutColorField(this.descriptionTextColorField, this.uiDescriptionTextColorRow, top, bottom);
+      this.layoutCoordinateFields(top, bottom);
 
       for (QuestSettingsScreen.ColorConfigControl control : this.detailColorControls) {
          this.layoutColorField(control.field, control.row, top, bottom);
+         this.layoutColorSwatch(control.swatch, control.row, top, bottom);
       }
 
       if (this.configSearchField != null) {
@@ -1649,6 +1754,34 @@ public final class QuestSettingsScreen extends Screen {
       }
    }
 
+   private void layoutColorSwatch(QuestSettingsScreen.ColorSwatchButton swatch, QuestSettingsScreen.ConfigRow row, int top, int bottom) {
+      if (swatch != null && row != null) {
+         swatch.setPosition(this.px + this.pw - 80, row.getY() + 3);
+         boolean visible = row.visible && row.getY() + row.getHeight() > top && row.getY() < bottom;
+         swatch.visible = visible;
+         swatch.active = visible;
+      }
+   }
+
+   private void layoutCoordinateFields(int top, int bottom) {
+      if (this.questBookInventoryButtonXField == null || this.questBookInventoryButtonYField == null || this.uiInventoryButtonPositionRow == null) {
+         return;
+      }
+
+      boolean visible = this.page == QuestSettingsScreen.Page.CONFIG
+         && "custom".equals(this.questBookInventoryButtonPosition)
+         && this.uiInventoryButtonPositionRow.visible
+         && this.uiInventoryButtonPositionRow.getY() + this.uiInventoryButtonPositionRow.getHeight() > top
+         && this.uiInventoryButtonPositionRow.getY() < bottom;
+      int y = this.uiInventoryButtonPositionRow.getY() + 3;
+      this.questBookInventoryButtonXField.setPosition(this.px + this.pw - 66, y);
+      this.questBookInventoryButtonYField.setPosition(this.px + this.pw - 33, y);
+      this.questBookInventoryButtonXField.visible = visible;
+      this.questBookInventoryButtonXField.active = visible;
+      this.questBookInventoryButtonYField.visible = visible;
+      this.questBookInventoryButtonYField.active = visible;
+   }
+
    private void renderConfigScrollbar(GuiGraphicsExtractor gg) {
       int max = this.maxConfigScroll();
       if (max > 0) {
@@ -1664,6 +1797,65 @@ public final class QuestSettingsScreen extends Screen {
             gg.fill(trackX1, thumbY, trackX2, thumbY + thumbH, -7303024);
          }
       }
+   }
+
+   private void openColorPicker(QuestSettingsScreen.ColorConfigControl control) {
+      this.openColorPicker = control;
+      this.configDirty = true;
+   }
+
+   private void renderColorPicker(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      QuestSettingsScreen.ColorConfigControl control = this.openColorPicker;
+      if (control == null || control.swatch == null || !control.swatch.visible) {
+         return;
+      }
+
+      int width = 80;
+      int height = 28;
+      int x = Math.max(2, Math.min(this.width - width - 2, control.swatch.getX() - 60));
+      int y = Math.max(2, Math.min(this.height - height - 2, control.swatch.getY() + 17));
+      gg.fill(x, y, x + width, y + height, -16777216);
+      gg.fill(x + 1, y + 1, x + width - 1, y + height - 1, -7697782);
+      for (int index = 0; index < COLOR_PICKER_PALETTE.length; index++) {
+         int cellX = x + 4 + index % 8 * 9;
+         int cellY = y + 4 + index / 8 * 10;
+         int color = QuestTextFormatting.opaque(COLOR_PICKER_PALETTE[index]);
+         gg.fill(cellX, cellY, cellX + 8, cellY + 9, color);
+         if (mouseX >= cellX && mouseX < cellX + 8 && mouseY >= cellY && mouseY < cellY + 9) {
+            gg.fill(cellX, cellY, cellX + 8, cellY + 1, -1);
+            gg.fill(cellX, cellY + 8, cellX + 8, cellY + 9, -1);
+            gg.fill(cellX, cellY, cellX + 1, cellY + 9, -1);
+            gg.fill(cellX + 7, cellY, cellX + 8, cellY + 9, -1);
+         }
+      }
+   }
+
+   private boolean clickColorPicker(double mouseX, double mouseY) {
+      QuestSettingsScreen.ColorConfigControl control = this.openColorPicker;
+      if (control == null || control.swatch == null) {
+         return false;
+      }
+
+      int width = 80;
+      int height = 28;
+      int x = Math.max(2, Math.min(this.width - width - 2, control.swatch.getX() - 60));
+      int y = Math.max(2, Math.min(this.height - height - 2, control.swatch.getY() + 17));
+      if (mouseX < x || mouseX >= x + width || mouseY < y || mouseY >= y + height) {
+         this.openColorPicker = null;
+         return true;
+      }
+
+      int column = (int)(mouseX - x - 4) / 9;
+      int row = (int)(mouseY - y - 4) / 10;
+      int index = row * 8 + column;
+      if (column >= 0 && column < 8 && row >= 0 && row < 2 && index < COLOR_PICKER_PALETTE.length) {
+         String value = String.format(Locale.ROOT, "%06X", COLOR_PICKER_PALETTE[index]);
+         control.value = value;
+         control.field.setValue(value);
+         this.configDirty = true;
+         this.openColorPicker = null;
+      }
+      return true;
    }
 
    public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
@@ -1694,6 +1886,10 @@ public final class QuestSettingsScreen extends Screen {
       double mouseY = event.y();
       int button = event.button();
       if (this.page == QuestSettingsScreen.Page.CONFIG && button == 1) {
+         if (this.openColorPicker != null) {
+            return this.clickColorPicker(mouseX, mouseY);
+         }
+
          if (this.popupMenus.hasOpenMenu()) {
             this.popupMenus.clickDropdownMenu(mouseX, mouseY, this::preferredLanguageOptions, this::applyPreferredLanguage);
             return true;
@@ -1871,11 +2067,40 @@ public final class QuestSettingsScreen extends Screen {
       private String value;
       private QuestSettingsScreen.ConfigRow row;
       private EditBox field;
+      private QuestSettingsScreen.ColorSwatchButton swatch;
 
       private ColorConfigControl(ConfigValue<String> config, String fallback) {
          this.config = config;
          this.fallback = fallback;
          this.value = fallback;
+      }
+   }
+
+   private final class ColorSwatchButton extends AbstractButton {
+      private final QuestSettingsScreen.ColorConfigControl control;
+
+      private ColorSwatchButton(QuestSettingsScreen.ColorConfigControl control) {
+         super(0, 0, 14, 14, Component.empty());
+         this.control = control;
+      }
+
+      public void onPress(InputWithModifiers input) {
+         QuestSettingsScreen.this.openColorPicker(this.control);
+      }
+
+      protected void extractContents(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTick) {
+         int color = QuestTextFormatting.opaque(Integer.parseInt(QuestSettingsScreen.this.normalizeThemeColor(this.control.value, this.control.fallback), 16));
+         gg.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + this.height, -16777216);
+         gg.fill(this.getX() + 1, this.getY() + 1, this.getX() + this.width - 1, this.getY() + this.height - 1, color);
+         if (this.isMouseOver(mouseX, mouseY)) {
+            gg.fill(this.getX(), this.getY(), this.getX() + this.width, this.getY() + 1, -1);
+            gg.fill(this.getX(), this.getY() + this.height - 1, this.getX() + this.width, this.getY() + this.height, -1);
+            gg.fill(this.getX(), this.getY(), this.getX() + 1, this.getY() + this.height, -1);
+            gg.fill(this.getX() + this.width - 1, this.getY(), this.getX() + this.width, this.getY() + this.height, -1);
+         }
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
       }
    }
 
@@ -2049,6 +2274,7 @@ public final class QuestSettingsScreen extends Screen {
    private enum ConfigTab {
       ALL("ui.boundless.settings.tab.all"),
       STYLE("ui.boundless.settings.tab.style"),
+      COLORS("ui.boundless.settings.tab.colors"),
       UI("ui.boundless.settings.tab.ui"),
       FEATURES("ui.boundless.settings.tab.features");
 

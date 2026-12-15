@@ -8,6 +8,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.net.URI;
+import com.mojang.blaze3d.Blaze3D;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Minecraft;
@@ -61,6 +63,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
    private static final int HEADER_HEIGHT = 19;
    private static final int DESC_CHAR_LIMIT = 180;
    private static final Pattern ITEM_ID_PATTERN = Pattern.compile("\\b[a-z0-9_.-]+:[a-z0-9_./-]+\\b");
+   private static final Pattern LINK_PATTERN = Pattern.compile("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)");
    private static final Identifier TEX_PIN = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/icons/pin.png");
    private static final Identifier TEX_PIN_HOVER = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/icons/pin-hovered.png");
    private static final Identifier TEX_UNPIN = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/icons/unpin.png");
@@ -394,7 +397,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
          int maxScroll = Math.max(0, this.measuredContentHeight + 12 - viewportH);
          this.scrollY = Mth.clamp(this.scrollY, 0.0F, maxScroll);
          if (stickyHeader) {
-            this.quest.iconItem().ifPresent(item -> this.renderScaledItem(gg, new ItemStack(item), x + 4, y + 2));
+            this.renderQuestIcon(gg, this.quest.icon, x + 4, y + 2);
             String title = this.quest.name;
             int nameWidth = w - 32 - 18;
             this.drawEmojiAwareHeaderTitle(gg, title, x + 26, y + 6, nameWidth);
@@ -430,6 +433,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
             boolean needsMore = Config.enableDescriptionReadMore() && full.length() > 180;
             int wrapHeight = this.drawFormattedDescription(gg, cache.descriptionLines, x + 4, curY[0], w - 8);
             this.addDescriptionItemRegions(cache.descriptionLines, x + 4, curY[0], w - 8);
+            this.addDescriptionLinkRegions(cache.descriptionLines, x + 4, curY[0], w - 8);
             if (needsMore) {
                int toggleY = curY[0] + wrapHeight + 2;
                String toggleText = this.descExpanded
@@ -472,7 +476,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                }
 
                if (depQuest != null) {
-                  depQuest.iconItem().ifPresent(icon -> this.renderScaledItem(gg, new ItemStack(icon), x + 4, lineY));
+                  this.renderQuestIcon(gg, depQuest.icon, x + 4, lineY);
                }
 
                this.drawScaledString(gg, depName, textX, lineY + 4, color);
@@ -1587,6 +1591,18 @@ public final class QuestDetailsPanel extends AbstractWidget {
       String text = raw == null ? "" : raw;
 
       for (int i = 0; i < text.length(); i++) {
+         Matcher link = LINK_PATTERN.matcher(text);
+         link.region(i, text.length());
+         if (link.lookingAt()) {
+            String label = link.group(1);
+            for (int labelIndex = 0; labelIndex < label.length(); labelIndex++) {
+               chars.add(new QuestDetailsPanel.StyledDescriptionChar(label.charAt(labelIndex), defaultColor, false, false, false, false, null, link.group(2)));
+            }
+
+            i = link.end() - 1;
+            continue;
+         }
+
          int emojiEnd = QuestEditorEmojis.tokenEnd(text, i);
          if (emojiEnd >= 0) {
             chars.add(new QuestDetailsPanel.StyledDescriptionChar('\u0000', defaultColor, false, false, false, false, text.substring(i + 1, emojiEnd)));
@@ -1611,6 +1627,28 @@ public final class QuestDetailsPanel extends AbstractWidget {
       boolean highlight = false;
 
       for (int i = 0; i < text.length(); i++) {
+         Matcher link = LINK_PATTERN.matcher(text);
+         link.region(i, text.length());
+         if (link.lookingAt()) {
+            String label = link.group(1);
+            for (int labelIndex = 0; labelIndex < label.length(); labelIndex++) {
+               chars.add(
+                  new QuestDetailsPanel.StyledDescriptionChar(
+                     label.charAt(labelIndex), color, bold, italic, encrypted, underlined, strikethrough, highlight, null, link.group(2)
+                  )
+               );
+            }
+
+            i = link.end() - 1;
+            continue;
+         }
+
+         if (this.isEscapedSlash(text, i)) {
+            chars.add(new QuestDetailsPanel.StyledDescriptionChar('/', color, bold, italic, encrypted, underlined, strikethrough, highlight, null));
+            i++;
+            continue;
+         }
+
          if (this.startsWithColorToken(text, i)) {
             char code = Character.toLowerCase(text.charAt(i + 1));
             if (code == 'l') {
@@ -1723,28 +1761,47 @@ public final class QuestDetailsPanel extends AbstractWidget {
       return r << 16 | g << 8 | b;
    }
 
+   private void renderQuestIcon(GuiGraphicsExtractor graphics, String raw, int x, int y) {
+      if (raw == null || raw.isBlank()) {
+         return;
+      }
+
+      String effectId = raw.startsWith("boundless:effect/") ? raw.substring("boundless:effect/".length()).replaceFirst("/", ":") : null;
+      if (effectId != null) {
+         QuestEditorItemIcons.renderEffectPickerIcon(graphics, QuestEditorItemIcons.effectIconStack(effectId), x, y);
+         return;
+      }
+
+      String emoji = QuestEditorEmojis.nameFromIconId(raw);
+      if (emoji != null) {
+         this.renderScaledTextureIcon(graphics, QuestEditorEmojis.texture(emoji), x, y);
+         return;
+      }
+
+      Identifier customTexture = QuestEditorCustomIcons.texture(raw);
+      if (customTexture != null) {
+         this.renderScaledTextureIcon(graphics, customTexture, x, y);
+         return;
+      }
+
+      try {
+         Identifier texture = Identifier.parse(raw);
+         if (texture.getPath().startsWith("textures/") && this.textureExists(texture)) {
+            this.renderScaledTextureIcon(graphics, texture, x, y);
+            return;
+         }
+      } catch (RuntimeException ignored) {
+      }
+
+      ItemStack stack = QuestEditorItemIcons.iconStackFromId(raw);
+      if (!stack.isEmpty()) {
+         this.renderScaledItem(graphics, stack, x, y);
+      }
+   }
+
    private void renderCategoryIcon(GuiGraphicsExtractor graphics, QuestData.Category category, int x, int y) {
       if (category != null) {
-         String emoji = QuestEditorEmojis.nameFromIconId(category.icon);
-         if (emoji != null) {
-            this.renderScaledTextureIcon(graphics, QuestEditorEmojis.texture(emoji), x, y);
-         } else {
-            Identifier customTexture = QuestEditorCustomIcons.texture(category.icon);
-            if (customTexture != null) {
-               this.renderScaledTextureIcon(graphics, customTexture, x, y);
-            } else {
-               try {
-                  Identifier texture = Identifier.parse(category.icon);
-                  if (texture.getPath().startsWith("textures/") && this.textureExists(texture)) {
-                     this.renderScaledTextureIcon(graphics, texture, x, y);
-                     return;
-                  }
-               } catch (RuntimeException var8) {
-               }
-
-               category.iconItem().ifPresent(item -> this.renderScaledItem(graphics, new ItemStack(item), x, y));
-            }
-         }
+         this.renderQuestIcon(graphics, category.icon, x, y);
       }
    }
 
@@ -1868,6 +1925,51 @@ public final class QuestDetailsPanel extends AbstractWidget {
       return count;
    }
 
+   private void addDescriptionLinkRegions(List<QuestDetailsPanel.DescriptionLine> lines, int x, int y, int maxWidth) {
+      if (lines == null || lines.isEmpty() || maxWidth <= 0) {
+         return;
+      }
+
+      float scale = this.textScale();
+      int wrapWidth = this.scaledWrapWidth(maxWidth);
+      int lineY = y;
+      for (QuestDetailsPanel.DescriptionLine line : lines) {
+         int offset = this.descriptionAlignmentOffset(line, wrapWidth);
+         int extraSpace = this.descriptionExtraSpacePerGap(line, wrapWidth);
+         int remainder = this.descriptionExtraSpaceRemainder(line, wrapWidth);
+         int spacesSeen = 0;
+         int prefixWidth = 0;
+         int index = 0;
+         while (index < line.chars.size()) {
+            QuestDetailsPanel.StyledDescriptionChar current = line.chars.get(index);
+            if (current.link == null) {
+               if (current.value == ' ') {
+                  prefixWidth += extraSpace + (spacesSeen < remainder ? 1 : 0);
+                  spacesSeen++;
+               }
+
+               prefixWidth += this.descriptionCharWidth(current);
+               index++;
+               continue;
+            }
+
+            String link = current.link;
+            int linkWidth = 0;
+            int linkStart = prefixWidth;
+            while (index < line.chars.size() && link.equals(line.chars.get(index).link)) {
+               QuestDetailsPanel.StyledDescriptionChar linked = line.chars.get(index++);
+               linkWidth += this.descriptionCharWidth(linked);
+            }
+
+            int regionX = x + Math.round((offset + linkStart) * scale);
+            this.depRegions.add(new QuestDetailsPanel.DepClickRegion(regionX, lineY, Math.max(1, Math.round(linkWidth * scale)), this.scaledLineHeight(), link));
+            prefixWidth += linkWidth;
+         }
+
+         lineY += this.scaledLineHeight();
+      }
+   }
+
    private Component formatColorCodes(String raw, int defaultColor) {
       if (!Config.enableDescriptionColors()) {
          return Component.literal(this.stripColorTokens(raw)).withStyle(Style.EMPTY.withColor(defaultColor));
@@ -1882,6 +1984,12 @@ public final class QuestDetailsPanel extends AbstractWidget {
       int segStart = 0;
 
       for (int i = 0; i < text.length(); i++) {
+         if (this.isEscapedSlash(text, i)) {
+            out.append(Component.literal("/").withStyle(Style.EMPTY.withColor(current).withBold(bold).withItalic(italic).withObfuscated(encrypted)));
+            i++;
+            continue;
+         }
+
          if (this.startsWithColorToken(text, i)) {
             if (i > segStart) {
                out.append(
@@ -1926,7 +2034,10 @@ public final class QuestDetailsPanel extends AbstractWidget {
       StringBuilder out = new StringBuilder(text.length());
 
       for (int i = 0; i < text.length(); i++) {
-         if (this.startsWithColorToken(text, i)) {
+         if (this.isEscapedSlash(text, i)) {
+            out.append('/');
+            i++;
+         } else if (this.startsWithColorToken(text, i)) {
             i++;
          } else if (this.startsWithVanillaFormat(text, i)) {
             if (Character.toLowerCase(text.charAt(i + 1)) == 'x' && this.parseVanillaHexColor(text, i) != null) {
@@ -1943,7 +2054,14 @@ public final class QuestDetailsPanel extends AbstractWidget {
    }
 
    private boolean startsWithColorToken(String text, int index) {
-      return index + 1 < text.length() && text.charAt(index) == '/' && this.isColorTokenCode(text.charAt(index + 1));
+      return index > 0 && text.charAt(index - 1) == '\\'
+         ? false
+         : index + 1 < text.length() && text.charAt(index) == '/' && this.isColorTokenCode(text.charAt(index + 1));
+   }
+
+   private boolean isEscapedSlash(String text, int index) {
+      return index + 1 < text.length()
+         && ((text.charAt(index) == '\\' && text.charAt(index + 1) == '/') || (text.charAt(index) == '/' && text.charAt(index + 1) == '/'));
    }
 
    private boolean isColorTokenCode(char code) {
@@ -2235,6 +2353,15 @@ public final class QuestDetailsPanel extends AbstractWidget {
                this.descExpanded = !this.descExpanded;
                this.invalidateLayoutCache();
                return true;
+            }
+
+            if (r.questId.startsWith("https://") || r.questId.startsWith("http://")) {
+               try {
+                  Blaze3D.openUri(URI.create(r.questId));
+                  return true;
+               } catch (IllegalArgumentException ignored) {
+                  return true;
+               }
             }
 
             QuestData.Quest depQuest = QuestData.byId(r.questId).orElse(null);
@@ -2713,17 +2840,45 @@ public final class QuestDetailsPanel extends AbstractWidget {
       final boolean strikethrough;
       final boolean highlight;
       final String emoji;
+      final String link;
 
       StyledDescriptionChar(char value, int color, boolean bold, boolean italic, boolean encrypted, boolean highlight) {
          this(value, color, bold, italic, encrypted, false, false, highlight, null);
       }
 
       StyledDescriptionChar(char value, int color, boolean bold, boolean italic, boolean encrypted, boolean highlight, String emoji) {
-         this(value, color, bold, italic, encrypted, false, false, highlight, emoji);
+         this(value, color, bold, italic, encrypted, false, false, highlight, emoji, null);
+      }
+
+      StyledDescriptionChar(char value, int color, boolean bold, boolean italic, boolean encrypted, boolean highlight, String emoji, String link) {
+         this(value, color, bold, italic, encrypted, false, false, highlight, emoji, link);
       }
 
       StyledDescriptionChar(
-         char value, int color, boolean bold, boolean italic, boolean encrypted, boolean underlined, boolean strikethrough, boolean highlight, String emoji
+         char value,
+         int color,
+         boolean bold,
+         boolean italic,
+         boolean encrypted,
+         boolean underlined,
+         boolean strikethrough,
+         boolean highlight,
+         String emoji
+      ) {
+         this(value, color, bold, italic, encrypted, underlined, strikethrough, highlight, emoji, null);
+      }
+
+      StyledDescriptionChar(
+         char value,
+         int color,
+         boolean bold,
+         boolean italic,
+         boolean encrypted,
+         boolean underlined,
+         boolean strikethrough,
+         boolean highlight,
+         String emoji,
+         String link
       ) {
          this.value = value;
          this.color = color;
@@ -2734,6 +2889,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
          this.strikethrough = strikethrough;
          this.highlight = highlight;
          this.emoji = emoji;
+         this.link = link;
       }
    }
 }

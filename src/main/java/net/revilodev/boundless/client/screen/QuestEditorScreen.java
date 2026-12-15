@@ -2697,6 +2697,16 @@ public final class QuestEditorScreen extends QuestEditor {
    protected boolean clickTitleFormatterButton(double mouseX, double mouseY, InputWithModifiers input) {
       EditBox target = this.focusedTitleFormatBox();
       if (target == null) {
+         if (this.questDescriptionBox != null && this.questDescriptionBox.isFocused()) {
+            for (QuestEditorControls.TextInsertButton formatButton : this.descriptionFormatButtons) {
+               if (formatButton.visible && formatButton.active && formatButton.isMouseOver(mouseX, mouseY)) {
+                  formatButton.onPress(input);
+                  this.setFocused(this.questDescriptionBox);
+                  return true;
+               }
+            }
+         }
+
          return false;
       }
 

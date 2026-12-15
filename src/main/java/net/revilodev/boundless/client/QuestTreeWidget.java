@@ -283,10 +283,10 @@ public final class QuestTreeWidget extends AbstractWidget {
             boolean complete = this.isComplete(quest);
             boolean selected = this.selectedQuestId.equals(quest.id);
             gg.blit(RenderPipelines.GUI_TEXTURED, nodeTexture(quest.treeBackground, complete, selected || quest == hovered), x, y, 0.0F, 0.0F, 32, 32, 32, 32);
-            quest.iconItem().ifPresent(item -> gg.item(new ItemStack(item), x + 8, y + 8));
+            QuestEditorItemIcons.renderIcon(gg, quest.icon, x + 8, y + 8);
             if (complete) {
                gg.blit(RenderPipelines.GUI_TEXTURED, ICON_COMPLETE, x + 18, y + 18, 0.0F, 0.0F, 11, 11, 11, 11);
-            } else if (state.redeemable) {
+            } else if (state.redeemable || QuestTracker.canAcknowledge(quest, this.minecraft.player)) {
                gg.blit(RenderPipelines.GUI_TEXTURED, ICON_ATTENTION, x + 23, y + 10, 0.0F, 0.0F, 6, 13, 6, 13);
             }
          }

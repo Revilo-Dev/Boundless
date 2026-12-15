@@ -3,6 +3,8 @@ package net.revilodev.boundless.client.editor;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import com.mojang.brigadier.StringReader;
+import net.minecraft.commands.arguments.item.ItemParser;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.RenderPipelines;
@@ -30,7 +32,12 @@ public final class QuestEditorItemIcons {
    public static ItemStack iconStackFromId(String raw) {
       if (raw != null && !raw.isBlank()) {
          try {
-            return new ItemStack((ItemLike)BuiltInRegistries.ITEM.getOptional(Identifier.parse(raw)).orElseThrow());
+            QuestItemSpec spec = QuestItemSpec.parse(raw);
+            if (!spec.components.isBlank() && Minecraft.getInstance().player != null) {
+               return new ItemParser(Minecraft.getInstance().player.registryAccess()).parse(new StringReader(spec.commandSyntax())).createItemStack(1);
+            }
+
+            return new ItemStack((ItemLike)BuiltInRegistries.ITEM.getOptional(Identifier.parse(spec.id)).orElseThrow());
          } catch (Exception ignored) {
             return ItemStack.EMPTY;
          }

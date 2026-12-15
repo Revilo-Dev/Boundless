@@ -73,6 +73,13 @@ public final class QuestPanelClient {
          }
 
          int right = panelX + st.panelWidth;
+         if (Config.questBookOnRight()) {
+            right += 41;
+         }
+
+         if (detailsDocked(st)) {
+            right = Math.max(right, computeDetailsX(inv, st) + st.detailsPanelWidth);
+         }
          int bottom = panelY + st.panelHeight;
          if (st.filter != null && st.filter.visible) {
             bottom = Math.max(bottom, st.filter.getY() + st.filter.getHeight());
@@ -372,6 +379,33 @@ public final class QuestPanelClient {
       lastQuestOpen = false;
    }
 
+   public static void openQuestBook() {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (!isQuestBookEnabled() || minecraft.player == null) {
+         return;
+      }
+
+      if (minecraft.gui.screen() == null) {
+         minecraft.gui.setScreen(new net.revilodev.boundless.client.screen.StandaloneQuestBookScreen());
+      } else if (minecraft.gui.screen() instanceof InventoryScreen inv) {
+         State state = STATES.get(inv);
+         if (state != null) {
+            state.open = true;
+            lastQuestOpen = true;
+            relayoutPanel(inv, state);
+         }
+      }
+   }
+
+   public static void closeQuestBook() {
+      Minecraft minecraft = Minecraft.getInstance();
+      if (minecraft.gui.screen() instanceof net.revilodev.boundless.client.screen.StandaloneQuestBookScreen) {
+         minecraft.gui.setScreen(null);
+      } else {
+         closeAllOpenPanels();
+      }
+   }
+
    public static void applyConfigChanges() {
       for (QuestPanelClient.State st : STATES.values()) {
          if (st != null) {
@@ -456,13 +490,19 @@ public final class QuestPanelClient {
       int tabsWidth = Config.disableCategories() ? 0 : 41;
       int panelSpan = st.panelWidth + (detailsDocked(st) ? st.detailsPanelWidth + 2 : 0);
       int total = tabsWidth + panelSpan + 2 + invW;
-      int centered = (screenW - total) / 2 + tabsWidth + panelSpan + 2;
-      return Math.min(screenW - invW, Math.max(panelSpan + tabsWidth + 2, centered));
+      int centered = (screenW - total) / 2;
+      if (!Config.questBookOnRight()) {
+         centered += tabsWidth + panelSpan + 2;
+      }
+
+      return Math.min(screenW - invW, Math.max(2, centered));
    }
 
    private static int computePanelX(InventoryScreen inv, QuestPanelClient.State st) {
       int dockedDetailsWidth = detailsDocked(st) ? st.detailsPanelWidth + 2 : 0;
-      return inv.getLeftPos() - st.panelWidth - dockedDetailsWidth - 2;
+      return Config.questBookOnRight()
+         ? inv.getLeftPos() + inv.getImageWidth() + 2
+         : inv.getLeftPos() - st.panelWidth - dockedDetailsWidth - 2;
    }
 
    private static int computeDetailsX(InventoryScreen inv, QuestPanelClient.State st) {
@@ -470,7 +510,8 @@ public final class QuestPanelClient {
    }
 
    private static int computeTabsX(InventoryScreen inv, QuestPanelClient.State st) {
-      return computePanelX(inv, st) - 41;
+      int panelX = computePanelX(inv, st);
+      return Config.questBookOnRight() ? panelX + st.panelWidth - 3 : panelX - 41;
    }
 
    private static int computePanelY(InventoryScreen inv, QuestPanelClient.State st) {
@@ -508,7 +549,9 @@ public final class QuestPanelClient {
 
    private static boolean requiresResponsiveCenter(InventoryScreen inv, QuestPanelClient.State st) {
       int naturalLeft = st.originalLeft == null ? getLeft(inv) : st.originalLeft;
-      return Config.centerInventoryWithQuestPanel() || naturalLeft - st.panelWidth - 2 < (Config.disableCategories() ? 2 : 41);
+      return Config.centerInventoryWithQuestPanel()
+         || (!Config.questBookOnRight() && naturalLeft - st.panelWidth - 2 < (Config.disableCategories() ? 2 : 41))
+         || (Config.questBookOnRight() && naturalLeft + inv.getImageWidth() + st.panelWidth + 2 > inv.width - 2);
    }
 
    private static void setPanelChildBounds(InventoryScreen inv, QuestPanelClient.State st) {
@@ -582,7 +625,8 @@ public final class QuestPanelClient {
       if (st.settingsButton != null) {
          int bgx = computePanelX(inv, st);
          int bgy = computePanelY(inv, st);
-         st.settingsButton.setPosition(bgx - 22, bgy + st.panelHeight - st.settingsButton.getHeight());
+         int settingsX = Config.questBookOnRight() ? bgx + st.panelWidth + 2 : bgx - 22;
+         st.settingsButton.setPosition(settingsX, bgy + st.panelHeight - st.settingsButton.getHeight());
       }
 
       if (st.expandButton != null && st.tree != null) {
@@ -906,6 +950,10 @@ public final class QuestPanelClient {
    private static boolean dispatchPanelClick(InventoryScreen screen, QuestPanelClient.State st, MouseButtonEvent event) {
       return click(screen, st.searchBox, event)
          || click(screen, st.expandButton, event)
+         || click(screen, st.details == null ? null : st.details.backButton(), event)
+         || click(screen, st.details == null ? null : st.details.completeButton(), event)
+         || click(screen, st.details == null ? null : st.details.rejectButton(), event)
+         || click(screen, st.details == null ? null : st.details.scrollButton(), event)
          || click(screen, st.details, event)
          || click(screen, st.tabs, event)
          || click(screen, st.filter, event)
@@ -938,13 +986,13 @@ public final class QuestPanelClient {
 
    private static int computeQuestButtonX(InventoryScreen inv) {
       String mode = Config.questBookInventoryButtonPosition();
-      int offset = "above_offhand_slot".equals(mode) ? 76 : 125;
+      int offset = "custom".equals(mode) ? Config.questBookInventoryButtonX() : ("above_offhand_slot".equals(mode) ? 76 : 125);
       return inv.getLeftPos() + offset;
    }
 
    private static int computeQuestButtonY(InventoryScreen inv) {
       String mode = Config.questBookInventoryButtonPosition();
-      int offset = "above_offhand_slot".equals(mode) ? 43 : 61;
+      int offset = "custom".equals(mode) ? Config.questBookInventoryButtonY() : ("above_offhand_slot".equals(mode) ? 43 : 61);
       return inv.getTopPos() + offset;
    }
 
