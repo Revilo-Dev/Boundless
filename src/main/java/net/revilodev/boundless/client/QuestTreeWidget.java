@@ -195,6 +195,12 @@ public final class QuestTreeWidget extends AbstractWidget {
          gg.pose().popMatrix();
          gg.disableScissor();
          this.renderZoomButtons(gg);
+      }
+   }
+
+   public void renderHoverTooltipOnTop(GuiGraphicsExtractor gg, int mouseX, int mouseY) {
+      if (this.visible && !this.tooltipSuppressed && !this.isOverZoomControls(mouseX, mouseY)) {
+         QuestData.Quest hovered = this.questAt(mouseX, mouseY);
          if (hovered != null) {
             gg.pose().pushMatrix();
             gg.nextStratum();
@@ -649,6 +655,10 @@ public final class QuestTreeWidget extends AbstractWidget {
    }
 
    private QuestData.Quest questAt(double mouseX, double mouseY) {
+      if (mouseX < this.getX() || mouseX > this.getX() + this.width || mouseY < this.getY() || mouseY > this.getY() + this.height) {
+         return null;
+      }
+
       double canvasX = this.canvasX(mouseX);
       double canvasY = this.canvasY(mouseY);
 

@@ -33,6 +33,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.revilodev.boundless.client.ClientQuestEvents;
 import net.revilodev.boundless.client.QuestBookKeybinds;
 import net.revilodev.boundless.client.QuestPanelClient;
+import net.revilodev.boundless.client.toast.QuestUnlockedToast;
 import net.revilodev.boundless.command.BoundlessCommands;
 import net.revilodev.boundless.compat.AuraCompat;
 import net.revilodev.boundless.item.ModItems;
@@ -83,6 +84,7 @@ public final class BoundlessMod {
       NeoForge.EVENT_BUS.addListener(QuestPanelClient::onScreenClosing);
       NeoForge.EVENT_BUS.addListener(QuestPanelClient::onScreenRenderPre);
       NeoForge.EVENT_BUS.addListener(QuestPanelClient::onScreenRenderPost);
+      NeoForge.EVENT_BUS.addListener(QuestUnlockedToast::onRenderGui);
       NeoForge.EVENT_BUS.addListener(QuestPanelClient::onMouseScrolled);
       NeoForge.EVENT_BUS.addListener(QuestPanelClient::onMouseButtonPressed);
       NeoForge.EVENT_BUS.addListener(ClientQuestEvents::onClientLogin);

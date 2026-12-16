@@ -609,8 +609,7 @@ public abstract class QuestEditor extends Screen {
       this.ftbImportSection = new QuestEditorScreen.FtbImportSection(this.font, this::selectFtbQuestImportFolder, () -> this.ftbImportRunning);
       this.addRenderableWidget(this.ftbImportSection);
       this.catIdBox = this.createBox(trs("field.category_id"), 20);
-      this.catNameBox = this.createBox(trs("field.category_name"), 20);
-      this.catNameBox.setMaxLength(128);
+      this.catNameBox = this.makeTitleBox(trs("field.category_name"));
       this.catIconBox = this.createIconPickerBox(trs("field.category_icon"));
       this.catBackgroundBox = this.createIconPickerBox(trs("field.category_background"));
       this.catBackgroundModeButton = Button.builder(Component.empty(), button -> this.cycleCategoryBackgroundMode()).bounds(0, 0, 40, 20).build();
@@ -640,8 +639,7 @@ public abstract class QuestEditor extends Screen {
       this.addRenderableWidget(this.categorySubCategorySection);
       this.subIdBox = this.createBox(trs("field.subcategory_id"), 20);
       this.subCategoryBox = this.createBox(trs("field.parent_category_id"), 20);
-      this.subNameBox = this.createBox(trs("field.subcategory_name"), 20);
-      this.subNameBox.setMaxLength(128);
+      this.subNameBox = this.makeTitleBox(trs("field.subcategory_name"));
       this.subIconBox = this.createIconPickerBox(trs("field.subcategory_icon"));
       this.subDefaultOpenToggle = this.createToggle(false);
       this.questIdBox = this.createBox(trs("field.quest_id"), 20);
@@ -718,6 +716,15 @@ public abstract class QuestEditor extends Screen {
    protected EditBox createBox(String hint, int height) {
       EditBox box = new EditBox(this.font, 0, 0, this.pw - 4, height, Component.literal(hint));
       box.setMaxLength(1024);
+      box.visible = false;
+      box.active = false;
+      this.addRenderableWidget(box);
+      return box;
+   }
+
+   protected EditBox makeTitleBox(String hint) {
+      EditBox box = new EditBox(this.font, 0, 0, this.pw - 4, 20, Component.literal(hint));
+      box.setMaxLength(128);
       box.visible = false;
       box.active = false;
       this.addRenderableWidget(box);
@@ -1076,6 +1083,7 @@ public abstract class QuestEditor extends Screen {
                   subCategory.path = target;
                   this.stageCurrentPackChange(trs("status.saved_to_staging"));
                   QuestEditorPackFiles.queueBackupPack(this.currentPack, "saved");
+                  this.invalidateQuestListIndex();
                   this.categorySubCategorySection.setEntries(this.categorySubCategories(categoryId));
                   this.refreshLeftList(true, false);
                } catch (IOException exception) {
@@ -1093,6 +1101,7 @@ public abstract class QuestEditor extends Screen {
          try {
             if (Files.deleteIfExists(subCategory.path)) {
                this.stageCurrentPackChange(trs("status.deletion_staged"));
+               this.invalidateQuestListIndex();
                this.categorySubCategorySection.setEntries(this.categorySubCategories(this.catIdBox.getValue()));
                this.refreshLeftList(true, false);
             }
@@ -2274,7 +2283,7 @@ public abstract class QuestEditor extends Screen {
       if ("__categories__".equals(entry.id)) {
          this.setMode(QuestEditorModels.Mode.CATEGORY_LIST);
       } else if ("__subcategories__".equals(entry.id)) {
-         this.setMode(QuestEditorModels.Mode.CATEGORY_LIST);
+         this.setMode(QuestEditorModels.Mode.SUBCATEGORY_LIST);
       } else {
          if ("__quests__".equals(entry.id)) {
             this.setMode(QuestEditorModels.Mode.QUEST_LIST);
@@ -2998,6 +3007,12 @@ public abstract class QuestEditor extends Screen {
    }
 
    protected static String savedEntryId(Path existingPath, EditBox idBox, EditBox nameBox) {
+      String currentValue = idBox == null ? "" : idBox.getValue();
+      String currentId = currentValue == null ? "" : currentValue.trim();
+      return existingPath == null && !Config.showIdField() ? questIdFromName(nameBox == null ? "" : nameBox.getValue()) : currentId;
+   }
+
+   protected static String savedEntryId(Path existingPath, EditBox idBox, ScaledMultiLineEditBox nameBox) {
       String currentValue = idBox == null ? "" : idBox.getValue();
       String currentId = currentValue == null ? "" : currentValue.trim();
       return existingPath == null && !Config.showIdField() ? questIdFromName(nameBox == null ? "" : nameBox.getValue()) : currentId;

@@ -835,7 +835,6 @@ public final class BoundlessNetwork {
             Config.AUTO_CLAIM_QUEST_REWARDS.set(p.autoClaimQuestRewards());
             Config.ENABLE_QUEST_REJECTING.set(p.enableQuestRejecting());
             Config.ENABLE_QUEST_SCROLLS.set(p.enableQuestScrolls());
-            Config.QUICK_EDIT.set(p.quickEdit());
             Config.DISABLE_QUEST_BOOK.set(p.disableQuestBook());
             Config.SPAWN_WITH_QUEST_BOOK.set(p.spawnWithQuestBook());
             Config.saveLater();
@@ -1182,7 +1181,6 @@ public final class BoundlessNetwork {
                p.autoClaimQuestRewards(),
                p.enableQuestRejecting(),
                p.enableQuestScrolls(),
-               p.quickEdit(),
                p.disableQuestBook(),
                p.spawnWithQuestBook()
             );

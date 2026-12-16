@@ -65,6 +65,10 @@ public final class QuestPanelClient {
    public static List<Rect2i> getJeiExtraAreas(InventoryScreen inv) {
       QuestPanelClient.State st = STATES.get(inv);
       if (st != null && st.open) {
+         if (Config.questBookOnRight()) {
+            JeiCompat.setIngredientListHidden(inv, true);
+         }
+
          int panelX = computePanelX(inv, st);
          int panelY = computePanelY(inv, st);
          int left = Config.disableCategories() ? panelX : computeTabsX(inv, st);
@@ -226,6 +230,7 @@ public final class QuestPanelClient {
    public static void onScreenClosing(Closing e) {
       QuestPanelClient.State st = STATES.remove(e.getScreen());
       if (st != null) {
+         JeiCompat.setIngredientListHidden(st.inv, false);
          if (st.selectedCategory != null && !st.selectedCategory.isBlank()) {
             lastSelectedCategory = st.selectedCategory;
          }
@@ -241,8 +246,13 @@ public final class QuestPanelClient {
       Screen s = e.getScreen();
       QuestPanelClient.State st = STATES.get(s);
       if (st != null && s instanceof InventoryScreen inv) {
+         if (st.open && Config.questBookOnRight()) {
+            JeiCompat.setIngredientListHidden(inv, true);
+         }
+
          if (!isQuestBookEnabled() && st.open) {
             st.open = false;
+            JeiCompat.setIngredientListHidden(inv, false);
             if (st.originalLeft != null) {
                setLeft(inv, st.originalLeft);
             }
@@ -511,7 +521,7 @@ public final class QuestPanelClient {
 
    private static int computeTabsX(InventoryScreen inv, QuestPanelClient.State st) {
       int panelX = computePanelX(inv, st);
-      return Config.questBookOnRight() ? panelX + st.panelWidth - 3 : panelX - 41;
+      return Config.questBookOnRight() ? panelX + st.panelWidth - 14 : panelX - 41;
    }
 
    private static int computePanelY(InventoryScreen inv, QuestPanelClient.State st) {
@@ -544,6 +554,7 @@ public final class QuestPanelClient {
 
       reposition(inv, st);
       updateVisibility(st);
+      JeiCompat.setIngredientListHidden(inv, st.open && Config.questBookOnRight());
       JeiCompat.refreshScreenLayout(inv);
    }
 
@@ -598,6 +609,7 @@ public final class QuestPanelClient {
       }
 
       if (st.tabs != null) {
+         st.tabs.setMirrored(Config.questBookOnRight());
          st.tabs.setBounds(computeTabsX(inv, st), bgy + 4, 44, st.panelHeight + 34);
       }
 
@@ -723,6 +735,10 @@ public final class QuestPanelClient {
 
          if (st.filter != null && st.filter.visible) {
             st.filter.renderHoverTooltipOnTop(e.getGuiGraphics());
+         }
+
+         if (st.tree != null && st.tree.visible) {
+            st.tree.renderHoverTooltipOnTop(e.getGuiGraphics(), e.getMouseX(), e.getMouseY());
          }
       }
    }
@@ -986,13 +1002,13 @@ public final class QuestPanelClient {
 
    private static int computeQuestButtonX(InventoryScreen inv) {
       String mode = Config.questBookInventoryButtonPosition();
-      int offset = "custom".equals(mode) ? Config.questBookInventoryButtonX() : ("above_offhand_slot".equals(mode) ? 76 : 125);
+      int offset = "above_offhand_slot".equals(mode) ? 76 : 125;
       return inv.getLeftPos() + offset;
    }
 
    private static int computeQuestButtonY(InventoryScreen inv) {
       String mode = Config.questBookInventoryButtonPosition();
-      int offset = "custom".equals(mode) ? Config.questBookInventoryButtonY() : ("above_offhand_slot".equals(mode) ? 43 : 61);
+      int offset = "above_offhand_slot".equals(mode) ? 43 : 61;
       return inv.getTopPos() + offset;
    }
 

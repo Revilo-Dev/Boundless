@@ -20,6 +20,8 @@ import net.revilodev.boundless.quest.QuestTracker;
 public final class CategoryTabsWidget extends AbstractWidget {
    private static final Identifier TAB = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab.png");
    private static final Identifier TAB_SELECTED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab_selected.png");
+   private static final Identifier TAB_RIGHT = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab-right.png");
+   private static final Identifier TAB_SELECTED_RIGHT = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab_selected-right.png");
    private static final Identifier MOVE_DOWN = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_down.png");
    private static final Identifier MOVE_UP = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_up.png");
    private static final Identifier MOVE_DOWN_HIGHLIGHTED = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/arrow_down-highlighted.png");
@@ -44,6 +46,7 @@ public final class CategoryTabsWidget extends AbstractWidget {
    private Component pendingTooltip;
    private int pendingTooltipX;
    private int pendingTooltipY;
+   private boolean mirrored;
 
    private int tabRenderX() {
       return this.getX() + Math.max(0, this.width - this.cellW);
@@ -59,6 +62,10 @@ public final class CategoryTabsWidget extends AbstractWidget {
       this.setY(y);
       this.width = w;
       this.height = h;
+   }
+
+   public void setMirrored(boolean mirrored) {
+      this.mirrored = mirrored;
    }
 
    public void setCategories(List<QuestData.Category> list) {
@@ -155,12 +162,13 @@ public final class CategoryTabsWidget extends AbstractWidget {
                int i = idx - start;
                int top = y + i * (this.cellH + this.gap);
                boolean sel = !this.selected.isBlank() && c.id.equalsIgnoreCase(this.selected);
-               Identifier tex = sel ? TAB_SELECTED : TAB;
+               Identifier tex = this.mirrored ? (sel ? TAB_SELECTED_RIGHT : TAB_RIGHT) : (sel ? TAB_SELECTED : TAB);
                int renderX = x + 2 - (sel ? 1 : 0);
                gg.blit(RenderPipelines.GUI_TEXTURED, tex, renderX, top, 0.0F, 0.0F, 35, 27, 35, 27);
                c.iconItem().ifPresent(it -> gg.item(new ItemStack(it), renderX + 10, top + 5));
                if (this.hasRedeemableQuest(c)) {
-                  gg.blit(RenderPipelines.GUI_TEXTURED, ATTENTION, renderX + 27, top + 2, 0.0F, 0.0F, 4, 11, 4, 11);
+                  int attentionX = renderX + (this.mirrored ? 4 : 27);
+                  gg.blit(RenderPipelines.GUI_TEXTURED, ATTENTION, attentionX, top + 2, 0.0F, 0.0F, 4, 11, 4, 11);
                }
 
                boolean hover = mouseX >= x && mouseX < x + this.cellW && mouseY >= top && mouseY < top + this.cellH;

@@ -18,6 +18,9 @@ import net.minecraft.network.chat.Style;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
 import net.revilodev.boundless.client.QuestTextFormatting;
+import net.revilodev.boundless.Config;
+import net.revilodev.boundless.client.GuiTextColors;
+import net.revilodev.boundless.client.QuestPanelSlider;
 
 public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
    private static final int CURSOR_INSERT_COLOR = -1;
@@ -30,6 +33,7 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
    private final float textScale;
    private final double lineHeight;
    private final boolean allowColorFormatting;
+   private boolean singleLine;
    private long focusedTime = Util.getMillis();
    private int textColor = -2039584;
 
@@ -49,6 +53,13 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
 
    public void setCharacterLimit(int characterLimit) {
       this.textField.setCharacterLimit(characterLimit);
+   }
+
+   public void setSingleLine(boolean singleLine) {
+      this.singleLine = singleLine;
+      if (singleLine && this.textField.value().indexOf('\n') >= 0) {
+         this.setValue(this.textField.value().replace('\n', ' '));
+      }
    }
 
    public void setWidth(int width) {
@@ -176,6 +187,11 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
    }
 
    public boolean keyPressed(KeyEvent event) {
+      if (this.singleLine && (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN
+         || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER)) {
+         return true;
+      }
+
       return this.textField.keyPressed(event);
    }
 
@@ -324,7 +340,7 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
          int barHeight = Math.max(10, (int)(trackHeight * (this.height - this.totalInnerPadding()) / (double)this.getInnerHeight()));
          int barY = trackTop + (int)((trackHeight - barHeight) * (this.scrollAmount() / maxScroll));
          guiGraphics.fill(this.getX() + this.width - 4, trackTop, this.getX() + this.width - 2, trackBottom, -12566464);
-         guiGraphics.fill(this.getX() + this.width - 4, barY, this.getX() + this.width - 2, barY + barHeight, -6250336);
+         QuestPanelSlider.renderThumb(guiGraphics, this.getX() + this.width - 4, barY, barHeight);
       }
    }
 
@@ -572,16 +588,16 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
 
    private int formatColor(char code, int fallback) {
       return switch (Character.toLowerCase(code)) {
-         case 'a' -> 11184810;
-         case 'b' -> 5592575;
+         case 'a' -> GuiTextColors.color("colorCodeA", Config.colorCode('a', fallback));
+         case 'b' -> GuiTextColors.color("colorCodeB", Config.colorCode('b', fallback));
          default -> fallback;
-         case 'g' -> 5635925;
-         case 'o' -> 16755200;
-         case 'p' -> 11163135;
-         case 'r' -> 16733525;
-         case 'w' -> 5636095;
+         case 'g' -> GuiTextColors.color("colorCodeG", Config.colorCode('g', fallback));
+         case 'o' -> GuiTextColors.color("colorCodeO", Config.colorCode('o', fallback));
+         case 'p' -> GuiTextColors.color("colorCodeP", Config.colorCode('p', fallback));
+         case 'r' -> GuiTextColors.color("colorCodeR", Config.colorCode('r', fallback));
+         case 'w' -> GuiTextColors.color("colorCodeW", Config.colorCode('w', fallback));
          case 'x' -> this.textColor & 16777215;
-         case 'y' -> 16777045;
+         case 'y' -> GuiTextColors.color("colorCodeY", Config.colorCode('y', fallback));
       };
    }
 

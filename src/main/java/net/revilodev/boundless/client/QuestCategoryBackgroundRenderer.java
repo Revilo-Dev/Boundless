@@ -70,7 +70,15 @@ public final class QuestCategoryBackgroundRenderer {
    }
 
    private static void renderTexture(GuiGraphicsExtractor graphics, String assetId, int x, int y, int width, int height, boolean tiled, int tileSize) {
-      Identifier texture = QuestEditorCustomIcons.texture(assetId.trim());
+      String value = assetId == null ? "" : assetId.trim();
+      Identifier texture = QuestEditorCustomIcons.texture(value);
+      if (texture == null && !value.isBlank()) {
+         try {
+            texture = Identifier.parse(value);
+         } catch (RuntimeException ignored) {
+         }
+      }
+
       if (texture != null) {
          graphics.enableScissor(x, y, x + width, y + height);
          if (!tiled) {

@@ -1,13 +1,17 @@
 package net.revilodev.boundless.client;
 
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import net.minecraft.client.gui.Font;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.Mth;
 import net.minecraft.util.Util;
+import net.revilodev.boundless.Config;
 
 public final class QuestTextFormatting {
+   private static final Pattern LINK_PATTERN = Pattern.compile("\\[([^\\]]+)]\\((https?://[^)\\s]+)\\)");
    private QuestTextFormatting() {
    }
 
@@ -16,6 +20,10 @@ public final class QuestTextFormatting {
    }
 
    public static Component component(String raw, int defaultColor) {
+      return component(raw, defaultColor, false);
+   }
+
+   public static Component component(String raw, int defaultColor, boolean underlineLinks) {
       String text = raw == null ? "" : raw;
       MutableComponent result = Component.empty();
       StringBuilder segment = new StringBuilder();
@@ -26,6 +34,15 @@ public final class QuestTextFormatting {
       boolean highlight = false;
 
       for (int index = 0; index < text.length(); index++) {
+         Matcher link = LINK_PATTERN.matcher(text);
+         link.region(index, text.length());
+         if (link.lookingAt()) {
+            append(result, segment, color, bold, italic, encrypted, highlight);
+            result.append(Component.literal(link.group(1)).withStyle(Style.EMPTY.withColor(0x55AAFF).withUnderlined(underlineLinks)));
+            index = link.end() - 1;
+            continue;
+         }
+
          if (isEscapedSlash(text, index)) {
             segment.append('/');
             index++;
@@ -87,7 +104,11 @@ public final class QuestTextFormatting {
    }
 
    public static Component componentByWidth(String raw, int defaultColor, Font font, int maxWidth) {
-      Component full = component(raw, defaultColor);
+      return componentByWidth(raw, defaultColor, font, maxWidth, false);
+   }
+
+   public static Component componentByWidth(String raw, int defaultColor, Font font, int maxWidth, boolean underlineLinks) {
+      Component full = component(raw, defaultColor, underlineLinks);
       if (font == null || font.width(full) <= maxWidth) {
          return full;
       }
@@ -104,7 +125,7 @@ public final class QuestTextFormatting {
             index++;
          } else {
             int end = index + 1;
-            if (font.width(component(text.substring(0, end) + "...", defaultColor)) > maxWidth) {
+            if (font.width(component(text.substring(0, end) + "...", defaultColor, underlineLinks)) > maxWidth) {
                break;
             }
 
@@ -112,7 +133,7 @@ public final class QuestTextFormatting {
          }
       }
 
-      return component(text.substring(0, lastEnd) + "...", defaultColor);
+      return component(text.substring(0, lastEnd) + "...", defaultColor, underlineLinks);
    }
 
    private static void append(MutableComponent result, StringBuilder segment, int color, boolean bold, boolean italic, boolean encrypted, boolean highlight) {
@@ -170,17 +191,8 @@ public final class QuestTextFormatting {
    }
 
    private static int color(char code, int fallback) {
-      return switch (Character.toLowerCase(code)) {
-         case 'a' -> 11184810;
-         case 'b' -> 5592575;
-         default -> fallback & 16777215;
-         case 'g' -> 5635925;
-         case 'o' -> 16755200;
-         case 'p' -> 11163135;
-         case 'r' -> 16733525;
-         case 'w' -> 5636095;
-         case 'y' -> 16777045;
-      };
+      String key = "colorCode" + Character.toUpperCase(code);
+      return GuiTextColors.color(key, Config.colorCode(code, fallback & 16777215));
    }
 
    private static int highlight(int color) {

@@ -16,7 +16,7 @@ Boundless registers a common NeoForge config at `config/boundless-common.toml`. 
 |---|---|---|
 | `UI.pinnedQuestHudPosition` | `bottom_left` | Pinned HUD corner: `top_left`, `top_right`, `bottom_left`, or `bottom_right`. Invalid runtime values fall back to `bottom_left`. |
 | `UI.hideQuestBookInInventory` | `false` | Hides the inventory quest button. |
-| `UI.questBookInventoryButtonPosition` | `beside_recipe_book` | `beside_recipe_book` or `above_offhand_slot`. |
+| `UI.questBookInventoryButtonPosition` | `beside_recipe_book` | `beside_recipe_book` or `above_offhand_slot`; legacy custom values fall back to the default. |
 | `UI.centerInventoryWithQuestPanel` | `true` | Centers the inventory and its open quest panel as one combined layout. |
 | `UI.hideCategoryHeader` | `false` | Hides the category banner above quest content. |
 | `UI.filterDisplayMode` | `tabs` | Filter controls: `tabs`, `buttons`, or `hidden`. |
@@ -25,6 +25,7 @@ Boundless registers a common NeoForge config at `config/boundless-common.toml`. 
 | `UI.hideQuestWidgetIcons` | `false` | Removes icons from quest rows. |
 | `UI.questTextScale` | `1.0` (`0.5`–`1.0`) | Scales quest list titles and description/objective/reward text. |
 | `UI.questIconScale` | `1.0` (`0.5`–`1.0`) | Scales quest list and detail icons. |
+| `UI.sliderStyle` | `new` | Settings scrollbar style: `new` uses the texture-backed slider, `classic` uses the legacy bar. |
 | `UI.enableQuestSearchBox` | `false` | Displays quest-name search above the quest list. |
 | `UI.stickySubCategoryHeaders` | `true` | Keeps the active sub-category header visible while a list scrolls. |
 | `UI.stickyDescriptionHeaders` | `true` | Keeps the quest title/header fixed above long details. |
@@ -35,6 +36,12 @@ Boundless registers a common NeoForge config at `config/boundless-common.toml`. 
 | `UI.enableDescriptionTextWrapping` | `true` | Wraps descriptions to the detail panel width. |
 | `UI.descriptionTextAlignment` | `left` | `left`, `center`, `right`, or `adjust` (justified). |
 | `UI.enableQuestToasts` | `true` | Shows quest-unlocked toast notifications. |
+
+## GUI Text Colors
+
+The style settings expose the editable GUI text colors, including headers, sub-category headings, read-more controls, pinned quests, toast text, objective labels, rewards, and formatting tokens. The complete default color map is provided at `assets/boundless/gui_colors.json`.
+
+Texture packs can override that file at the same resource path: `assets/boundless/gui_colors.json`. Values are six-digit RGB strings, with or without a leading `#`. A texture-pack override takes precedence over the matching client config value, so packs can keep their text palette consistent with their GUI art. Unknown keys and invalid values are ignored.
 
 ## Functionality Options
 
@@ -56,6 +63,9 @@ Boundless registers a common NeoForge config at `config/boundless-common.toml`. 
 | Key | Default | Effect |
 |---|---|---|
 | `Development.devMode` | `false` | Enables rate-limited Boundless performance diagnostics in the log. Keep off during normal play. |
+| `Development.debugQuestLoading` | `false` | Enables quest-pack loading and evaluation diagnostics while `devMode` is on. |
+| `Development.debugUiPerformance` | `false` | Enables slow UI-frame diagnostics while `devMode` is on. |
+| `Development.debugNetworkTransfers` | `false` | Enables quest-pack transfer diagnostics while `devMode` is on. |
 
 ## Related Fixed Values
 

@@ -85,6 +85,8 @@ automatically in the background so changes apply immediately.
 
 Includes controls for filter display mode, category visibility behavior, questbook visibility, pinning, auto-claim, quest scrolls, search box, toasts, and related options.
 
+Debug controls can be enabled or disabled independently. Disabling the master debug control also turns off the diagnostic log categories. When the questbook is configured on the right, its category tabs mirror to the inventory edge and the JEI ingredient list is hidden while the questbook is open, then restored when it closes.
+
 ## Commands
 
 Root command:

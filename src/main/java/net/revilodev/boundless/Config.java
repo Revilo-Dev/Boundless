@@ -34,9 +34,7 @@ public final class Config {
       .defineListAllowEmpty(List.of("appliedQuestPacks"), List::of, o -> o instanceof String);
    public static final ConfigValue<List<? extends String>> DISABLED_QUEST_PACKS = BUILDER.comment("Instance questpack IDs explicitly disabled by the server.")
       .defineListAllowEmpty(List.of("disabledQuestPacks"), List::of, o -> o instanceof String);
-   public static final ConfigValue<String> PINNED_QUEST_HUD_POSITION = BUILDER.comment(
-         "Pin the Quest hud to the: bottom_left, bottom_right, top_left, top_right"
-      )
+   public static final ConfigValue<String> PINNED_QUEST_HUD_POSITION = BUILDER.comment("Legacy pinned quest HUD position.")
       .define("pinnedQuestHudPosition", "bottom_left", o -> {
          if (!(o instanceof String s)) {
             return false;
@@ -45,17 +43,21 @@ public final class Config {
             return var2.equals("top_left") || var2.equals("top_right") || var2.equals("bottom_left") || var2.equals("bottom_right");
          }
       });
+   public static final ModConfigSpec.IntValue PINNED_QUEST_HUD_X = BUILDER.comment("Pinned quest HUD horizontal position as a screen percentage from 0 to 10000.")
+      .defineInRange("pinnedQuestHudX", 0, 0, 10000);
+   public static final ModConfigSpec.IntValue PINNED_QUEST_HUD_Y = BUILDER.comment("Pinned quest HUD vertical position as a screen percentage from 0 to 10000.")
+      .defineInRange("pinnedQuestHudY", 10000, 0, 10000);
    public static final ConfigValue<Boolean> HIDE_QUEST_BOOK_IN_INVENTORY = BUILDER.comment("If true, hides the quest book button in the inventory screen.")
       .define("hideQuestBookInInventory", false);
    public static final ConfigValue<String> QUEST_BOOK_INVENTORY_BUTTON_POSITION = BUILDER.comment(
-         "Quest book button position in inventory: beside_recipe_book, above_offhand_slot, custom"
+         "Quest book button position in inventory: beside_recipe_book or above_offhand_slot"
       )
       .define("questBookInventoryButtonPosition", "beside_recipe_book", o -> {
          if (!(o instanceof String s)) {
             return false;
          } else {
             String var2 = s.trim().toLowerCase();
-            return var2.equals("beside_recipe_book") || var2.equals("above_offhand_slot") || var2.equals("custom");
+            return var2.equals("beside_recipe_book") || var2.equals("above_offhand_slot");
          }
       });
    public static final ModConfigSpec.IntValue QUEST_BOOK_INVENTORY_BUTTON_X = BUILDER.comment(
@@ -66,8 +68,14 @@ public final class Config {
          "Custom quest book button Y position relative to the inventory GUI."
       )
       .defineInRange("questBookInventoryButtonY", 61, -512, 512);
+   public static final ModConfigSpec.IntValue QUEST_TOAST_X = BUILDER.comment("Quest toast horizontal position as a screen percentage from 0 to 10000.")
+      .defineInRange("questToastX", 10000, 0, 10000);
+   public static final ModConfigSpec.IntValue QUEST_TOAST_Y = BUILDER.comment("Quest toast vertical position as a screen percentage from 0 to 10000.")
+      .defineInRange("questToastY", 1000, 0, 10000);
    public static final ConfigValue<String> QUEST_BOOK_SIDE = BUILDER.comment("Side of the inventory GUI for the questbook: left or right.")
       .define("questBookSide", "left", o -> o instanceof String s && (s.trim().equalsIgnoreCase("left") || s.trim().equalsIgnoreCase("right")));
+   public static final ConfigValue<String> SLIDER_STYLE = BUILDER.comment("Settings scrollbar style: new or classic.")
+      .define("sliderStyle", "new", o -> o instanceof String s && (s.trim().equalsIgnoreCase("new") || s.trim().equalsIgnoreCase("classic")));
    public static final ConfigValue<Boolean> CENTER_INVENTORY_WITH_QUEST_PANEL = BUILDER.comment(
          "If true, centers inventory and quest panel together when the quest panel is open."
       )
@@ -121,6 +129,11 @@ public final class Config {
          "Hex color used for quest description text when no inline color token overrides it. Example: CFCFCF"
       )
       .define("descriptionTextColor", "CFCFCF", Config::isHexColor);
+   public static final ConfigValue<String> HEADER_TEXT_COLOR = colorConfig("headerTextColor", "555555", "category and settings header text");
+   public static final ConfigValue<String> SUBCATEGORY_TEXT_COLOR = colorConfig("subCategoryTextColor", "D0D0D0", "sub-category header text");
+   public static final ConfigValue<String> READ_MORE_TEXT_COLOR = colorConfig("readMoreTextColor", "55AAFF", "read more and read less text");
+   public static final ConfigValue<String> PINNED_QUEST_TEXT_COLOR = colorConfig("pinnedQuestTextColor", "FFFFFF", "pinned quest HUD text");
+   public static final ConfigValue<String> QUEST_TOAST_TEXT_COLOR = colorConfig("toastTextColor", "555555", "quest toast text");
    public static final ConfigValue<String> DESCRIPTION_TITLE_COLOR = colorConfig("descriptionTitleColor", "FFFFFF", "quest description titles");
    public static final ConfigValue<String> REQUIRES_TEXT_COLOR = colorConfig("requiresTextColor", "FF9F0F", "requirement headings");
    public static final ConfigValue<String> SUBMIT_TEXT_COLOR = colorConfig("submitTextColor", "1D9633", "submit and input headings");
@@ -135,6 +148,14 @@ public final class Config {
    public static final ConfigValue<String> COMPLETED_TEXT_COLOR = colorConfig("completedTextColor", "55FF55", "completed objective text");
    public static final ConfigValue<String> INCOMPLETE_TEXT_COLOR = colorConfig("incompleteTextColor", "FF5555", "incomplete and invalid objective text");
    public static final ConfigValue<String> UNLOCK_TEXT_COLOR = colorConfig("unlockTextColor", "FFD700", "category unlock text");
+   public static final ConfigValue<String> COLOR_CODE_A = colorConfig("colorCodeA", "AAAAAA", "the /a text token");
+   public static final ConfigValue<String> COLOR_CODE_B = colorConfig("colorCodeB", "55AAFF", "the /b text token");
+   public static final ConfigValue<String> COLOR_CODE_G = colorConfig("colorCodeG", "55FF55", "the /g text token");
+   public static final ConfigValue<String> COLOR_CODE_O = colorConfig("colorCodeO", "FFAA00", "the /o text token");
+   public static final ConfigValue<String> COLOR_CODE_P = colorConfig("colorCodeP", "AA00AA", "the /p text token");
+   public static final ConfigValue<String> COLOR_CODE_R = colorConfig("colorCodeR", "FF5555", "the /r text token");
+   public static final ConfigValue<String> COLOR_CODE_W = colorConfig("colorCodeW", "55FFFF", "the /w text token");
+   public static final ConfigValue<String> COLOR_CODE_Y = colorConfig("colorCodeY", "FFFF55", "the /y text token");
    public static final ConfigValue<Boolean> ENABLE_DESCRIPTION_READ_MORE = BUILDER.comment(
          "If true, long quest descriptions collapse behind a read-more toggle."
       )
@@ -183,13 +204,13 @@ public final class Config {
    public static final ConfigValue<Boolean> DEBUG_QUEST_LOADING = BUILDER.comment(
          "Logs questpack discovery, parsing, reload, and evaluation timings while devMode is enabled."
       )
-      .define("debugQuestLoading", true);
+      .define("debugQuestLoading", false);
    public static final ConfigValue<Boolean> DEBUG_UI_PERFORMANCE = BUILDER.comment("Logs slow quest book and editor UI frames while devMode is enabled.")
-      .define("debugUiPerformance", true);
+      .define("debugUiPerformance", false);
    public static final ConfigValue<Boolean> DEBUG_NETWORK_TRANSFERS = BUILDER.comment(
          "Logs questpack upload, download, and synchronization diagnostics while devMode is enabled."
       )
-      .define("debugNetworkTransfers", true);
+      .define("debugNetworkTransfers", false);
    public static final ModConfigSpec SPEC = BUILDER.build();
 
    public static Path boundlessConfigRoot() {
@@ -365,7 +386,6 @@ public final class Config {
       boolean autoClaimQuestRewards,
       boolean enableQuestRejecting,
       boolean enableQuestScrolls,
-      boolean quickEdit,
       boolean disableQuestBook,
       boolean spawnWithQuestBook
    ) {
@@ -379,7 +399,6 @@ public final class Config {
       AUTO_CLAIM_QUEST_REWARDS.set(autoClaimQuestRewards);
       ENABLE_QUEST_REJECTING.set(enableQuestRejecting);
       ENABLE_QUEST_SCROLLS.set(enableQuestScrolls);
-      QUICK_EDIT.set(quickEdit);
       DISABLE_QUEST_BOOK.set(disableQuestBook);
       SPAWN_WITH_QUEST_BOOK.set(spawnWithQuestBook);
    }
@@ -452,7 +471,16 @@ public final class Config {
       }
 
       s = s.trim().toLowerCase();
-      return !s.equals("beside_recipe_book") && !s.equals("above_offhand_slot") && !s.equals("custom") ? "beside_recipe_book" : s;
+      return !s.equals("beside_recipe_book") && !s.equals("above_offhand_slot") ? "beside_recipe_book" : s;
+   }
+
+   public static String sliderStyle() {
+      Object value = SLIDER_STYLE.get();
+      if (value instanceof String s && "classic".equalsIgnoreCase(s.trim())) {
+         return "classic";
+      }
+
+      return "new";
    }
 
    public static int questBookInventoryButtonX() {
@@ -562,6 +590,57 @@ public final class Config {
 
    public static int questWidgetTextColor() {
       return parseHexColor((String)QUEST_WIDGET_TEXT_COLOR.get(), 16777215);
+   }
+
+   public static int headerTextColor() {
+      return parseHexColor((String)HEADER_TEXT_COLOR.get(), 5592405);
+   }
+
+   public static int subCategoryTextColor() {
+      return parseHexColor((String)SUBCATEGORY_TEXT_COLOR.get(), 13684944);
+   }
+
+   public static int readMoreTextColor() {
+      return parseHexColor((String)READ_MORE_TEXT_COLOR.get(), 5614335);
+   }
+
+   public static int pinnedQuestTextColor() {
+      return parseHexColor((String)PINNED_QUEST_TEXT_COLOR.get(), 16777215);
+   }
+
+   public static int questToastTextColor() {
+      return parseHexColor((String)QUEST_TOAST_TEXT_COLOR.get(), 5592405);
+   }
+
+   public static int pinnedQuestHudX() {
+      return PINNED_QUEST_HUD_X.get();
+   }
+
+   public static int pinnedQuestHudY() {
+      return PINNED_QUEST_HUD_Y.get();
+   }
+
+   public static int questToastX() {
+      return QUEST_TOAST_X.get();
+   }
+
+   public static int questToastY() {
+      return QUEST_TOAST_Y.get();
+   }
+
+   public static int colorCode(char code, int fallback) {
+      ConfigValue<String> value = switch (Character.toLowerCase(code)) {
+         case 'a' -> COLOR_CODE_A;
+         case 'b' -> COLOR_CODE_B;
+         case 'g' -> COLOR_CODE_G;
+         case 'o' -> COLOR_CODE_O;
+         case 'p' -> COLOR_CODE_P;
+         case 'r' -> COLOR_CODE_R;
+         case 'w' -> COLOR_CODE_W;
+         case 'y' -> COLOR_CODE_Y;
+         default -> null;
+      };
+      return value == null ? fallback : parseHexColor(value.get(), fallback);
    }
 
    public static int descriptionTextColor() {

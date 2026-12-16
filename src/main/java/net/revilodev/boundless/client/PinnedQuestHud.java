@@ -337,13 +337,10 @@ public final class PinnedQuestHud {
                   int drawW = Mth.floor(105.600006F);
                   int drawH = Mth.floor(21.12F);
                   int gap = Mth.floor(2.64F);
-                  String pos = Config.pinnedQuestHudPosition();
-                  boolean top = pos != null && pos.startsWith("top");
-                  boolean right = pos != null && pos.endsWith("right");
-                  int baseX = right ? sw - drawW - 10 : 10;
                   int count = Math.min(3, PINS.size());
-                  int topPad = 22;
-                  int baseY = top ? topPad : sh - 10 - count * drawH - (count - 1) * gap - 24;
+                  int stackH = count * drawH + (count - 1) * gap;
+                  int baseX = Math.round((sw - drawW) * Config.pinnedQuestHudX() / 10000.0F);
+                  int baseY = Math.round((sh - stackH) * Config.pinnedQuestHudY() / 10000.0F);
                   int idx = 0;
 
                   for (String qid : PINS) {
@@ -361,7 +358,8 @@ public final class PinnedQuestHud {
                         gg.pose().translate(x, y);
                         gg.pose().scale(0.66F, 0.66F);
                         gg.blit(RenderPipelines.GUI_TEXTURED, TEX_BG, 0, 0, 0.0F, 0.0F, 160, 32, 160, 32);
-                        gg.text(mc.font, mc.font.plainSubstrByWidth(q.name, 152), 6, 6, -13948117, false);
+                        int textColor = GuiTextColors.color("pinnedQuestTextColor", Config.pinnedQuestTextColor());
+                        gg.text(mc.font, mc.font.plainSubstrByWidth(q.name, 152), 6, 6, QuestTextFormatting.opaque(textColor), false);
                         renderTargetsRow(gg, mc, q, player, 6, 18, 158);
                         gg.pose().popMatrix();
                         idx++;
@@ -431,7 +429,8 @@ public final class PinnedQuestHud {
                }
 
                if (!first) {
-                  gg.text(mc.font, " | ", cx, baseY, -11908534, false);
+                  int textColor = GuiTextColors.color("pinnedQuestTextColor", Config.pinnedQuestTextColor());
+                  gg.text(mc.font, " | ", cx, baseY, QuestTextFormatting.opaque(textColor), false);
                   cx += sepW;
                }
 
@@ -444,7 +443,8 @@ public final class PinnedQuestHud {
                   cx += iconSlot;
                }
 
-               gg.text(mc.font, tv.text, cx, baseY, -11908534, false);
+               int textColor = GuiTextColors.color("pinnedQuestTextColor", Config.pinnedQuestTextColor());
+               gg.text(mc.font, tv.text, cx, baseY, QuestTextFormatting.opaque(textColor), false);
                cx += textW;
                first = false;
                drawn++;

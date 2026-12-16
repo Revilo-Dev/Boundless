@@ -69,6 +69,7 @@ public final class QuestListWidget extends AbstractWidget {
    private int topInset = 0;
    private boolean useConfigScaling = true;
    private boolean alwaysShowIcons;
+   private boolean showScrollbar = true;
    private boolean draggingScrollbar;
 
    public QuestListWidget(int x, int y, int w, int h, Consumer<QuestData.Quest> onClick) {
@@ -151,6 +152,11 @@ public final class QuestListWidget extends AbstractWidget {
 
    public void setAlwaysShowIcons(boolean alwaysShowIcons) {
       this.alwaysShowIcons = alwaysShowIcons;
+   }
+
+   public void setShowScrollbar(boolean showScrollbar) {
+      this.showScrollbar = showScrollbar;
+      this.draggingScrollbar = false;
    }
 
    private float configuredTextScale() {
@@ -534,13 +540,19 @@ public final class QuestListWidget extends AbstractWidget {
 
          gg.disableScissor();
          int content = this.contentHeight(rows);
-         if (content > viewportHeight) {
+         if (this.showScrollbar && content > viewportHeight) {
+            int trackX = this.getX() + this.width + 4;
+            int trackY = this.getY() - 3;
             float maxScroll = content - viewportHeight;
-            float ratio = (float)viewportHeight / content;
-            int barH = Math.max(12, (int)(viewportHeight * ratio));
+            int barH = this.scrollbarHeight(viewportHeight, content);
             float scrollRatio = maxScroll <= 0.0F ? 0.0F : this.scrollY / maxScroll;
-            int barY = contentTop + (int)((viewportHeight - barH) * scrollRatio);
-            gg.fill(this.getX() + this.width + 4, barY, this.getX() + this.width + 6, barY + barH, -8355712);
+            int barY = trackY + (int)((QuestPanelSlider.TRACK_HEIGHT - barH) * scrollRatio);
+
+            if (Config.sliderStyle().equals("classic")) {
+               QuestPanelSlider.renderClassic(gg, trackX, trackY, barY, barH);
+            } else {
+               QuestPanelSlider.render(gg, trackX, trackY, barY, barH);
+            }
          }
       }
    }
@@ -590,11 +602,12 @@ public final class QuestListWidget extends AbstractWidget {
       String symbol = this.isSubOpen(activeHeader) ? "-" : "+";
       int symbolWidth = (int)(this.mc.font.width(symbol) * textScale);
       int symbolX = this.getX() + this.width - symbolWidth - 2;
+      int subCategoryColor = GuiTextColors.color("subCategoryTextColor", Config.subCategoryTextColor());
       int maxWidth = (int)((symbolX - textX - 2) / textScale);
-      Component formattedName = QuestTextFormatting.componentByWidth(name, widgetTextColor, this.mc.font, maxWidth);
+      Component formattedName = QuestTextFormatting.componentByWidth(name, subCategoryColor, this.mc.font, maxWidth);
       int textY = contentTop + (h - (int)(9.0F * textScale)) / 2 + 1;
-      QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, this.mc.font, formattedName, textScale, textX, textY, widgetTextColor);
-      QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, this.mc.font, symbol, textScale, symbolX, textY, widgetTextColor);
+      QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, this.mc.font, formattedName, textScale, textX, textY, subCategoryColor);
+      QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, this.mc.font, symbol, textScale, symbolX, textY, subCategoryColor);
    }
 
    private void blitQuestWidget(GuiGraphicsExtractor gg, Identifier texture, int x, int y, int w, int h, boolean hovered) {
@@ -791,16 +804,20 @@ public final class QuestListWidget extends AbstractWidget {
    }
 
    private boolean scrollbarContains(double mouseX, double mouseY) {
+      if (!this.showScrollbar) {
+         return false;
+      }
+
       int viewportHeight = Math.max(0, this.height - this.topInset);
       int content = this.contentHeight();
       if (content <= viewportHeight) {
          return false;
       }
 
-      int barHeight = Math.max(12, viewportHeight * viewportHeight / content);
+      int barHeight = this.scrollbarHeight(viewportHeight, content);
       int barY = this.scrollbarY();
-      return mouseX >= this.getX() + this.width + 2
-         && mouseX <= this.getX() + this.width + 9
+      return mouseX >= this.getX() + this.width + 1
+         && mouseX <= this.getX() + this.width + 7
          && mouseY >= barY
          && mouseY <= barY + barHeight;
    }
@@ -808,19 +825,23 @@ public final class QuestListWidget extends AbstractWidget {
    private int scrollbarY() {
       int viewportHeight = Math.max(0, this.height - this.topInset);
       int content = this.contentHeight();
-      int barHeight = Math.max(12, viewportHeight * viewportHeight / Math.max(1, content));
+      int barHeight = this.scrollbarHeight(viewportHeight, content);
       float maxScroll = Math.max(0.0F, content - viewportHeight);
       float ratio = maxScroll <= 0.0F ? 0.0F : this.scrollY / maxScroll;
-      return this.getY() + this.topInset + (int)((viewportHeight - barHeight) * ratio);
+      return this.getY() - 3 + (int)((QuestPanelSlider.TRACK_HEIGHT - barHeight) * ratio);
    }
 
    private void setScrollFromMouse(double mouseY) {
       int viewportHeight = Math.max(0, this.height - this.topInset);
       int content = this.contentHeight();
-      int barHeight = Math.max(12, viewportHeight * viewportHeight / Math.max(1, content));
-      int track = Math.max(1, viewportHeight - barHeight);
-      double target = mouseY - this.getY() - this.topInset - barHeight * 0.5;
+      int barHeight = this.scrollbarHeight(viewportHeight, content);
+      int track = Math.max(1, QuestPanelSlider.TRACK_HEIGHT - barHeight);
+      double target = mouseY - (this.getY() - 3) - barHeight * 0.5;
       this.scrollY = Mth.clamp((float)(target / track * Math.max(0, content - viewportHeight)), 0.0F, Math.max(0, content - viewportHeight));
+   }
+
+   private int scrollbarHeight(int viewportHeight, int content) {
+      return Math.max(12, QuestPanelSlider.TRACK_HEIGHT * viewportHeight / Math.max(1, content));
    }
 
    protected void updateWidgetNarration(NarrationElementOutput n) {

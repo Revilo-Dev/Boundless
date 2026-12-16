@@ -6,8 +6,6 @@ import net.minecraft.network.chat.Component;
 
 public final class QuestSubCategoryHeaderRenderer {
    private static final int BACKGROUND_COLOR = -13158601;
-   private static final int OUTLINE_COLOR = -16777216;
-
    private QuestSubCategoryHeaderRenderer() {
    }
 
@@ -22,11 +20,6 @@ public final class QuestSubCategoryHeaderRenderer {
          graphics.pose().scale(scale, scale);
          int drawX = Math.round(x * inverseScale);
          int drawY = Math.round(y * inverseScale);
-         int outline = Math.max(1, Math.round(inverseScale));
-         graphics.text(font, text, drawX - outline, drawY, -16777216, false);
-         graphics.text(font, text, drawX + outline, drawY, -16777216, false);
-         graphics.text(font, text, drawX, drawY - outline, -16777216, false);
-         graphics.text(font, text, drawX, drawY + outline, -16777216, false);
          graphics.text(font, text, drawX, drawY, QuestTextFormatting.opaque(color), false);
          graphics.pose().popMatrix();
       }
@@ -39,12 +32,6 @@ public final class QuestSubCategoryHeaderRenderer {
          graphics.pose().scale(scale, scale);
          int drawX = Math.round(x * inverseScale);
          int drawY = Math.round(y * inverseScale);
-         int outline = Math.max(1, Math.round(inverseScale));
-         String plain = text.getString();
-         graphics.text(font, plain, drawX - outline, drawY, -16777216, false);
-         graphics.text(font, plain, drawX + outline, drawY, -16777216, false);
-         graphics.text(font, plain, drawX, drawY - outline, -16777216, false);
-         graphics.text(font, plain, drawX, drawY + outline, -16777216, false);
          graphics.text(font, text.getVisualOrderText(), drawX, drawY, QuestTextFormatting.opaque(color), false);
          graphics.pose().popMatrix();
       }

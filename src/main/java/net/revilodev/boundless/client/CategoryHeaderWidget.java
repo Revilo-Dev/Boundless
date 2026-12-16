@@ -9,6 +9,7 @@ import net.minecraft.client.gui.narration.NarrationElementOutput;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.revilodev.boundless.Config;
 
 public final class CategoryHeaderWidget extends AbstractWidget {
    private static final Identifier HEADER_TEX = Identifier.fromNamespaceAndPath("boundless", "textures/gui/3-slice-header.png");
@@ -44,7 +45,8 @@ public final class CategoryHeaderWidget extends AbstractWidget {
       }
 
       Font font = Minecraft.getInstance().font;
-      Component formattedTitle = QuestTextFormatting.component(title, 4210752);
+      int headerColor = GuiTextColors.color("headerTextColor", Config.headerTextColor());
+      Component formattedTitle = QuestTextFormatting.component(title, headerColor);
       int textW = font.width(formattedTitle);
       int headerW = Math.max(22, textW + 10);
       int x = this.panelX + 5;
@@ -59,7 +61,7 @@ public final class CategoryHeaderWidget extends AbstractWidget {
       gg.blit(RenderPipelines.GUI_TEXTURED, HEADER_TEX, x + 3 + middleW, y, 69.0F, 0.0F, 3, 10, 72, 10);
       int textX = x + (headerW - textW) / 2;
       int textY = y + 4;
-      gg.text(font, formattedTitle, textX, textY, -12566464, false);
+      gg.text(font, formattedTitle, textX, textY, QuestTextFormatting.opaque(headerColor), false);
    }
 
    protected void updateWidgetNarration(NarrationElementOutput narration) {

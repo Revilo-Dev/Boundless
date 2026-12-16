@@ -3,6 +3,7 @@ package net.revilodev.boundless.client.editor;
 import java.util.List;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.revilodev.boundless.client.QuestPanelSlider;
 
 public final class QuestEditorSuggestionRenderer {
    private static final int ID_SUGGESTION_ROW_H = 10;
@@ -68,7 +69,7 @@ public final class QuestEditorSuggestionRenderer {
       int thumbH = Math.max(8, Math.round((trackY1 - trackY0) * ratio));
       float scrollRatio = (float)scroll / max;
       int thumbTop = trackY0 + Math.round((trackY1 - trackY0 - thumbH) * scrollRatio);
-      gg.fill(trackX0, thumbTop, trackX1, thumbTop + thumbH, -1);
+      QuestPanelSlider.renderThumb(gg, trackX0, thumbTop, thumbH);
    }
 
    private static void drawBorder(GuiGraphicsExtractor gg, QuestEditorModels.SuggestionBounds bounds) {

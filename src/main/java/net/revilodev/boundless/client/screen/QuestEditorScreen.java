@@ -51,6 +51,7 @@ import net.revilodev.boundless.Config;
 import net.revilodev.boundless.client.QuestCategoryBackgroundRenderer;
 import net.revilodev.boundless.client.QuestMediaRenderer;
 import net.revilodev.boundless.client.QuestPanelBackgroundRenderer;
+import net.revilodev.boundless.client.QuestPanelSlider;
 import net.revilodev.boundless.client.QuestTextFormatting;
 import net.revilodev.boundless.client.editor.QuestEditorControls;
 import net.revilodev.boundless.client.editor.QuestEditorCustomIcons;
@@ -1599,12 +1600,22 @@ public final class QuestEditorScreen extends QuestEditor {
       }
 
       this.renderDependencyRowIcons(gg);
+      int trackX = this.pxRight + this.pw + 4;
+      int trackY = this.py - 3;
+      int barH = 0;
+      int barY = trackY;
       if (contentHeight > this.ph) {
-         float ratio = (float)this.ph / contentHeight;
-         int barH = Math.max(12, (int)(this.ph * ratio));
+         barH = Math.max(12, QuestPanelSlider.TRACK_HEIGHT * this.ph / contentHeight);
          float scrollRatio = maxScroll <= 0 ? 0.0F : this.editorScroll / maxScroll;
-         int barY = this.py + (int)((this.ph - barH) * scrollRatio);
-         gg.fill(this.pxRight + this.pw + 4, barY, this.pxRight + this.pw + 6, barY + barH, -8355712);
+         barY = trackY + (int)((QuestPanelSlider.TRACK_HEIGHT - barH) * scrollRatio);
+      }
+
+      if (contentHeight > this.ph) {
+         if (Config.sliderStyle().equals("classic")) {
+            QuestPanelSlider.renderClassic(gg, trackX, trackY, barY, barH);
+         } else {
+            QuestPanelSlider.render(gg, trackX, trackY, barY, barH);
+         }
       }
    }
 
@@ -2591,6 +2602,10 @@ public final class QuestEditorScreen extends QuestEditor {
 
          return true;
       } else {
+         if (button == 1 && this.clickCategoryDisplayField(mouseX, mouseY, scaledEvent, doubleClick)) {
+            return true;
+         }
+
          if (button == 1 && this.clickPackBackup(mouseX, mouseY)) {
             return true;
          }
@@ -2692,6 +2707,20 @@ public final class QuestEditorScreen extends QuestEditor {
 
          return super.mouseClicked(scaledEvent, doubleClick);
       }
+   }
+
+   protected boolean clickCategoryDisplayField(double mouseX, double mouseY, MouseButtonEvent event, boolean doubleClick) {
+      EditBox[] fields = new EditBox[]{this.catNameBox, this.subNameBox};
+      for (EditBox field : fields) {
+         if (field != null && field.visible && field.active && field.isMouseOver(mouseX, mouseY)) {
+            field.mouseClicked(event, doubleClick);
+            field.setFocused(true);
+            this.setFocused(field);
+            return true;
+         }
+      }
+
+      return false;
    }
 
    protected boolean clickTitleFormatterButton(double mouseX, double mouseY, InputWithModifiers input) {
@@ -2906,6 +2935,8 @@ public final class QuestEditorScreen extends QuestEditor {
          if (button == 1 && this.deleteHoldActive) {
             this.deleteHoldActive = false;
             return true;
+         } else if (this.popupMenus.mouseReleased(button)) {
+            return true;
          } else {
             return super.mouseReleased(scaledEvent);
          }
@@ -2918,6 +2949,9 @@ public final class QuestEditorScreen extends QuestEditor {
       }
 
       MouseButtonEvent scaledEvent = new MouseButtonEvent(event.x() / this.uiScale, event.y() / this.uiScale, event.buttonInfo());
+      if (this.popupMenus.mouseDragged(scaledEvent.x(), scaledEvent.y(), event.button(), this::dropdownOptions)) {
+         return true;
+      }
       return super.mouseDragged(scaledEvent, dragX / this.uiScale, dragY / this.uiScale);
    }
 
@@ -3170,6 +3204,10 @@ public final class QuestEditorScreen extends QuestEditor {
          return true;
       }
 
+      if (this.categorySubCategorySection != null && this.categorySubCategorySection.keyPressed(event)) {
+         return true;
+      }
+
       if (!this.isInputCaptured() && this.questTree != null && this.questTree.visible && this.questTree.keyPressed(event)) {
          if (this.treeTool != this.questTree.tool()) {
             this.setTreeTool(this.questTree.tool());
@@ -3264,6 +3302,10 @@ public final class QuestEditorScreen extends QuestEditor {
 
       char codePoint = (char)event.codepoint();
       if (this.popupMenus.charTyped(codePoint, this::dropdownOptions)) {
+         return true;
+      }
+
+      if (this.categorySubCategorySection != null && this.categorySubCategorySection.charTyped(event)) {
          return true;
       }
 

@@ -12,6 +12,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.util.Mth;
+import net.revilodev.boundless.client.QuestPanelSlider;
 
 public final class QuestEditorPopupMenus {
    private static final int ENTRY_ROW_H = 14;
@@ -35,6 +36,7 @@ public final class QuestEditorPopupMenus {
    private int openDropdownH;
    private int openDropdownScroll = 0;
    private String openDropdownQuery = "";
+   private boolean draggingDropdownScrollbar;
    private final Map<QuestEditorModels.DropdownMenuTarget, Integer> savedDropdownScrolls = new EnumMap<>(QuestEditorModels.DropdownMenuTarget.class);
 
    public void close() {
@@ -44,6 +46,7 @@ public final class QuestEditorPopupMenus {
       this.openDropdownTarget = null;
       this.openDropdownScroll = 0;
       this.openDropdownQuery = "";
+      this.draggingDropdownScrollbar = false;
    }
 
    public boolean hasOpenMenu() {
@@ -153,6 +156,11 @@ public final class QuestEditorPopupMenus {
          && !(mouseX >= this.openDropdownX + this.openDropdownW - 1)
          && !(mouseY < this.openDropdownY + 1)
          && !(mouseY >= this.openDropdownY + this.openDropdownH - 1)) {
+         if (this.isOverDropdownScrollbar(mouseX, mouseY, optionsProvider)) {
+            this.draggingDropdownScrollbar = true;
+            this.setDropdownScrollFromMouse(mouseY, optionsProvider);
+            return true;
+         }
          List<String> options = this.filteredDropdownOptions(optionsProvider);
          int index = this.openDropdownScroll + rowAt(mouseY, this.openDropdownY);
          if (index >= 0 && index < options.size() && selectionHandler != null) {
@@ -230,7 +238,9 @@ public final class QuestEditorPopupMenus {
             case SUBCATEGORY_PARENT -> box == subCategoryBox;
             case QUEST_CATEGORY -> box == questCategoryBox;
             case QUEST_SUBCATEGORY -> box == questSubCategoryBox;
-            case QUEST_DEPENDENCY, QUEST_NAME_LANGUAGE, QUEST_DESCRIPTION_LANGUAGE, PREFERRED_LANGUAGE -> false;
+            case QUEST_DEPENDENCY, QUEST_NAME_LANGUAGE, QUEST_DESCRIPTION_LANGUAGE, PREFERRED_LANGUAGE,
+               SETTINGS_FILTER, SETTINGS_BOOK_POSITION, SETTINGS_BOOK_SIDE, SETTINGS_TEXT_SCALE, SETTINGS_ICON_SCALE,
+               SETTINGS_SLIDER_STYLE, SETTINGS_DESCRIPTION_ALIGNMENT -> false;
          };
       } else {
          return false;
@@ -276,7 +286,48 @@ public final class QuestEditorPopupMenus {
       int thumbH = Math.max(6, trackH * visible / total);
       int thumbTravel = Math.max(0, trackH - thumbH);
       int thumbY = trackY0 + (maxStart <= 0 ? 0 : scroll * thumbTravel / maxStart);
-      gg.fill(trackX0, thumbY, trackX0 + 1, thumbY + thumbH, -1);
+      QuestPanelSlider.renderThumb(gg, trackX0, thumbY, Math.max(1, thumbH));
+   }
+
+   public boolean mouseDragged(double mouseX, double mouseY, int button, Function<QuestEditorModels.DropdownMenuTarget, List<String>> optionsProvider) {
+      if (button == 1 && this.draggingDropdownScrollbar && this.openDropdownTarget != null) {
+         this.setDropdownScrollFromMouse(mouseY, optionsProvider);
+         return true;
+      }
+
+      return false;
+   }
+
+   public boolean mouseReleased(int button) {
+      if (button == 1 && this.draggingDropdownScrollbar) {
+         this.draggingDropdownScrollbar = false;
+         return true;
+      }
+
+      return false;
+   }
+
+   private boolean isOverDropdownScrollbar(double mouseX, double mouseY, Function<QuestEditorModels.DropdownMenuTarget, List<String>> optionsProvider) {
+      if (this.openDropdownTarget == null || mouseX < this.openDropdownX + this.openDropdownW - 4 || mouseX >= this.openDropdownX + this.openDropdownW) {
+         return false;
+      }
+
+      List<String> options = this.filteredDropdownOptions(optionsProvider);
+      return options.size() > visibleRows(options.size())
+         && mouseY >= this.openDropdownY + 1
+         && mouseY < this.openDropdownY + this.openDropdownH - 1;
+   }
+
+   private void setDropdownScrollFromMouse(double mouseY, Function<QuestEditorModels.DropdownMenuTarget, List<String>> optionsProvider) {
+      List<String> options = this.filteredDropdownOptions(optionsProvider);
+      int visible = visibleRows(options.size());
+      int trackTop = this.openDropdownY + 1;
+      int trackHeight = Math.max(1, this.openDropdownH - 2);
+      int thumbH = Math.max(6, trackHeight * visible / Math.max(1, options.size()));
+      int maxStart = Math.max(0, options.size() - visible);
+      float ratio = (float)(mouseY - trackTop - thumbH / 2.0) / Math.max(1, trackHeight - thumbH);
+      this.openDropdownScroll = Mth.clamp(Math.round(ratio * maxStart), 0, maxStart);
+      this.rememberDropdownScroll(this.openDropdownTarget, this.openDropdownScroll);
    }
 
    private int savedDropdownScroll(QuestEditorModels.DropdownMenuTarget target) {

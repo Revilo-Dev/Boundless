@@ -16,7 +16,11 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.renderer.RenderPipelines;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
+import net.minecraft.util.Mth;
 import net.minecraft.world.item.ItemStack;
+import net.revilodev.boundless.Config;
+import net.revilodev.boundless.client.GuiTextColors;
+import net.revilodev.boundless.client.QuestPanelSlider;
 import net.revilodev.boundless.client.QuestSubCategoryHeaderRenderer;
 import net.revilodev.boundless.client.QuestTextFormatting;
 
@@ -202,6 +206,7 @@ public final class QuestEditorControls {
       private int[] entryOffsets = new int[0];
       private int contentHeight;
       private String selectedId = "";
+      private boolean draggingScrollbar;
       private List<Component> pendingTooltip = List.of();
       private int pendingTooltipX;
       private int pendingTooltipY;
@@ -359,8 +364,10 @@ public final class QuestEditorControls {
                      int markerX = this.getX() + this.width - 7;
                      int maxW = markerX - textX - 3;
                      int maxWUnscaled = maxW > 0 ? (int)(maxW / textScale) : 0;
-                     int headerColor = entry.kind == QuestEditorModels.EditorEntryKind.CATEGORY_HEADER ? 16777215 : 13684944;
-                     Component formattedName = QuestTextFormatting.componentByWidth(name, headerColor, Minecraft.getInstance().font, maxWUnscaled);
+                     int headerColor = entry.kind == QuestEditorModels.EditorEntryKind.CATEGORY_HEADER
+                        ? GuiTextColors.color("headerTextColor", Config.headerTextColor())
+                        : GuiTextColors.color("subCategoryTextColor", Config.subCategoryTextColor());
+                     Component formattedName = QuestTextFormatting.componentByWidth(name, headerColor, Minecraft.getInstance().font, maxWUnscaled, hoverRow);
                      QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, Minecraft.getInstance().font, formattedName, textScale, textX, textY, headerColor);
                      QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, Minecraft.getInstance().font, marker, textScale, markerX, textY, headerColor);
                      gg.pose().popMatrix();
@@ -383,7 +390,7 @@ public final class QuestEditorControls {
 
                   int labelColor = -1;
                   Component formattedLabel = QuestTextFormatting.componentByWidth(
-                     entry.label, labelColor, Minecraft.getInstance().font, Math.max(0, this.getX() + this.width - textX - 24)
+                     entry.label, labelColor, Minecraft.getInstance().font, Math.max(0, this.getX() + this.width - textX - 24), hoverRow
                   );
                   gg.text(Minecraft.getInstance().font, formattedLabel, textX, top + 7, labelColor, false);
                   if (entry.kind == QuestEditorModels.EditorEntryKind.NORMAL && entry.subtitle != null && !entry.subtitle.isBlank()) {
@@ -458,12 +465,22 @@ public final class QuestEditorControls {
          }
 
          gg.disableScissor();
+         int trackX = this.getX() + this.width + 4;
+         int trackY = this.getY() - 3;
+         int barH = 0;
+         int barY = trackY;
          if (this.contentHeight > this.height) {
-            float ratio = (float)this.height / this.contentHeight;
-            int barH = Math.max(12, (int)(this.height * ratio));
+            barH = this.scrollbarHeight();
             float scrollRatio = this.scrollY / (this.contentHeight - this.height);
-            int barY = this.getY() + (int)((this.height - barH) * scrollRatio);
-            gg.fill(this.getX() + this.width + 4, barY, this.getX() + this.width + 6, barY + barH, -8355712);
+            barY = trackY + (int)((QuestPanelSlider.TRACK_HEIGHT - barH) * scrollRatio);
+         }
+
+         if (this.contentHeight > this.height) {
+            if (Config.sliderStyle().equals("classic")) {
+               QuestPanelSlider.renderClassic(gg, trackX, trackY, barY, barH);
+            } else {
+               QuestPanelSlider.render(gg, trackX, trackY, barY, barH);
+            }
          }
       }
 
@@ -475,6 +492,12 @@ public final class QuestEditorControls {
          double mouseX = event.x();
          double mouseY = event.y();
          int button = event.button();
+         if (this.visible && this.active && button == 1 && this.scrollbarContains(mouseX, mouseY)) {
+            this.draggingScrollbar = true;
+            this.setScrollFromMouse(mouseY);
+            return true;
+         }
+
          if (this.visible && this.active && (button == 1 || button == 3)) {
             if (!(mouseX < this.getX()) && !(mouseX > this.getX() + this.width) && !(mouseY < this.getY()) && !(mouseY > this.getY() + this.height)) {
                int localY = (int)(mouseY - this.getY() + this.scrollY);
@@ -568,6 +591,28 @@ public final class QuestEditorControls {
          return true;
       }
 
+      public boolean isMouseOver(double mouseX, double mouseY) {
+         return super.isMouseOver(mouseX, mouseY) || this.scrollbarContains(mouseX, mouseY);
+      }
+
+      public boolean mouseDragged(MouseButtonEvent event, double dragX, double dragY) {
+         if (this.draggingScrollbar && event.button() == 1) {
+            this.setScrollFromMouse(event.y());
+            return true;
+         }
+
+         return false;
+      }
+
+      public boolean mouseReleased(MouseButtonEvent event) {
+         if (event.button() == 1 && this.draggingScrollbar) {
+            this.draggingScrollbar = false;
+            return true;
+         }
+
+         return false;
+      }
+
       private int firstVisibleEntryIndex() {
          if (this.entryOffsets.length != 0 && !(this.scrollY <= 0.0F)) {
             int target = (int)this.scrollY;
@@ -613,6 +658,36 @@ public final class QuestEditorControls {
 
       public boolean mouseScrolled(double mouseX, double mouseY, double deltaX, double deltaY) {
          return this.mouseScrolled(mouseX, mouseY, deltaY);
+      }
+
+      private int scrollbarHeight() {
+         return Math.max(12, QuestPanelSlider.TRACK_HEIGHT * this.height / Math.max(1, this.contentHeight));
+      }
+
+      private int scrollbarY() {
+         int barHeight = this.scrollbarHeight();
+         float maxScroll = Math.max(0.0F, this.contentHeight - this.height);
+         float ratio = maxScroll <= 0.0F ? 0.0F : this.scrollY / maxScroll;
+         return this.getY() - 3 + (int)((QuestPanelSlider.TRACK_HEIGHT - barHeight) * ratio);
+      }
+
+      private boolean scrollbarContains(double mouseX, double mouseY) {
+         if (this.contentHeight <= this.height) {
+            return false;
+         }
+
+         int barHeight = this.scrollbarHeight();
+         return mouseX >= this.getX() + this.width + 1
+            && mouseX <= this.getX() + this.width + 7
+            && mouseY >= this.scrollbarY()
+            && mouseY <= this.scrollbarY() + barHeight;
+      }
+
+      private void setScrollFromMouse(double mouseY) {
+         int barHeight = this.scrollbarHeight();
+         int track = Math.max(1, QuestPanelSlider.TRACK_HEIGHT - barHeight);
+         double target = mouseY - (this.getY() - 3) - barHeight * 0.5;
+         this.scrollY = Mth.clamp((float)(target / track * Math.max(0, this.contentHeight - this.height)), 0.0F, Math.max(0, this.contentHeight - this.height));
       }
 
       protected void updateWidgetNarration(NarrationElementOutput narration) {
