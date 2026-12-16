@@ -23,6 +23,7 @@ final class ScaledTextField {
    private int cursor;
    private int selectCursor;
    private boolean selecting;
+   private boolean singleLine;
    private int characterLimit = Integer.MAX_VALUE;
    private Consumer<String> valueListener = ignored -> {};
    private Runnable cursorListener = () -> {};
@@ -70,9 +71,16 @@ final class ScaledTextField {
       this.cursorListener = cursorListener == null ? () -> {} : cursorListener;
    }
 
+   void setSingleLine(boolean singleLine) {
+      this.singleLine = singleLine;
+      if (singleLine && (this.value.indexOf('\n') >= 0 || this.value.indexOf('\r') >= 0)) {
+         this.setValue(this.value);
+      }
+   }
+
    public void setValue(String fullText) {
       String next = fullText == null ? "" : fullText;
-      this.value = this.truncateFullText(next);
+      this.value = this.truncateFullText(this.normalizeLineBreaks(next));
       this.cursor = this.value.length();
       this.selectCursor = this.cursor;
       this.clearHistory();
@@ -86,7 +94,7 @@ final class ScaledTextField {
    public void insertText(String text) {
       if (!text.isEmpty() || this.hasSelection()) {
          this.pushUndoState();
-         String filtered = this.truncateInsertionText(StringUtil.filterText(text, true));
+         String filtered = this.truncateInsertionText(StringUtil.filterText(this.normalizeLineBreaks(text), !this.singleLine));
          ScaledTextField.StringView selected = this.getSelected();
          int len = this.value.length();
          int begin = Mth.clamp(selected.beginIndex, 0, len);
@@ -258,7 +266,9 @@ final class ScaledTextField {
       switch (keyCode) {
          case InputConstants.KEY_RETURN:
          case InputConstants.KEY_NUMPADENTER:
-            this.insertText("\n");
+            if (!this.singleLine) {
+               this.insertText("\n");
+            }
             return true;
          case InputConstants.KEY_BACKSPACE:
             if (event.hasControlDown()) {
@@ -666,13 +676,18 @@ final class ScaledTextField {
       }
    }
 
+   private String normalizeLineBreaks(String text) {
+      return this.singleLine ? text.replace("\r\n", " ").replace('\n', ' ').replace('\r', ' ') : text;
+   }
+
    private String truncateFullText(String fullText) {
       return this.hasCharacterLimit() ? StringUtil.truncateStringIfNecessary(fullText, this.characterLimit, false) : fullText;
    }
 
    private String truncateInsertionText(String text) {
       if (this.hasCharacterLimit()) {
-         int allowed = this.characterLimit - this.value.length();
+         ScaledTextField.StringView selection = this.getSelected();
+         int allowed = this.characterLimit - this.value.length() + selection.endIndex - selection.beginIndex;
          return StringUtil.truncateStringIfNecessary(text, allowed, false);
       } else {
          return text;

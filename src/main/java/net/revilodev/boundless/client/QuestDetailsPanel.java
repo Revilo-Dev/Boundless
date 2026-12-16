@@ -390,45 +390,24 @@ public final class QuestDetailsPanel extends AbstractWidget {
          int y = this.getY();
          int w = this.width;
          boolean stickyHeader = Config.stickyDescriptionHeaders();
-         int contentTop = stickyHeader ? y + 19 : y;
+         int headerHeight = 19;
+         int contentTop = stickyHeader ? y + headerHeight : y;
          int contentBottom = this.complete.getY() - 6;
          int viewportH = Math.max(0, contentBottom - contentTop);
          QuestDetailsPanel.LayoutCache cache = this.getLayoutCache(w);
-         this.measuredContentHeight = cache.measuredContentHeight;
+         this.measuredContentHeight = cache.measuredContentHeight + (stickyHeader ? 0 : headerHeight);
          int maxScroll = Math.max(0, this.measuredContentHeight + 12 - viewportH);
          this.scrollY = Mth.clamp(this.scrollY, 0.0F, maxScroll);
          if (stickyHeader) {
-            this.renderQuestIcon(gg, this.quest.icon, x + 4, y + 2);
-            String title = this.quest.name;
-            int nameWidth = w - 32 - 18;
-            this.drawEmojiAwareHeaderTitle(gg, title, x + 26, y + 6, nameWidth);
-            boolean showScrollButton = stickyHeader && Config.enableQuestScrolls() && QuestTracker.canCreateScroll(this.quest, this.mc.player);
-            boolean pinningEnabled = stickyHeader && !Config.disableQuestPinning() && !showScrollButton;
-            boolean quickEditEnabled = stickyHeader && this.canQuickEdit();
-            this.pin.visible = pinningEnabled;
-            this.pin.active = pinningEnabled;
-            if (pinningEnabled) {
-               this.pin.extractRenderState(gg, mouseX, mouseY, partialTick);
-            }
-
-            this.scroll.visible = showScrollButton;
-            this.scroll.active = showScrollButton;
-            if (showScrollButton) {
-               this.scroll.extractRenderState(gg, mouseX, mouseY, partialTick);
-            }
-
-            this.edit.visible = quickEditEnabled;
-            this.edit.active = quickEditEnabled;
-            if (quickEditEnabled) {
-               this.edit.extractRenderState(gg, mouseX, mouseY, partialTick);
-               if (this.edit.isMouseOver(mouseX, mouseY)) {
-                  hoveredTooltips.add(Component.literal("Edit quest"));
-               }
-            }
+            this.renderDescriptionHeader(gg, x, y, w, mouseX, mouseY, partialTick, hoveredTooltips);
          }
 
          gg.enableScissor(x, contentTop, x + w, contentBottom);
-         int[] curY = new int[]{contentTop + 3 - Mth.floor(this.scrollY)};
+         if (!stickyHeader) {
+            this.renderDescriptionHeader(gg, x, y - Mth.floor(this.scrollY), w, mouseX, mouseY, partialTick, hoveredTooltips);
+         }
+
+         int[] curY = new int[]{contentTop + 3 + (stickyHeader ? 0 : headerHeight) - Mth.floor(this.scrollY)};
          if (!cache.shownDescription.isBlank()) {
             String full = this.quest.description;
             boolean needsMore = Config.enableDescriptionReadMore() && full.length() > 180;
@@ -1007,6 +986,49 @@ public final class QuestDetailsPanel extends AbstractWidget {
       }
    }
 
+   private void renderDescriptionHeader(
+      GuiGraphicsExtractor gg,
+      int x,
+      int headerY,
+      int panelWidth,
+      int mouseX,
+      int mouseY,
+      float partialTick,
+      List<Component> hoveredTooltips
+   ) {
+      this.renderQuestIcon(gg, this.quest.icon, x + 4, headerY + 2);
+      int nameWidth = panelWidth - 32 - 18;
+      this.drawEmojiAwareHeaderTitle(gg, this.quest.name, x + 26, headerY + 6, nameWidth);
+      boolean showScrollButton = Config.enableQuestScrolls() && QuestTracker.canCreateScroll(this.quest, this.mc.player);
+      boolean pinningEnabled = !Config.disableQuestPinning() && !showScrollButton;
+      boolean quickEditEnabled = this.canQuickEdit();
+      int actionX = x + panelWidth - this.pin.getWidth() - 5;
+      int actionY = headerY + 4;
+      this.pin.setPosition(actionX, actionY);
+      this.scroll.setPosition(actionX, actionY);
+      this.edit.setPosition(actionX - this.edit.getWidth() - 2, actionY);
+      this.pin.visible = pinningEnabled;
+      this.pin.active = pinningEnabled;
+      if (pinningEnabled) {
+         this.pin.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      this.scroll.visible = showScrollButton;
+      this.scroll.active = showScrollButton;
+      if (showScrollButton) {
+         this.scroll.extractRenderState(gg, mouseX, mouseY, partialTick);
+      }
+
+      this.edit.visible = quickEditEnabled;
+      this.edit.active = quickEditEnabled;
+      if (quickEditEnabled) {
+         this.edit.extractRenderState(gg, mouseX, mouseY, partialTick);
+         if (this.edit.isMouseOver(mouseX, mouseY)) {
+            hoveredTooltips.add(Component.literal("Edit quest"));
+         }
+      }
+   }
+
    private void updateBottomButtons() {
       if (this.quest != null && this.mc.player != null) {
          boolean depsMet = QuestTracker.dependenciesMet(this.quest, this.mc.player);
@@ -1033,7 +1055,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
          this.complete.visible = canUndoReject || !rej && (canRepeat || !red);
          this.reject.setOptionalAllowed(this.quest.optional);
          this.reject.active = Config.enableQuestRejecting() && !done && !canRepeat && this.quest.optional;
-         this.reject.visible = Config.enableQuestRejecting() && !done && !canRepeat;
+         this.reject.visible = this.reject.active;
          if (!this.reject.active || !this.reject.visible) {
             this.reject.resetConfirmState();
          }
@@ -2255,7 +2277,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
       if (this.visible && this.active) {
-         int contentTop = this.getY() + 19;
+         int contentTop = this.getY() + (Config.stickyDescriptionHeaders() ? HEADER_HEIGHT : 0);
          int contentBottom = this.complete.getY() - 6;
          if (mouseX < this.getX() || mouseX > this.getX() + this.width) {
             return false;

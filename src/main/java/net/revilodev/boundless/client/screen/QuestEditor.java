@@ -631,12 +631,7 @@ public abstract class QuestEditor extends Screen {
       this.catLayoutSelector.visible = false;
       this.catLayoutSelector.active = false;
       this.addRenderableWidget(this.catLayoutSelector);
-      this.categorySubCategorySection = new QuestEditorScreen.CategorySubCategorySection(
-         this.font, this::saveCategorySubCategory, this::deleteCategorySubCategory, this::moveCategorySubCategory
-      );
-      this.categorySubCategorySection.visible = false;
-      this.categorySubCategorySection.active = false;
-      this.addRenderableWidget(this.categorySubCategorySection);
+      this.categorySubCategorySection = new QuestEditorScreen.CategorySubCategorySection(this, this.font);
       this.subIdBox = this.createBox(trs("field.subcategory_id"), 20);
       this.subCategoryBox = this.createBox(trs("field.parent_category_id"), 20);
       this.subNameBox = this.makeTitleBox(trs("field.subcategory_name"));
@@ -1048,91 +1043,49 @@ public abstract class QuestEditor extends Screen {
          : List.of();
    }
 
-   protected void saveCategorySubCategory(QuestEditorModels.SubCategoryData subCategory) {
-      if (this.ensureEditorAccess() && this.currentPack != null && subCategory != null) {
-         String categoryId = this.safe(this.catIdBox.getValue()).trim();
-         if (this.editingPath != null && !categoryId.isBlank()) {
-            String id = this.safe(subCategory.id).trim();
-            if (id.isBlank()) {
-               id = QuestEditorNaming.idFromDisplayName(subCategory.name);
-               if (id.isBlank()) {
-                  this.setError(trs("error.subcategory_name_required"));
-                  return;
-               }
+   protected Path saveCategorySubCategory(Path path, String name, String icon, int order, boolean editContent) throws IOException {
+      if (path == null) {
+         String baseId = QuestEditorNaming.idFromDisplayName(name);
+         if (baseId.isBlank()) {
+            this.setError(trs("error.subcategory_name_required"));
+            return null;
+         }
 
-               id = this.nextAvailableSubCategoryId(id);
-            }
+         String id = Files.exists(this.currentPack.subCategoriesDir.resolve(baseId + ".json")) ? this.nextAvailableSubCategoryId(baseId) : baseId;
+         Path target = this.currentPack.subCategoriesDir.resolve(id + ".json");
+         JsonObject json = QuestEditorJsonBuilder.buildSubCategory(
+            id, this.catIdBox.getValue(), name, Map.of(), icon, order, true, this::setError
+         );
+         if (json == null) {
+            return null;
+         }
 
-            int order = subCategory.path == null ? this.nextSubCategoryOrder(categoryId) : QuestEditorJsonFiles.readOrderFromPath(subCategory.path, 0);
-            JsonObject json = QuestEditorJsonBuilder.buildSubCategory(
-               id,
-               categoryId,
-               subCategory.name,
-               subCategory.nameTranslations,
-               subCategory.icon,
-               order,
-               this.parseBool(subCategory.defaultOpen, true),
-               this::setError
-            );
-            if (json != null) {
-               Path target = this.currentPack.subCategoriesDir.resolve(id + ".json");
+         QuestPackStorage.writeJsonAtomically(this.gson, json, target);
+         return target;
+      }
 
-               try {
-                  QuestPackStorage.writeJsonAtomically(this.gson, json, target);
-                  subCategory.id = id;
-                  subCategory.path = target;
-                  this.stageCurrentPackChange(trs("status.saved_to_staging"));
-                  QuestEditorPackFiles.queueBackupPack(this.currentPack, "saved");
-                  this.invalidateQuestListIndex();
-                  this.categorySubCategorySection.setEntries(this.categorySubCategories(categoryId));
-                  this.refreshLeftList(true, false);
-               } catch (IOException exception) {
-                  this.setError(trs("error.save_failed", this.safe(exception.getMessage())));
-               }
-            }
+      JsonObject json = QuestEditorJsonFiles.readJson(path);
+      if (json == null) {
+         throw new IOException(path.getFileName().toString());
+      }
+      if (editContent) {
+         json.addProperty("name", name);
+         if (icon.isBlank()) {
+            json.remove("icon");
          } else {
-            this.setError(trs("error.save_category_before_subcategories"));
+            json.addProperty("icon", icon);
          }
       }
+      json.addProperty("order", order);
+      QuestPackStorage.writeJsonAtomically(this.gson, json, path);
+      return path;
    }
 
-   protected void deleteCategorySubCategory(QuestEditorModels.SubCategoryData subCategory) {
-      if (this.ensureEditorAccess() && this.currentPack != null && subCategory != null && subCategory.path != null) {
-         try {
-            if (Files.deleteIfExists(subCategory.path)) {
-               this.stageCurrentPackChange(trs("status.deletion_staged"));
-               this.invalidateQuestListIndex();
-               this.categorySubCategorySection.setEntries(this.categorySubCategories(this.catIdBox.getValue()));
-               this.refreshLeftList(true, false);
-            }
-         } catch (IOException exception) {
-            this.setError(trs("error.delete_failed"));
-         }
+   protected void deleteCategorySubCategory(Path path) throws IOException {
+      if (Files.exists(path)) {
+         QuestPackStorage.archiveReplacedFile(this.currentPack.root, this.currentPack.name, path, "deleted");
+         Files.deleteIfExists(path);
       }
-   }
-
-   protected void moveCategorySubCategory(QuestEditorModels.SubCategoryData subCategory, QuestEditorModels.MoveDirection direction) {
-      if (this.ensureEditorAccess() && this.currentPack != null && subCategory != null && direction != null) {
-         try {
-            QuestEditorQuestOrdering.moveSubCategoryByOrder(this.currentPack, this.gson, subCategory.id, direction);
-            this.invalidateQuestListIndex();
-            this.categorySubCategorySection.setEntries(this.categorySubCategories(this.catIdBox.getValue()));
-            this.statusMessage = trs(direction == QuestEditorModels.MoveDirection.UP ? "status.subcategory_moved_up" : "status.subcategory_moved_down");
-            this.statusColor = 10551200;
-         } catch (IOException exception) {
-            this.setError(trs("error.reorder_subcategory_failed"));
-         }
-      }
-   }
-
-   protected int nextSubCategoryOrder(String categoryId) {
-      int max = -1;
-
-      for (QuestEditorModels.SubCategoryData entry : this.categorySubCategories(categoryId)) {
-         max = Math.max(max, parseInt(entry.order, -1));
-      }
-
-      return max + 1;
    }
 
    protected List<QuestEditorModels.EditorEntry> buildPackEntries() {
@@ -2545,6 +2498,7 @@ public abstract class QuestEditor extends Screen {
       List<QuestEditorModels.FormField> fields = new ArrayList<>();
       fields.add(this.field(trs("field.category_id"), this.subCategoryBox));
       fields.add(this.field(trs("field.display"), this.subNameBox));
+      fields.add(this.field(trs("field.subcategory_icon"), this.subIconBox));
       fields.add(this.field(trs("field.default_open") + " (" + trs("tooltip.default_open") + ")", this.subDefaultOpenToggle));
       this.setActiveFields(fields);
       this.saveButton.setMessage(tr("save"));
@@ -2866,14 +2820,19 @@ public abstract class QuestEditor extends Screen {
             JsonObject obj = this.buildCategoryJson(id);
             if (obj != null) {
                Path target = this.currentPack.categoriesDir.resolve(id + ".json");
-               this.saveJson(obj, target, this.editingPath);
-               if (this.editingPath != null) {
-                  QuestEditorPackFiles.mirrorPackDirectorySafe(this.currentPack, this.isSingleplayerAuthoritySession());
-                  Minecraft.getInstance().execute(() -> {
-                     QuestData.loadClient(true);
-                     QuestPanelClient.applyConfigChanges();
-                  });
+               if (!this.saveJson(obj, target, this.editingPath)) {
+                  return;
                }
+               if (!this.categorySubCategorySection.commitEditing()) {
+                  this.markCurrentEditorUnsaved();
+                  return;
+               }
+
+               QuestEditorPackFiles.mirrorPackDirectorySafe(this.currentPack, this.isSingleplayerAuthoritySession());
+               Minecraft.getInstance().execute(() -> {
+                  QuestData.loadClient(true);
+                  QuestPanelClient.applyConfigChanges();
+               });
             }
          }
       }
@@ -3058,7 +3017,7 @@ public abstract class QuestEditor extends Screen {
       return QuestEditorJsonBuilder.buildQuest(fields, this::setError);
    }
 
-   protected void saveJson(JsonObject obj, Path target, Path original) {
+   protected boolean saveJson(JsonObject obj, Path target, Path original) {
       if (this.ensureEditorAccess()) {
          try {
             QuestEditorModels.QuestEntryData previousQuest = this.editorType == QuestEditorModels.EditorType.QUEST && this.questListIndexCache != null
@@ -3086,10 +3045,13 @@ public abstract class QuestEditor extends Screen {
             QuestEditorPackFiles.queueBackupPack(this.currentPack, "saved");
             QuestEditorModels.QuestEntryData updatedQuest = questSave ? this.questListIndexCache.questDataByEntryId.get(this.selectedEntryId) : null;
             this.refreshLeftList(true, !questSave || !Objects.equals(previousTreeSignature, this.treeQuestSignature(updatedQuest)));
+            return true;
          } catch (IOException e) {
             this.setError(trs("error.save_failed", this.safe(e.getMessage())));
          }
       }
+
+      return false;
    }
 
    protected void duplicateCurrentPackAsIs() {
@@ -3781,7 +3743,19 @@ public abstract class QuestEditor extends Screen {
       }
    }
 
+   protected void addEditorField(AbstractWidget widget) {
+      this.addRenderableWidget(widget);
+   }
+
+   protected void removeEditorField(AbstractWidget widget) {
+      this.removeWidget(widget);
+   }
+
    protected void setActiveFields(List<QuestEditorModels.FormField> fields) {
+      if (this.categorySubCategorySection != null) {
+         this.categorySubCategorySection.hideRows();
+      }
+
       for (QuestEditorModels.FormField f : this.allFields) {
          f.widget.visible = false;
          f.widget.active = false;
@@ -4142,7 +4116,9 @@ public abstract class QuestEditor extends Screen {
          case DEPENDENCY -> "boundless:quest_id";
          case REWARD, COMPLETION -> "";
       };
-      ScaledMultiLineEditBox box = new ScaledMultiLineEditBox(this.font, 0, 0, this.pw - 4, 14, Component.literal(hint), Component.empty(), 0.5F, false);
+      ScaledMultiLineEditBox box = new ScaledMultiLineEditBox(
+         this.font, 0, 0, this.pw - 4, ENTRY_ROW_H, Component.literal(hint), Component.empty(), ENTRY_INPUT_TEXT_SCALE, false
+      );
       box.setCharacterLimit(4096);
       box.setValueListener(v -> {
          if (!this.syncingEntryRows) {
@@ -4749,7 +4725,7 @@ public abstract class QuestEditor extends Screen {
          int effectiveTypeSpace = expanded ? 0 : typeSpace;
          int effectivePickerSpace = expanded ? 0 : pickerSpace;
          int effectiveCountSpace = expanded ? 0 : countSpace;
-         int effectiveRemoveSpace = expanded ? 0 : 10;
+         int effectiveRemoveSpace = 10;
          box.setX(x + iconSpace + effectiveTypeSpace + effectivePickerSpace);
          box.setY(cursorY);
          box.setWidth(Math.max(10, width - effectiveRemoveSpace - 2 - lockSpace - iconSpace - effectiveTypeSpace - effectivePickerSpace - effectiveCountSpace));
@@ -4794,8 +4770,8 @@ public abstract class QuestEditor extends Screen {
             removeButton.setPosition(x + width - 10 - lockSpace, cursorY);
             removeButton.setWidth(10);
             removeButton.setHeight(14);
-            removeButton.visible = inside && !expanded;
-            removeButton.active = inside && !expanded;
+            removeButton.visible = inside;
+            removeButton.active = inside;
          }
 
          if (dependency && lockButton != null) {
@@ -5276,6 +5252,9 @@ public abstract class QuestEditor extends Screen {
       state.catId = this.safe(this.catIdBox == null ? "" : this.catIdBox.getValue());
       state.catName = this.safe(this.catNameBox == null ? "" : this.catNameBox.getValue());
       state.catNameTranslations = this.editorType == QuestEditorModels.EditorType.CATEGORY ? this.translationValues(false) : Map.of();
+      if (this.editorType == QuestEditorModels.EditorType.CATEGORY) {
+         state.subCategoryEdits = this.categorySubCategorySection.capture();
+      }
       state.catIcon = this.safe(this.catIconBox == null ? "" : this.catIconBox.getValue());
       state.catBackground = this.encodedCategoryBackground();
       state.catBackgroundTileScale = this.catBackgroundScaleSlider == null ? 0.5F : this.catBackgroundScaleSlider.getScale();
@@ -5384,6 +5363,10 @@ public abstract class QuestEditor extends Screen {
                data.autoComplete = state.catAutoComplete ? "true" : "false";
                data.layout = state.categoryTreeLayout ? "tree" : "list";
                this.showCategoryEditor(data, state.editingPath);
+               if (state.subCategoryEdits != null) {
+                  this.categorySubCategorySection.restore(state.subCategoryEdits);
+                  this.savedEditorState = state.savedEditorState;
+               }
                break;
             }
             case SUBCATEGORY: {

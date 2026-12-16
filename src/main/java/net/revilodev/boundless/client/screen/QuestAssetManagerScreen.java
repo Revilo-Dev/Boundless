@@ -504,6 +504,11 @@ public final class QuestAssetManagerScreen extends Screen {
       double mouseX = event.x();
       double mouseY = event.y();
       int button = event.button();
+      if (button == 1 && this.uploadButton != null && this.uploadButton.active && this.uploadButton.isMouseOver(mouseX, mouseY)) {
+         this.upload();
+         return true;
+      }
+
       if (super.mouseClicked(event, doubleClick)) {
          return true;
       }

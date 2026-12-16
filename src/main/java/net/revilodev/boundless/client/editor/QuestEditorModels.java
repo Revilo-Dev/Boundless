@@ -550,6 +550,7 @@ public final class QuestEditorModels {
       public String catId = "";
       public String catName = "";
       public Map<String, String> catNameTranslations = Map.of();
+      public SubCategoryEdits subCategoryEdits;
       public String catIcon = "";
       public String catBackground = "";
       public float catBackgroundTileScale = 0.5F;
@@ -583,6 +584,12 @@ public final class QuestEditorModels {
       public String questCompletion = "";
       public String questReward = "";
       public List<String> questImportWarnings = List.of();
+   }
+
+   public record SubCategoryDraft(Path path, String name, String icon, int order, boolean dirty) {
+   }
+
+   public record SubCategoryEdits(List<SubCategoryDraft> rows, List<Path> deleted, boolean reordered) {
    }
 
    public static final class SubCategoryData {

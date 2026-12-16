@@ -64,6 +64,22 @@ final class ScaledMultiLineEditBoxTest {
     }
 
     @Test
+    void compactNameKeepsPastedTextOnOneLineAndAcceptsReplacementAtTheLimit() {
+        ScaledMultiLineEditBox box = box();
+        box.setSingleLine(true);
+        box.setCharacterLimit(11);
+        box.setFocused(true);
+
+        box.insertText("First\r\nDraft");
+        assertTrue(box.keyPressed(key(InputConstants.KEY_RETURN)));
+        assertEquals("First Draft", box.getValue());
+
+        assertTrue(box.keyPressed(new KeyEvent(InputConstants.KEY_A, 'a', InputConstants.MOD_CONTROL)));
+        box.insertText("Second\nRow");
+        assertEquals("Second Row", box.getValue());
+    }
+
+    @Test
     void colorToolbarPreservesEditingAndDeletesWholeTokens() {
         ScaledMultiLineEditBox box = box();
         AbstractContainerEventHandler screen = container(box);

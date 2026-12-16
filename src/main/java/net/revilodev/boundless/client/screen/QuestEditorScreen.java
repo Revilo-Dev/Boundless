@@ -6,6 +6,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -63,6 +64,7 @@ import net.revilodev.boundless.client.editor.QuestEditorItemPickerData;
 import net.revilodev.boundless.client.editor.QuestEditorItemPickerRenderer;
 import net.revilodev.boundless.client.editor.QuestEditorJsonFiles;
 import net.revilodev.boundless.client.editor.QuestEditorModels;
+import net.revilodev.boundless.client.editor.QuestEditorPackFiles;
 import net.revilodev.boundless.client.editor.QuestEditorRowControls;
 import net.revilodev.boundless.client.editor.QuestEditorSuggestionRenderer;
 import net.revilodev.boundless.client.editor.QuestEditorTooltips;
@@ -1427,7 +1429,11 @@ public final class QuestEditorScreen extends QuestEditor {
             } else if (field.widget instanceof QuestEditorScreen.CategoryLayoutSelector selector) {
                selector.setWidth(widgetWidth);
             } else if (field.widget instanceof QuestEditorScreen.CategorySubCategorySection section) {
-               section.setWidth(widgetWidth);
+               section.layout(boxX, boxY, widgetWidth, clipTop, clipBottom);
+               Component tooltip = section.tooltipAt(mouseX, mouseY);
+               if (tooltip != null) {
+                  this.queueEditorTooltip(tooltip, mouseX, mouseY);
+               }
             } else if (field.widget instanceof QuestEditorScreen.TreeBackgroundSelector selector) {
                selector.setWidth(widgetWidth);
             } else if (field.widget instanceof QuestEditorScreen.BackgroundScaleSlider slider) {
@@ -2602,6 +2608,14 @@ public final class QuestEditorScreen extends QuestEditor {
 
          return true;
       } else {
+         if (button == 1
+            && this.questMediaSelector != null
+            && this.questMediaSelector.visible
+            && this.questMediaSelector.active
+            && this.questMediaSelector.isMouseOver(mouseX, mouseY)) {
+            return this.questMediaSelector.mouseClicked(scaledEvent, doubleClick);
+         }
+
          if (button == 1 && this.clickCategoryDisplayField(mouseX, mouseY, scaledEvent, doubleClick)) {
             return true;
          }
@@ -3204,10 +3218,6 @@ public final class QuestEditorScreen extends QuestEditor {
          return true;
       }
 
-      if (this.categorySubCategorySection != null && this.categorySubCategorySection.keyPressed(event)) {
-         return true;
-      }
-
       if (!this.isInputCaptured() && this.questTree != null && this.questTree.visible && this.questTree.keyPressed(event)) {
          if (this.treeTool != this.questTree.tool()) {
             this.setTreeTool(this.questTree.tool());
@@ -3302,10 +3312,6 @@ public final class QuestEditorScreen extends QuestEditor {
 
       char codePoint = (char)event.codepoint();
       if (this.popupMenus.charTyped(codePoint, this::dropdownOptions)) {
-         return true;
-      }
-
-      if (this.categorySubCategorySection != null && this.categorySubCategorySection.charTyped(event)) {
          return true;
       }
 
@@ -4448,271 +4454,262 @@ public final class QuestEditorScreen extends QuestEditor {
    }
 
    static final class CategorySubCategorySection extends AbstractWidget {
-      private static final int ROW_HEIGHT = 28;
-      private static final int ROW_GAP = 2;
-      private static final int EDITOR_HEIGHT = 70;
-      private static final int MOVE_SIZE = 14;
-      private static final Identifier MOVE_UP = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_up.png");
-      private static final Identifier MOVE_UP_HOVER = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_up_highlighted.png");
-      private static final Identifier MOVE_DOWN = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_down.png");
-      private static final Identifier MOVE_DOWN_HOVER = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_down_highlighted.png");
+      private static final int ROW_STEP = ENTRY_ROW_H + ENTRY_ROW_GAP;
+      private final QuestEditor host;
       private final Font font;
-      private final Consumer<QuestEditorModels.SubCategoryData> onSave;
-      private final Consumer<QuestEditorModels.SubCategoryData> onDelete;
-      private final BiConsumer<QuestEditorModels.SubCategoryData, QuestEditorModels.MoveDirection> onMove;
-      private final EditBox nameBox;
-      private final QuestEditorControls.ToggleButton defaultOpenToggle;
-      private List<QuestEditorModels.SubCategoryData> entries = List.of();
-      private QuestEditorModels.SubCategoryData editing;
+      private final List<Row> rows = new ArrayList<>();
+      private final List<Path> deleted = new ArrayList<>();
+      private boolean reordered;
 
-      CategorySubCategorySection(
-         Font font,
-         Consumer<QuestEditorModels.SubCategoryData> onSave,
-         Consumer<QuestEditorModels.SubCategoryData> onDelete,
-         BiConsumer<QuestEditorModels.SubCategoryData, QuestEditorModels.MoveDirection> onMove
-      ) {
-         super(0, 0, 1, 28, Component.empty());
+      CategorySubCategorySection(QuestEditor host, Font font) {
+         super(0, 0, 1, ENTRY_ROW_H, Component.empty());
+         this.host = host;
          this.font = font;
-         this.onSave = onSave;
-         this.onDelete = onDelete;
-         this.onMove = onMove;
-         this.nameBox = new EditBox(font, 0, 0, 1, 18, Component.translatable("ui.boundless.editor.field.display"));
-         this.nameBox.setMaxLength(128);
-         this.defaultOpenToggle = new QuestEditorControls.ToggleButton(0, 0, 20, 20, true);
       }
 
       void setEntries(List<QuestEditorModels.SubCategoryData> entries) {
-         String editingId = this.editing == null ? "" : value(this.editing.id);
-         boolean newEntry = this.editing != null && this.editing.path == null;
-         this.entries = entries == null ? List.of() : List.copyOf(entries);
-         if (!editingId.isBlank()) {
-            this.editing = this.entries.stream().filter(entry -> editingId.equals(entry.id)).findFirst().orElse(null);
-            if (this.editing != null) {
-               this.loadEditor(this.editing);
-            }
-         } else if (!newEntry) {
-            this.editing = null;
-         }
+         List<QuestEditorModels.SubCategoryDraft> drafts = entries.stream()
+            .map(entry -> new QuestEditorModels.SubCategoryDraft(entry.path, entry.name, entry.icon, parseInt(entry.order, 0), false))
+            .toList();
+         this.restore(new QuestEditorModels.SubCategoryEdits(drafts, List.of(), false));
+      }
 
+      private void addEmptyRow() {
+         this.rows.add(new Row(new QuestEditorModels.SubCategoryDraft(null, "", "", 0, false)));
+         this.rows.getLast().name.setPlaceholder(tr("create_new_subcategory"));
          this.updateHeight();
       }
 
-      public boolean mouseClicked(MouseButtonEvent event, boolean doubleClick) {
-         double mouseX = event.x();
-         double mouseY = event.y();
-         int button = event.button();
-         if (this.active && this.visible && button == 1 && this.isMouseOver(mouseX, mouseY)) {
-            int y = this.getY();
+      QuestEditorModels.SubCategoryEdits capture() {
+         return new QuestEditorModels.SubCategoryEdits(this.rows.stream().map(Row::draft).toList(), List.copyOf(this.deleted), this.reordered);
+      }
 
-            for (QuestEditorModels.SubCategoryData entry : this.entries) {
-               if (mouseY >= y && mouseY <= y + 28) {
-                  int moveX = this.getX() + this.getWidth() - 14 - 3;
-                  if (mouseX >= moveX && mouseX <= moveX + 14) {
-                     if (mouseY < y + 14.0) {
-                        this.onMove.accept(entry, QuestEditorModels.MoveDirection.UP);
-                     } else {
-                        this.onMove.accept(entry, QuestEditorModels.MoveDirection.DOWN);
-                     }
-
-                     return true;
-                  }
-
-                  if (this.editing != null && value(this.editing.id).equals(value(entry.id))) {
-                     this.editing = null;
-                  } else {
-                     this.loadEditor(entry);
-                  }
-
-                  this.updateHeight();
-                  return true;
-               }
-
-               y += 30;
-               if (this.isEditing(entry)) {
-                  if (this.handleEditorClick(mouseX, mouseY, y, event, doubleClick)) {
-                     return true;
-                  }
-
-                  y += 72;
-               }
-            }
-
-            if (this.editing != null && this.editing.path == null) {
-               if (this.handleEditorClick(mouseX, mouseY, y, event, doubleClick)) {
-                  return true;
-               }
-
-               y += 72;
-            }
-
-            if (!(mouseY < y) && !(mouseY > y + 28)) {
-               QuestEditorModels.SubCategoryData created = new QuestEditorModels.SubCategoryData();
-               created.defaultOpen = "true";
-               this.loadEditor(created);
-               this.updateHeight();
-               return true;
-            } else {
-               return false;
-            }
+      void restore(QuestEditorModels.SubCategoryEdits edits) {
+         this.rows.forEach(Row::detach);
+         this.rows.clear();
+         this.deleted.clear();
+         this.deleted.addAll(edits.deleted());
+         this.reordered = edits.reordered();
+         for (QuestEditorModels.SubCategoryDraft draft : edits.rows()) {
+            this.rows.add(new Row(draft));
+         }
+         if (this.rows.isEmpty() || this.rows.getLast().path != null || !this.rows.getLast().name.getValue().isBlank()) {
+            this.addEmptyRow();
          } else {
-            return false;
+            this.rows.getLast().name.setPlaceholder(tr("create_new_subcategory"));
+            this.updateHeight();
          }
       }
 
-      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
-         int y = this.getY();
-
-         for (QuestEditorModels.SubCategoryData entry : this.entries) {
-            this.renderButton(graphics, mouseX, mouseY, y, safeLabel(entry.name, entry.id));
-            y += 30;
-            if (this.isEditing(entry)) {
-               this.renderEditor(graphics, mouseX, mouseY, y);
-               y += 72;
-            }
-         }
-
-         if (this.editing != null && this.editing.path == null) {
-            this.renderEditor(graphics, mouseX, mouseY, y);
-            y += 72;
-         }
-
-         this.renderButton(graphics, mouseX, mouseY, y, Component.translatable("ui.boundless.editor.create_new_subcategory").getString());
-      }
-
-      private void renderButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int y, String label) {
-         boolean hovered = mouseX >= this.getX() && mouseX <= this.getX() + this.getWidth() && mouseY >= y && mouseY <= y + 28;
-         graphics.blitSprite(
-            RenderPipelines.GUI_TEXTURED,
-            Identifier.withDefaultNamespace(hovered ? "widget/button_highlighted" : "widget/button"),
-            this.getX(),
-            y,
-            this.getWidth(),
-            28
-         );
-         Component clipped = QuestTextFormatting.componentByWidth(label, 16777215, this.font, Math.max(1, this.getWidth() - 14 - 10));
-         graphics.text(this.font, clipped, this.getX() + 4, y + 10, -1, false);
-         if (!Component.translatable("ui.boundless.editor.create_new_subcategory").getString().equals(label)) {
-            int moveX = this.getX() + this.getWidth() - 14 - 3;
-            boolean hoverUp = mouseX >= moveX && mouseX <= moveX + 14 && mouseY >= y && mouseY <= y + 14;
-            boolean hoverDown = mouseX >= moveX && mouseX <= moveX + 14 && mouseY >= y + 14 && mouseY <= y + 28;
-            graphics.blit(RenderPipelines.GUI_TEXTURED, hoverUp ? MOVE_UP_HOVER : MOVE_UP, moveX, y, 0.0F, 0.0F, 14, 14, 14, 14);
-            graphics.blit(RenderPipelines.GUI_TEXTURED, hoverDown ? MOVE_DOWN_HOVER : MOVE_DOWN, moveX, y + 14, 0.0F, 0.0F, 14, 14, 14, 14);
+      private void move(Row row, int offset) {
+         int index = this.rows.indexOf(row);
+         int target = index + offset;
+         if (index >= 0 && index < this.rows.size() - 1 && target >= 0 && target < this.rows.size() - 1) {
+            Collections.swap(this.rows, index, target);
+            this.reordered = true;
+            this.host.markCurrentEditorUnsaved();
          }
       }
 
-      private void renderEditor(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int y) {
-         this.nameBox.setX(this.getX());
-         this.nameBox.setY(y + 10);
-         this.nameBox.setWidth(this.getWidth());
-         this.nameBox.extractRenderState(graphics, mouseX, mouseY, 0.0F);
-         graphics.text(this.font, Component.translatable("ui.boundless.editor.field.display"), this.getX(), y, -3092272, false);
-         int toggleY = y + 31;
-         graphics.text(this.font, Component.translatable("ui.boundless.editor.field.default_open"), this.getX(), toggleY + 6, -3092272, false);
-         this.defaultOpenToggle.setX(this.getX() + this.getWidth() - 20);
-         this.defaultOpenToggle.setY(toggleY);
-         this.defaultOpenToggle.extractRenderState(graphics, mouseX, mouseY, 0.0F);
-         int buttonY = y + 51;
-         int buttonWidth = Math.max(1, (this.getWidth() - 2) / 2);
-         this.renderSmallButton(graphics, mouseX, mouseY, this.getX(), buttonY, buttonWidth, Component.translatable("ui.boundless.editor.save").getString());
-         this.renderSmallButton(
-            graphics,
-            mouseX,
-            mouseY,
-            this.getX() + buttonWidth + 2,
-            buttonY,
-            buttonWidth,
-            Component.translatable("ui.boundless.editor.tooltip.delete").getString()
-         );
-      }
-
-      private void renderSmallButton(GuiGraphicsExtractor graphics, int mouseX, int mouseY, int x, int y, int width, String label) {
-         boolean hovered = mouseX >= x && mouseX <= x + width && mouseY >= y && mouseY <= y + 18;
-         graphics.blitSprite(
-            RenderPipelines.GUI_TEXTURED, Identifier.withDefaultNamespace(hovered ? "widget/button_highlighted" : "widget/button"), x, y, width, 18
-         );
-         graphics.centeredText(this.font, label, x + width / 2, y + 5, -1);
-      }
-
-      private boolean handleEditorClick(double mouseX, double mouseY, int y, MouseButtonEvent event, boolean doubleClick) {
-         if (mouseY < y || mouseY > y + 70) {
-            return false;
+      private void remove(Row row) {
+         int index = this.rows.indexOf(row);
+         if (index < 0 || index == this.rows.size() - 1) {
+            return;
          }
 
-         if (this.nameBox.mouseClicked(event, doubleClick)) {
-            return true;
+         if (row.path != null) {
+            this.deleted.add(row.path);
          }
-
-         if (this.defaultOpenToggle.isMouseOver(mouseX, mouseY)) {
-            this.defaultOpenToggle.onPress(event);
-            return true;
-         }
-
-         int buttonY = y + 51;
-         if (mouseY >= buttonY && mouseY <= buttonY + 18) {
-            int buttonWidth = Math.max(1, (this.getWidth() - 2) / 2);
-            this.editing.name = this.nameBox.getValue();
-            this.editing.defaultOpen = Boolean.toString(this.defaultOpenToggle.isOn());
-            if (mouseX <= this.getX() + buttonWidth) {
-               this.onSave.accept(this.editing);
-            } else if (this.editing.path == null) {
-               this.editing = null;
-               this.updateHeight();
-            } else {
-               this.onDelete.accept(this.editing);
-            }
-
-            return true;
-         } else {
-            return true;
-         }
-      }
-
-      private void loadEditor(QuestEditorModels.SubCategoryData entry) {
-         this.editing = copy(entry);
-         this.nameBox.setValue(value(this.editing.name));
-         this.defaultOpenToggle.setState(!"false".equalsIgnoreCase(value(this.editing.defaultOpen)));
-      }
-
-      private boolean isEditing(QuestEditorModels.SubCategoryData entry) {
-         return this.editing != null && this.editing.path != null && Objects.equals(this.editing.path, entry.path);
+         this.rows.remove(index);
+         row.detach();
+         this.updateHeight();
+         this.host.setFocused(this.rows.get(index).name);
+         this.host.markCurrentEditorUnsaved();
       }
 
       private void updateHeight() {
-         int rowsHeight = this.entries.size() * 30;
-         int editorHeight = this.editing == null ? 0 : 72;
-         this.setHeight(rowsHeight + editorHeight + 28);
+         this.setHeight(this.rows.size() * ROW_STEP - ENTRY_ROW_GAP);
       }
 
-      public boolean keyPressed(KeyEvent event) {
-         return this.editing != null && this.nameBox.isFocused() && this.nameBox.keyPressed(event);
+      void layout(int x, int y, int width, int clipTop, int clipBottom) {
+         int iconSpace = ENTRY_ITEM_PICK_BTN_W + ENTRY_ROW_GAP;
+         int deleteX = x + width - ENTRY_REMOVE_BTN_W;
+         int downX = deleteX - iconSpace;
+         int upX = downX - iconSpace;
+         int nameX = x + iconSpace;
+         int nameWidth = Math.max(1, upX - ENTRY_ROW_GAP - nameX);
+         int last = this.rows.size() - 1;
+         for (int index = 0; index <= last; index++) {
+            Row row = this.rows.get(index);
+            int rowY = y + index * ROW_STEP;
+            boolean visible = rowY >= clipTop && rowY + ENTRY_ROW_H <= clipBottom;
+            row.picker.setPosition(x, rowY);
+            row.name.setPosition(nameX, rowY);
+            if (row.name.getWidth() != nameWidth) {
+               row.name.setWidth(nameWidth);
+            }
+            row.up.setPosition(upX, rowY);
+            row.down.setPosition(downX, rowY);
+            row.remove.setPosition(deleteX, rowY);
+            row.setVisible(visible);
+            row.up.active &= index > 0 && index < last;
+            row.down.active &= index < last - 1;
+            row.remove.active &= index < last;
+         }
       }
 
-      public boolean charTyped(CharacterEvent event) {
-         return this.editing != null && this.nameBox.isFocused() && this.nameBox.charTyped(event);
+      void hideRows() {
+         for (Row row : this.rows) {
+            row.setVisible(false);
+         }
       }
 
-      private static QuestEditorModels.SubCategoryData copy(QuestEditorModels.SubCategoryData source) {
-         QuestEditorModels.SubCategoryData copy = new QuestEditorModels.SubCategoryData();
-         copy.path = source.path;
-         copy.id = value(source.id);
-         copy.category = value(source.category);
-         copy.name = value(source.name);
-         copy.nameTranslations = source.nameTranslations == null ? Map.of() : Map.copyOf(source.nameTranslations);
-         copy.icon = value(source.icon);
-         copy.order = value(source.order);
-         copy.defaultOpen = value(source.defaultOpen);
-         return copy;
+      Component tooltipAt(int mouseX, int mouseY) {
+         int offset = mouseY - this.getY();
+         if (offset < 0 || offset >= this.getHeight()) {
+            return null;
+         }
+
+         Row row = this.rows.get(offset / ROW_STEP);
+         for (AbstractWidget widget : row.widgets) {
+            if (widget != row.name && widget.isMouseOver(mouseX, mouseY)) {
+               return widget.getMessage();
+            }
+         }
+         return null;
       }
 
-      private static String value(String raw) {
-         return raw == null ? "" : raw;
+      boolean commitEditing() {
+         int lastOrder = 0;
+         for (Row row : this.rows) {
+            if (row.path != null) {
+               lastOrder = Math.max(lastOrder, row.order);
+            } else if (row.name.getValue().isBlank() && !row.icon.getValue().isBlank()) {
+               this.host.setError(trs("error.subcategory_name_required"));
+               return false;
+            }
+         }
+
+         boolean resetOrder = this.reordered || lastOrder > Integer.MAX_VALUE - this.rows.size();
+         int index = 0;
+         boolean changed = false;
+         try {
+            for (Row row : this.rows) {
+               if (row.path == null && row.name.getValue().isBlank()) {
+                  continue;
+               }
+
+               int order = resetOrder ? index : row.path == null ? ++lastOrder : row.order;
+               index++;
+               if (!row.dirty && row.order == order) {
+                  continue;
+               }
+
+               Path saved = this.host.saveCategorySubCategory(row.path, row.name.getValue(), row.icon.getValue(), order, row.dirty);
+               if (saved == null) {
+                  return false;
+               }
+               row.path = saved;
+               row.order = order;
+               row.dirty = false;
+               changed = true;
+            }
+
+            for (var paths = this.deleted.iterator(); paths.hasNext();) {
+               this.host.deleteCategorySubCategory(paths.next());
+               paths.remove();
+               changed = true;
+            }
+
+            this.reordered = false;
+            return true;
+         } catch (IOException exception) {
+            this.host.setError(trs("error.save_failed", this.host.safe(exception.getMessage())));
+            return false;
+         } finally {
+            if (changed) {
+               this.host.invalidateQuestListIndex();
+               this.host.refreshLeftList(true, false);
+               QuestEditorPackFiles.queueBackupPack(this.host.currentPack, "saved");
+            }
+         }
       }
 
-      private static String safeLabel(String name, String id) {
-         return name != null && !name.isBlank() ? name : (id == null ? "" : id);
+      @Override
+      protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
       }
 
+      @Override
       protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+
+      private final class Row {
+         private final ScaledMultiLineEditBox name;
+         private final EditBox icon;
+         private final QuestEditorRowControls.EntryItemPickerButton picker;
+         private final QuestEditorRowControls.EntryMoveButton up;
+         private final QuestEditorRowControls.EntryMoveButton down;
+         private final QuestEditorRowControls.EntryRemoveButton remove;
+         private final List<AbstractWidget> widgets;
+         private Path path;
+         private int order;
+         private boolean dirty;
+
+         Row(QuestEditorModels.SubCategoryDraft draft) {
+            this.path = draft.path();
+            this.order = draft.order();
+            this.dirty = draft.dirty();
+            this.name = new ScaledMultiLineEditBox(
+               font, 0, 0, 1, ENTRY_ROW_H, Component.empty(), tr("field.subcategory_name"), ENTRY_INPUT_TEXT_SCALE, false
+            );
+            this.name.setSingleLine(true);
+            this.name.setCharacterLimit(128);
+            this.name.setTextColor(-1);
+            this.name.setValue(draft.name());
+            this.name.setValueListener(value -> {
+               this.markDirty();
+               if (!value.isBlank() && this == rows.getLast()) {
+                  this.name.setPlaceholder(Component.empty());
+                  addEmptyRow();
+               }
+            });
+            Component iconLabel = tr("field.subcategory_icon");
+            this.icon = new QuestEditorRowControls.IconPickerBox(font, iconLabel);
+            this.icon.setMaxLength(1024);
+            this.icon.setValue(draft.icon() == null ? "" : draft.icon());
+            this.icon.setResponder(value -> this.markDirty());
+            this.picker = new QuestEditorRowControls.EntryItemPickerButton(iconLabel, () -> host.openIconItemPicker(this.icon), this.icon::getValue);
+            this.up = new QuestEditorRowControls.EntryMoveButton(tr("tooltip.move_subcategory_up"), true, () -> move(this, -1));
+            this.down = new QuestEditorRowControls.EntryMoveButton(tr("tooltip.move_subcategory_down"), false, () -> move(this, 1));
+            Component deleteLabel = tr("tooltip.delete");
+            this.remove = new QuestEditorRowControls.EntryRemoveButton(deleteLabel, () -> remove(this));
+            this.widgets = List.of(this.picker, this.name, this.up, this.down, this.remove);
+            this.setVisible(false);
+            this.widgets.forEach(host::addEditorField);
+         }
+
+         private QuestEditorModels.SubCategoryDraft draft() {
+            return new QuestEditorModels.SubCategoryDraft(this.path, this.name.getValue(), this.icon.getValue(), this.order, this.dirty);
+         }
+
+         private void markDirty() {
+            this.dirty = true;
+            host.markCurrentEditorUnsaved();
+         }
+
+         private void setVisible(boolean visible) {
+            for (AbstractWidget widget : this.widgets) {
+               widget.visible = visible;
+               widget.active = visible;
+            }
+         }
+
+         private void detach() {
+            if (host.getFocused() != null && this.widgets.contains(host.getFocused())) {
+               host.setFocused(null);
+            }
+            this.widgets.forEach(host::removeEditorField);
+         }
       }
    }
 

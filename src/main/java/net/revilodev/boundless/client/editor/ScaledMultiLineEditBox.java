@@ -33,7 +33,6 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
    private final float textScale;
    private final double lineHeight;
    private final boolean allowColorFormatting;
-   private boolean singleLine;
    private long focusedTime = Util.getMillis();
    private int textColor = -2039584;
 
@@ -56,10 +55,7 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
    }
 
    public void setSingleLine(boolean singleLine) {
-      this.singleLine = singleLine;
-      if (singleLine && this.textField.value().indexOf('\n') >= 0) {
-         this.setValue(this.textField.value().replace('\n', ' '));
-      }
+      this.textField.setSingleLine(singleLine);
    }
 
    public void setWidth(int width) {
@@ -187,11 +183,6 @@ public final class ScaledMultiLineEditBox extends AbstractTextAreaWidget {
    }
 
    public boolean keyPressed(KeyEvent event) {
-      if (this.singleLine && (event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_RETURN
-         || event.key() == com.mojang.blaze3d.platform.InputConstants.KEY_NUMPADENTER)) {
-         return true;
-      }
-
       return this.textField.keyPressed(event);
    }
 

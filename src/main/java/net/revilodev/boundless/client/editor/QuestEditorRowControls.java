@@ -21,6 +21,10 @@ import net.minecraft.world.item.ItemStack;
 public final class QuestEditorRowControls {
    private static final Identifier TAB_TEX = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab.png");
    private static final Identifier TAB_SELECTED_TEX = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab_selected.png");
+   private static final Identifier MOVE_UP = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_up.png");
+   private static final Identifier MOVE_UP_HOVER = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_up_highlighted.png");
+   private static final Identifier MOVE_DOWN = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_down.png");
+   private static final Identifier MOVE_DOWN_HOVER = Identifier.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_down_highlighted.png");
    private static final int TAB_W = 35;
    private static final int TAB_H = 27;
    private static final int ENTRY_ROW_H = 14;
@@ -33,6 +37,21 @@ public final class QuestEditorRowControls {
    private static final float ENTRY_TYPE_MIN_TEXT_SCALE = 0.3F;
 
    private QuestEditorRowControls() {
+   }
+
+   private static void renderEntryButtonFrame(GuiGraphicsExtractor gg, AbstractButton button, int mouseX, int mouseY) {
+      int x = button.getX();
+      int y = button.getY();
+      int right = x + button.getWidth();
+      int bottom = y + button.getHeight();
+      boolean highlighted = button.active && (button.isMouseOver(mouseX, mouseY) || button.isFocused());
+      int background = highlighted ? -15724528 : -16777216;
+      int border = highlighted ? -1 : -7697782;
+      gg.fill(x, y, right, bottom, background);
+      gg.fill(x, y, right, y + 1, border);
+      gg.fill(x, bottom - 1, right, bottom, border);
+      gg.fill(x, y, x + 1, bottom, border);
+      gg.fill(right - 1, y, right, bottom, border);
    }
 
    public static final class EditorTabButton extends AbstractButton {
@@ -259,6 +278,7 @@ public final class QuestEditorRowControls {
       private final BiFunction<QuestEditorModels.EntryRowKind, Integer, ItemStack> selectedStackProvider;
       private final BiFunction<QuestEditorModels.EntryRowKind, Integer, String> typeProvider;
       private final BiFunction<QuestEditorModels.EntryRowKind, Integer, Boolean> openPicker;
+      private final Supplier<String> iconProvider;
       private int row;
 
       public EntryItemPickerButton(
@@ -268,12 +288,32 @@ public final class QuestEditorRowControls {
          BiFunction<QuestEditorModels.EntryRowKind, Integer, ItemStack> selectedStackProvider,
          BiFunction<QuestEditorModels.EntryRowKind, Integer, String> typeProvider
       ) {
+         this(kind, row, openPicker, selectedStackProvider, typeProvider, null);
+      }
+
+      public EntryItemPickerButton(Component label, Runnable openPicker, Supplier<String> iconProvider) {
+         this(null, 0, (kind, row) -> {
+            openPicker.run();
+            return true;
+         }, null, null, iconProvider);
+         this.setMessage(label);
+      }
+
+      private EntryItemPickerButton(
+         QuestEditorModels.EntryRowKind kind,
+         int row,
+         BiFunction<QuestEditorModels.EntryRowKind, Integer, Boolean> openPicker,
+         BiFunction<QuestEditorModels.EntryRowKind, Integer, ItemStack> selectedStackProvider,
+         BiFunction<QuestEditorModels.EntryRowKind, Integer, String> typeProvider,
+         Supplier<String> iconProvider
+      ) {
          super(0, 0, 12, 14, Component.empty());
          this.kind = kind;
          this.row = row;
          this.openPicker = openPicker;
          this.selectedStackProvider = selectedStackProvider;
          this.typeProvider = typeProvider;
+         this.iconProvider = iconProvider;
       }
 
       public void setRow(int row) {
@@ -287,34 +327,60 @@ public final class QuestEditorRowControls {
       }
 
       protected void extractContents(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTick) {
-         boolean hovered = this.isMouseOver(mouseX, mouseY);
-         boolean focused = this.isFocused();
-         int bg = !hovered && !focused ? -16777216 : -15724528;
-         int border = !hovered && !focused ? -7697782 : -1;
-         gg.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), bg);
-         gg.fill(this.getX(), this.getY(), this.getX() + this.getWidth(), this.getY() + 1, border);
-         gg.fill(this.getX(), this.getY() + this.getHeight() - 1, this.getX() + this.getWidth(), this.getY() + this.getHeight(), border);
-         gg.fill(this.getX(), this.getY(), this.getX() + 1, this.getY() + this.getHeight(), border);
-         gg.fill(this.getX() + this.getWidth() - 1, this.getY(), this.getX() + this.getWidth(), this.getY() + this.getHeight(), border);
+         renderEntryButtonFrame(gg, this, mouseX, mouseY);
+         String icon = this.iconProvider == null ? "" : this.iconProvider.get();
          ItemStack stack = this.selectedStackProvider == null ? ItemStack.EMPTY : this.selectedStackProvider.apply(this.kind, this.row);
          String type = this.typeProvider == null ? "" : this.typeProvider.apply(this.kind, this.row);
-         if (!stack.isEmpty()) {
-            gg.pose().pushMatrix();
-            gg.pose().translate(this.getX() + 2.0F, this.getY() + 2.0F);
-            gg.pose().scale(0.5F, 0.5F);
-            if ("effect".equals(type)) {
-               QuestEditorItemIcons.renderEffectPickerIcon(gg, stack, 0, 0);
-            } else {
-               gg.item(stack, 0, 0);
-            }
-
-            gg.pose().popMatrix();
-         } else {
+         if (stack.isEmpty() && icon.isBlank()) {
             gg.text(Minecraft.getInstance().font, "?", this.getX() + 3, this.getY() + 2, -256, false);
+            return;
          }
+
+         gg.pose().pushMatrix();
+         gg.pose().translate(this.getX() + 2.0F, this.getY() + 2.0F);
+         gg.pose().scale(0.5F, 0.5F);
+         if (!icon.isBlank()) {
+            QuestEditorItemIcons.renderIcon(gg, icon, 0, 0);
+         } else if ("effect".equals(type)) {
+            QuestEditorItemIcons.renderEffectPickerIcon(gg, stack, 0, 0);
+         } else {
+            gg.item(stack, 0, 0);
+         }
+         gg.pose().popMatrix();
       }
 
       protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   public static final class EntryMoveButton extends AbstractButton {
+      private final boolean up;
+      private final Runnable onMove;
+
+      public EntryMoveButton(Component label, boolean up, Runnable onMove) {
+         super(0, 0, ENTRY_ITEM_PICK_BTN_W, ENTRY_ROW_H, label);
+         this.up = up;
+         this.onMove = onMove;
+      }
+
+      @Override
+      public void onPress(InputWithModifiers input) {
+         this.onMove.run();
+      }
+
+      @Override
+      protected void extractContents(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTick) {
+         renderEntryButtonFrame(gg, this, mouseX, mouseY);
+         boolean highlighted = this.active && (this.isMouseOver(mouseX, mouseY) || this.isFocused());
+         Identifier texture = this.up ? (highlighted ? MOVE_UP_HOVER : MOVE_UP) : (highlighted ? MOVE_DOWN_HOVER : MOVE_DOWN);
+         // the original sprites offset their arrows for stacked controls
+         gg.blit(RenderPipelines.GUI_TEXTURED, texture, this.getX() + 2, this.getY() + 4,
+            18.0F, this.up ? 5.0F : 20.0F, 8, 6, 11, 7, 32, 32, this.active ? -1 : 0xFF808080);
+      }
+
+      @Override
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+         this.defaultButtonNarrationText(narration);
       }
    }
 
@@ -323,7 +389,15 @@ public final class QuestEditorRowControls {
       private final QuestEditorRowControls.RemoveEntryHandler onRemove;
 
       public EntryRemoveButton(QuestEditorModels.EntryRowKind kind, QuestEditorRowControls.RemoveEntryHandler onRemove) {
-         super(0, 0, 10, 14, Component.literal("X"));
+         this(Component.literal("X"), kind, onRemove);
+      }
+
+      public EntryRemoveButton(Component label, Runnable onRemove) {
+         this(label, null, (kind, button) -> onRemove.run());
+      }
+
+      private EntryRemoveButton(Component label, QuestEditorModels.EntryRowKind kind, QuestEditorRowControls.RemoveEntryHandler onRemove) {
+         super(0, 0, 10, 14, label);
          this.kind = kind;
          this.onRemove = onRemove;
       }
@@ -332,6 +406,11 @@ public final class QuestEditorRowControls {
          if (this.onRemove != null) {
             this.onRemove.remove(this.kind, this);
          }
+      }
+
+      @Override
+      public boolean shouldTakeFocusAfterInteraction() {
+         return this.kind != null;
       }
 
       protected void extractContents(GuiGraphicsExtractor gg, int mouseX, int mouseY, float partialTick) {

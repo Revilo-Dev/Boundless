@@ -78,6 +78,8 @@
   "ui.boundless.editor.tooltip.create_entry": "Create new",
   "ui.boundless.editor.tooltip.create_category": "Create new Category",
   "ui.boundless.editor.tooltip.create_subcategory": "Create new Subcategory",
+  "ui.boundless.editor.tooltip.move_subcategory_up": "Move sub-category up",
+  "ui.boundless.editor.tooltip.move_subcategory_down": "Move sub-category down",
   "ui.boundless.editor.tooltip.create_quest": "Create new Quest",
   "ui.boundless.editor.header.quest_packs": "Quest Packs",
   "ui.boundless.editor.header.create_pack": "Create Pack",

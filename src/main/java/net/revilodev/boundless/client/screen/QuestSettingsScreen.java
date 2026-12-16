@@ -34,7 +34,7 @@ import net.revilodev.boundless.client.QuestListWidget;
 import net.revilodev.boundless.client.QuestPanelClient;
 import net.revilodev.boundless.client.QuestPanelSlider;
 import net.revilodev.boundless.client.QuestTextFormatting;
-import net.revilodev.boundless.client.editor.QuestEditorModels;
+import net.revilodev.boundless.client.editor.QuestEditorModels.DropdownMenuTarget;
 import net.revilodev.boundless.client.editor.QuestEditorPopupMenus;
 import net.revilodev.boundless.client.editor.QuestEditorTooltips;
 import net.revilodev.boundless.network.BoundlessNetwork;
@@ -377,7 +377,7 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.book_gui_position"),
          trs("row.book_gui_position.subtitle"),
          this::formatQuestBookInventoryButtonPosition,
-         () -> this.openSettingDropdown(QuestEditorModels.DropdownMenuTarget.SETTINGS_BOOK_POSITION, this.uiInventoryButtonPositionRow)
+         () -> this.openSettingDropdown(DropdownMenuTarget.SETTINGS_BOOK_POSITION, this.uiInventoryButtonPositionRow)
       );
       this.uiQuestBookSideRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -386,7 +386,7 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.questbook_side"),
          trs("row.questbook_side.subtitle"),
          this::formatQuestBookSide,
-         () -> this.openSettingDropdown(QuestEditorModels.DropdownMenuTarget.SETTINGS_BOOK_SIDE, this.uiQuestBookSideRow)
+         () -> this.openSettingDropdown(DropdownMenuTarget.SETTINGS_BOOK_SIDE, this.uiQuestBookSideRow)
       );
       this.uiCenterInventoryWithPanelRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -413,7 +413,7 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.display_filters"),
          trs("row.display_filters.subtitle"),
          this::formatFilterDisplayMode,
-         () -> this.openSettingDropdown(QuestEditorModels.DropdownMenuTarget.SETTINGS_FILTER, this.uiFilterDisplayRow)
+         () -> this.openSettingDropdown(DropdownMenuTarget.SETTINGS_FILTER, this.uiFilterDisplayRow)
       );
       this.uiDisableCategoriesRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -449,7 +449,7 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.text_scale"),
          trs("row.text_scale.subtitle"),
          this::formatQuestTextScale,
-         () -> this.openSettingDropdown(QuestEditorModels.DropdownMenuTarget.SETTINGS_TEXT_SCALE, this.uiQuestTextScaleRow)
+         () -> this.openSettingDropdown(DropdownMenuTarget.SETTINGS_TEXT_SCALE, this.uiQuestTextScaleRow)
       );
       this.uiQuestIconScaleRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -458,7 +458,7 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.icon_scale"),
          trs("row.icon_scale.subtitle"),
          this::formatQuestIconScale,
-         () -> this.openSettingDropdown(QuestEditorModels.DropdownMenuTarget.SETTINGS_ICON_SCALE, this.uiQuestIconScaleRow)
+         () -> this.openSettingDropdown(DropdownMenuTarget.SETTINGS_ICON_SCALE, this.uiQuestIconScaleRow)
       );
       this.uiSliderStyleRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -467,7 +467,7 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.slider_style"),
          trs("row.slider_style.subtitle"),
          this::formatSliderStyle,
-         () -> this.openSettingDropdown(QuestEditorModels.DropdownMenuTarget.SETTINGS_SLIDER_STYLE, this.uiSliderStyleRow)
+         () -> this.openSettingDropdown(DropdownMenuTarget.SETTINGS_SLIDER_STYLE, this.uiSliderStyleRow)
       );
       this.uiEnableSearchBoxRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -575,7 +575,7 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.description_align"),
          trs("row.description_align.subtitle"),
          this::formatDescriptionTextAlignment,
-         () -> this.openSettingDropdown(QuestEditorModels.DropdownMenuTarget.SETTINGS_DESCRIPTION_ALIGNMENT, this.uiDescriptionAlignmentRow)
+         () -> this.openSettingDropdown(DropdownMenuTarget.SETTINGS_DESCRIPTION_ALIGNMENT, this.uiDescriptionAlignmentRow)
       );
       this.uiEnableQuestToastsRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -656,7 +656,7 @@ public final class QuestSettingsScreen extends Screen {
          trs("row.preferred_language"),
          trs("row.preferred_language.subtitle"),
          this::formatPreferredLanguage,
-         this::openPreferredLanguageDropdown
+         () -> this.openSettingDropdown(DropdownMenuTarget.PREFERRED_LANGUAGE, this.functionalityPreferredLanguageRow)
       );
       this.gameplayDisableQuestBookRow = new QuestSettingsScreen.ConfigRow(
          this.px,
@@ -1214,22 +1214,7 @@ public final class QuestSettingsScreen extends Screen {
       };
    }
 
-   private void openPreferredLanguageDropdown() {
-      this.popupMenus
-         .openDropdownMenu(
-            QuestEditorModels.DropdownMenuTarget.PREFERRED_LANGUAGE,
-            this.functionalityPreferredLanguageRow,
-            this.configViewportTop(),
-            this.configViewportBottom() - this.configViewportTop(),
-            this::settingOptions
-         );
-   }
-
-   private List<String> preferredLanguageOptions(QuestEditorModels.DropdownMenuTarget target) {
-      if (target != QuestEditorModels.DropdownMenuTarget.PREFERRED_LANGUAGE) {
-         return List.of();
-      }
-
+   private List<String> preferredLanguageOptions() {
       List<String> options = new ArrayList<>();
       options.add("client");
 
@@ -1242,40 +1227,51 @@ public final class QuestSettingsScreen extends Screen {
       return options.stream().distinct().toList();
    }
 
-   private List<String> settingOptions(QuestEditorModels.DropdownMenuTarget target) {
-      if (target == QuestEditorModels.DropdownMenuTarget.PREFERRED_LANGUAGE) {
-         return this.preferredLanguageOptions(target);
+   private List<String> settingOptions(DropdownMenuTarget target) {
+      // enum switches can require a generated class that is unavailable after a live reload
+      if (target == DropdownMenuTarget.PREFERRED_LANGUAGE) {
+         return this.preferredLanguageOptions();
+      } else if (target == DropdownMenuTarget.SETTINGS_FILTER) {
+         return List.of(trs("filter.tabs"), trs("filter.buttons"), trs("filter.hidden"));
+      } else if (target == DropdownMenuTarget.SETTINGS_BOOK_POSITION) {
+         return List.of(trs("book_position.beside_recipe_book"), trs("book_position.above_offhand_slot"));
+      } else if (target == DropdownMenuTarget.SETTINGS_BOOK_SIDE) {
+         return List.of(trs("book_side.left"), trs("book_side.right"));
+      } else if (target == DropdownMenuTarget.SETTINGS_TEXT_SCALE || target == DropdownMenuTarget.SETTINGS_ICON_SCALE) {
+         return List.of("0.5", "0.6", "0.7", "0.8", "0.9", "1.0");
+      } else if (target == DropdownMenuTarget.SETTINGS_SLIDER_STYLE) {
+         return List.of(trs("slider_style.new"), trs("slider_style.classic"));
+      } else if (target == DropdownMenuTarget.SETTINGS_DESCRIPTION_ALIGNMENT) {
+         return List.of(trs("align.left"), trs("align.center"), trs("align.right"), trs("align.adjust"));
       }
 
-      return switch (target) {
-         case SETTINGS_FILTER -> List.of(trs("filter.tabs"), trs("filter.buttons"), trs("filter.hidden"));
-         case SETTINGS_BOOK_POSITION -> List.of(trs("book_position.beside_recipe_book"), trs("book_position.above_offhand_slot"));
-         case SETTINGS_BOOK_SIDE -> List.of(trs("book_side.left"), trs("book_side.right"));
-         case SETTINGS_TEXT_SCALE -> List.of("0.5", "0.6", "0.7", "0.8", "0.9", "1.0");
-         case SETTINGS_ICON_SCALE -> List.of("0.5", "0.6", "0.7", "0.8", "0.9", "1.0");
-         case SETTINGS_SLIDER_STYLE -> List.of(trs("slider_style.new"), trs("slider_style.classic"));
-         case SETTINGS_DESCRIPTION_ALIGNMENT -> List.of(trs("align.left"), trs("align.center"), trs("align.right"), trs("align.adjust"));
-         default -> List.of();
-      };
+      return List.of();
    }
 
-   private void openSettingDropdown(QuestEditorModels.DropdownMenuTarget target, QuestSettingsScreen.ConfigRow row) {
-      this.popupMenus.openDropdownMenu(target, row, this.configViewportTop(), this.configViewportBottom() - this.configViewportTop(), this::settingOptions);
+   private void openSettingDropdown(DropdownMenuTarget target, ConfigRow row) {
+      this.popupMenus.openDropdownMenu(target, row, this.topY, PANEL_H, this::settingOptions);
    }
 
-   private void applySettingDropdown(QuestEditorModels.DropdownMenuTarget target, String value) {
-      switch (target) {
-         case SETTINGS_FILTER -> this.filterDisplayMode = value.equals(trs("filter.buttons")) ? "buttons" : value.equals(trs("filter.hidden")) ? "hidden" : "tabs";
-         case SETTINGS_BOOK_POSITION -> this.questBookInventoryButtonPosition = value.equals(trs("book_position.above_offhand_slot"))
-            ? "above_offhand_slot" : "beside_recipe_book";
-         case SETTINGS_BOOK_SIDE -> this.questBookSide = value.equals(trs("book_side.right")) ? "right" : "left";
-         case SETTINGS_TEXT_SCALE -> this.questTextScale = Double.parseDouble(value);
-         case SETTINGS_ICON_SCALE -> this.questIconScale = Double.parseDouble(value);
-         case SETTINGS_SLIDER_STYLE -> this.sliderStyle = value.equals(trs("slider_style.classic")) ? "classic" : "new";
-         case SETTINGS_DESCRIPTION_ALIGNMENT -> this.descriptionTextAlignment = value.equals(trs("align.center")) ? "center"
+   private void applySettingDropdown(DropdownMenuTarget target, String value) {
+      if (target == DropdownMenuTarget.PREFERRED_LANGUAGE) {
+         this.preferredLanguage = this.normalizePreferredLanguage(value);
+      } else if (target == DropdownMenuTarget.SETTINGS_FILTER) {
+         this.filterDisplayMode = value.equals(trs("filter.buttons")) ? "buttons" : value.equals(trs("filter.hidden")) ? "hidden" : "tabs";
+      } else if (target == DropdownMenuTarget.SETTINGS_BOOK_POSITION) {
+         this.questBookInventoryButtonPosition = value.equals(trs("book_position.above_offhand_slot")) ? "above_offhand_slot" : "beside_recipe_book";
+      } else if (target == DropdownMenuTarget.SETTINGS_BOOK_SIDE) {
+         this.questBookSide = value.equals(trs("book_side.right")) ? "right" : "left";
+      } else if (target == DropdownMenuTarget.SETTINGS_TEXT_SCALE) {
+         this.questTextScale = Double.parseDouble(value);
+      } else if (target == DropdownMenuTarget.SETTINGS_ICON_SCALE) {
+         this.questIconScale = Double.parseDouble(value);
+      } else if (target == DropdownMenuTarget.SETTINGS_SLIDER_STYLE) {
+         this.sliderStyle = value.equals(trs("slider_style.classic")) ? "classic" : "new";
+      } else if (target == DropdownMenuTarget.SETTINGS_DESCRIPTION_ALIGNMENT) {
+         this.descriptionTextAlignment = value.equals(trs("align.center")) ? "center"
             : value.equals(trs("align.right")) ? "right" : value.equals(trs("align.adjust")) ? "adjust" : "left";
-         case PREFERRED_LANGUAGE -> this.applyPreferredLanguage(target, value);
-         default -> { return; }
+      } else {
+         return;
       }
 
       this.configDirty = true;
@@ -1302,15 +1298,6 @@ public final class QuestSettingsScreen extends Screen {
 
    private String normalizePreferredLanguage(String language) {
       return language != null && !language.isBlank() ? language.trim().toLowerCase(Locale.ROOT).replace('-', '_') : "client";
-   }
-
-   private void applyPreferredLanguage(QuestEditorModels.DropdownMenuTarget target, String language) {
-      if (target == QuestEditorModels.DropdownMenuTarget.PREFERRED_LANGUAGE) {
-         this.preferredLanguage = this.normalizePreferredLanguage(language);
-         this.configDirty = true;
-         this.saveConfig(false);
-         this.applyConfigScrollLayout();
-      }
    }
 
    private void saveConfig() {
@@ -2137,19 +2124,22 @@ public final class QuestSettingsScreen extends Screen {
       }
 
       if (this.page == QuestSettingsScreen.Page.CONFIG && button == 1) {
+         boolean dropdownOpen = this.popupMenus.hasOpenMenu();
+         if (dropdownOpen && this.popupMenus.clickDropdownMenu(mouseX, mouseY, this::settingOptions, this::applySettingDropdown)) {
+            return true;
+         }
+
          if (this.configSearchField != null && this.configSearchField.visible && this.configSearchField.isMouseOver(mouseX, mouseY)) {
-            this.popupMenus.close();
             this.setFocused(this.configSearchField);
             return this.configSearchField.mouseClicked(event, doubleClick);
          }
 
-         if (this.openColorField != null) {
-            return this.clickColorPicker(mouseX, mouseY);
+         if (dropdownOpen) {
+            return true;
          }
 
-         if (this.popupMenus.hasOpenMenu()) {
-            this.popupMenus.clickDropdownMenu(mouseX, mouseY, this::settingOptions, this::applySettingDropdown);
-            return true;
+         if (this.openColorField != null) {
+            return this.clickColorPicker(mouseX, mouseY);
          }
 
          if (this.questWidgetTextColorField != null && this.questWidgetTextColorField.visible && this.questWidgetTextColorField.isMouseOver(mouseX, mouseY)) {
@@ -2442,6 +2432,10 @@ public final class QuestSettingsScreen extends Screen {
 
          if (this.onPress != null) {
             this.onPress.run();
+            if (this.dropdown) {
+               return;
+            }
+
             QuestSettingsScreen.this.configDirty = true;
             if (this.serverOnly) {
                QuestSettingsScreen.this.serverConfigDirty = true;
@@ -2494,7 +2488,7 @@ public final class QuestSettingsScreen extends Screen {
                this.drawScaledString(gg, valueText, valueScale, valueX, this.getY() + 7, 10537215);
             }
             if (this.dropdown) {
-               gg.text(font, "▼", this.getX() + this.width - 9, this.getY() + 6, 10537215, false);
+               gg.text(font, "▼", this.getX() + this.width - 9, this.getY() + 6, QuestTextFormatting.opaque(10537215), false);
             }
          } else {
             Identifier texture = toggleState
