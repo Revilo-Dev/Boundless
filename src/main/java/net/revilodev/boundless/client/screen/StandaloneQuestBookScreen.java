@@ -341,6 +341,7 @@ public final class StandaloneQuestBookScreen extends Screen {
         QuestPanelBackgroundRenderer.render(gg, PANEL_TEX, rightX, topY, detailsPanelWidth, panelHeight);
         if (tree != null) tree.setTooltipSuppressed(expandButton != null && expandButton.visible && expandButton.isMouseOver(mouseX, mouseY));
         super.render(gg, mouseX, mouseY, partialTick);
+        if (tree != null) tree.renderHoverTooltipOnTop(gg, mouseX, mouseY);
         gg.pose().popPose();
     }
 

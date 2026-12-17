@@ -56,10 +56,17 @@ public final class QuestUnlockedToast implements Toast {
 
     // draw the toast contents
     public Visibility render(GuiGraphics gg, ToastComponent component, long time) {
+        Minecraft mc = Minecraft.getInstance();
+        int availableWidth = Math.max(0, mc.getWindow().getGuiScaledWidth() - width());
+        int availableHeight = Math.max(0, mc.getWindow().getGuiScaledHeight() - height());
+        gg.pose().pushPose();
+        gg.pose().translate(availableWidth * (Config.QUEST_TOAST_X.get() / 10000f - 1f),
+                Math.min(availableHeight - gg.pose().last().pose().m31(), availableHeight * Config.QUEST_TOAST_Y.get() / 10000f), 0);
         gg.blit(TEXTURE, 0, 0, 0, 0, this.width(), this.height(), this.width(), this.height());
         if (icon != null) gg.renderItem(new ItemStack(icon), 6, 6);
-        gg.drawString(Minecraft.getInstance().font, title, 30, 7, 0x242424, false);
+        gg.drawString(Minecraft.getInstance().font, title, 30, 7, net.revilodev.boundless.client.GuiTextColors.color("toastTextColor", Config.guiColor(Config.QUEST_TOAST_TEXT_COLOR, 0x242424)), false);
         gg.drawString(Minecraft.getInstance().font, subtitle, 30, 18, 0x8f8f8f, false);
+        gg.pose().popPose();
         return time >= 5000L ? Visibility.HIDE : Visibility.SHOW;
     }
 

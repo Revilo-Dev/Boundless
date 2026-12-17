@@ -128,6 +128,26 @@ public final class QuestEditorRowControls {
     }
 
     // entry remove button
+   private static final ResourceLocation MOVE_UP = ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_up.png");
+   private static final ResourceLocation MOVE_UP_HOVER = ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_up_highlighted.png");
+   private static final ResourceLocation MOVE_DOWN = ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_down.png");
+   private static final ResourceLocation MOVE_DOWN_HOVER = ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/editor/move_down_highlighted.png");
+   private static void renderEntryButtonFrame(GuiGraphics gg, AbstractButton button, int mouseX, int mouseY) {
+      int x = button.getX();
+      int y = button.getY();
+      int right = x + button.getWidth();
+      int bottom = y + button.getHeight();
+      boolean highlighted = button.active && (button.isMouseOver(mouseX, mouseY) || button.isFocused());
+      int background = highlighted ? -15724528 : -16777216;
+      int border = highlighted ? -1 : -7697782;
+      gg.fill(x, y, right, bottom, background);
+      gg.fill(x, y, right, y + 1, border);
+      gg.fill(x, bottom - 1, right, bottom, border);
+      gg.fill(x, y, x + 1, bottom, border);
+      gg.fill(right - 1, y, right, bottom, border);
+   }
+
+
     public static final class EntryRemoveButton extends AbstractButton {
         private final EntryRowKind kind;
         private final RemoveEntryHandler onRemove;
@@ -137,6 +157,12 @@ public final class QuestEditorRowControls {
                     Component.translatable("ui.boundless.editor.tooltip.delete"));
             this.kind = kind;
             this.onRemove = onRemove;
+        }
+
+        public EntryRemoveButton(Component label, Runnable onRemove) {
+            super(0, 0, ENTRY_REMOVE_BTN_W, ENTRY_ROW_H, label);
+            this.kind = null;
+            this.onRemove = (kind, button) -> onRemove.run();
         }
 
         @Override
@@ -265,63 +291,117 @@ public final class QuestEditorRowControls {
     }
 
     // entry item picker button
-    public static final class EntryItemPickerButton extends AbstractButton {
-        private final EntryRowKind kind;
-        private final BiFunction<EntryRowKind, Integer, ItemStack> selectedStackProvider;
-        private final BiFunction<EntryRowKind, Integer, String> typeProvider;
-        private final BiFunction<EntryRowKind, Integer, Boolean> openPicker;
-        private int row;
+   public static final class EntryItemPickerButton extends AbstractButton {
+      private final EntryRowKind kind;
+      private final BiFunction<EntryRowKind, Integer, ItemStack> selectedStackProvider;
+      private final BiFunction<EntryRowKind, Integer, String> typeProvider;
+      private final BiFunction<EntryRowKind, Integer, Boolean> openPicker;
+      private final Supplier<String> iconProvider;
+      private int row;
 
-        public EntryItemPickerButton(EntryRowKind kind, int row, BiFunction<EntryRowKind, Integer, Boolean> openPicker, BiFunction<EntryRowKind, Integer, ItemStack> selectedStackProvider, BiFunction<EntryRowKind, Integer, String> typeProvider) {
-            super(0, 0, ENTRY_ITEM_PICK_BTN_W, ENTRY_ROW_H, Component.empty());
-            this.kind = kind;
-            this.row = row;
-            this.openPicker = openPicker;
-            this.selectedStackProvider = selectedStackProvider;
-            this.typeProvider = typeProvider;
-        }
+      public EntryItemPickerButton(
+         EntryRowKind kind,
+         int row,
+         BiFunction<EntryRowKind, Integer, Boolean> openPicker,
+         BiFunction<EntryRowKind, Integer, ItemStack> selectedStackProvider,
+         BiFunction<EntryRowKind, Integer, String> typeProvider
+      ) {
+         this(kind, row, openPicker, selectedStackProvider, typeProvider, null);
+      }
 
-        public void setRow(int row) {
-            this.row = row;
-        }
+      public EntryItemPickerButton(Component label, Runnable openPicker, Supplier<String> iconProvider) {
+         this(null, 0, (kind, row) -> {
+            openPicker.run();
+            return true;
+         }, null, null, iconProvider);
+         this.setMessage(label);
+      }
 
-        @Override
-        public void onPress() {
-            if (openPicker != null) openPicker.apply(kind, row);
-        }
+      private EntryItemPickerButton(
+         EntryRowKind kind,
+         int row,
+         BiFunction<EntryRowKind, Integer, Boolean> openPicker,
+         BiFunction<EntryRowKind, Integer, ItemStack> selectedStackProvider,
+         BiFunction<EntryRowKind, Integer, String> typeProvider,
+         Supplier<String> iconProvider
+      ) {
+         super(0, 0, ENTRY_ITEM_PICK_BTN_W, ENTRY_ROW_H, Component.empty());
+         this.kind = kind;
+         this.row = row;
+         this.openPicker = openPicker;
+         this.selectedStackProvider = selectedStackProvider;
+         this.typeProvider = typeProvider;
+         this.iconProvider = iconProvider;
+      }
 
-        @Override
-        protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
-            boolean hovered = this.isMouseOver(mouseX, mouseY);
-            boolean focused = this.isFocused();
-            int bg = hovered || focused ? 0xFF101010 : 0xFF000000;
-            int border = hovered || focused ? 0xFFFFFFFF : 0xFF8A8A8A;
-            gg.fill(getX(), getY(), getX() + getWidth(), getY() + getHeight(), bg);
-            gg.fill(getX(), getY(), getX() + getWidth(), getY() + 1, border);
-            gg.fill(getX(), getY() + getHeight() - 1, getX() + getWidth(), getY() + getHeight(), border);
-            gg.fill(getX(), getY(), getX() + 1, getY() + getHeight(), border);
-            gg.fill(getX() + getWidth() - 1, getY(), getX() + getWidth(), getY() + getHeight(), border);
-            ItemStack stack = selectedStackProvider == null ? ItemStack.EMPTY : selectedStackProvider.apply(kind, row);
-            String type = typeProvider == null ? "" : typeProvider.apply(kind, row);
-            if (!stack.isEmpty()) {
-                gg.pose().pushPose();
-                gg.pose().translate(getX() + 2.0f, getY() + 2.0f, 0f);
-                gg.pose().scale(0.5f, 0.5f, 1f);
-                if ("effect".equals(type)) {
-                    QuestEditorItemIcons.renderEffectPickerIcon(gg, stack, 0, 0);
-                } else {
-                    gg.renderItem(stack, 0, 0);
-                }
-                gg.pose().popPose();
-                return;
-            }
-            gg.drawString(Minecraft.getInstance().font, "?", getX() + 3, getY() + 2, 0xFFFFFF00, false);
-        }
+      public void setRow(int row) {
+         this.row = row;
+      }
 
-        @Override
-        protected void updateWidgetNarration(NarrationElementOutput narration) {
-        }
-    }
+      public void onPress() {
+         if (this.openPicker != null) {
+            this.openPicker.apply(this.kind, this.row);
+         }
+      }
+
+      protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+         renderEntryButtonFrame(gg, this, mouseX, mouseY);
+         String icon = this.iconProvider == null ? "" : this.iconProvider.get();
+         ItemStack stack = this.selectedStackProvider == null ? ItemStack.EMPTY : this.selectedStackProvider.apply(this.kind, this.row);
+         String type = this.typeProvider == null ? "" : this.typeProvider.apply(this.kind, this.row);
+         if (stack.isEmpty() && icon.isBlank()) {
+            gg.drawString(Minecraft.getInstance().font, "?", this.getX() + 3, this.getY() + 2, -256, false);
+            return;
+         }
+
+         gg.pose().pushPose();
+         gg.pose().translate(this.getX() + 2.0F, this.getY() + 2.0F, 0f);
+         gg.pose().scale(0.5F, 0.5F, 1f);
+         if (!icon.isBlank()) {
+            QuestEditorItemIcons.renderIcon(gg, icon, 0, 0);
+         } else if ("effect".equals(type)) {
+            QuestEditorItemIcons.renderEffectPickerIcon(gg, stack, 0, 0);
+         } else {
+            gg.renderItem(stack, 0, 0);
+         }
+         gg.pose().popPose();
+      }
+
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+      }
+   }
+
+   public static final class EntryMoveButton extends AbstractButton {
+      private final boolean up;
+      private final Runnable onMove;
+
+      public EntryMoveButton(Component label, boolean up, Runnable onMove) {
+         super(0, 0, ENTRY_ITEM_PICK_BTN_W, ENTRY_ROW_H, label);
+         this.up = up;
+         this.onMove = onMove;
+      }
+
+      @Override
+      public void onPress() {
+         this.onMove.run();
+      }
+
+      @Override
+      protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+         renderEntryButtonFrame(gg, this, mouseX, mouseY);
+         boolean highlighted = this.active && (this.isMouseOver(mouseX, mouseY) || this.isFocused());
+         ResourceLocation texture = this.up ? (highlighted ? MOVE_UP_HOVER : MOVE_UP) : (highlighted ? MOVE_DOWN_HOVER : MOVE_DOWN);
+         // the original sprites offset their arrows for stacked controls
+         if (!active) gg.setColor(0.5f, 0.5f, 0.5f, 1f);
+         gg.blit(texture, getX() + 2, getY() + 5, 8, 6, 18f, up ? 5f : 20f, 11, 7, 32, 32);
+         if (!active) gg.setColor(1f, 1f, 1f, 1f);
+      }
+
+      @Override
+      protected void updateWidgetNarration(NarrationElementOutput narration) {
+         this.defaultButtonNarrationText(narration);
+      }
+   }
 
     // entry count box
     public static final class EntryCountBox extends EditBox {

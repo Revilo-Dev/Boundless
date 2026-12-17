@@ -274,6 +274,10 @@ public final class QuestEditorModels {
     }
 
     // sub category data
+    public record SubCategoryDraft(Path path, String name, String icon, int order, boolean dirty) {}
+
+    public record SubCategoryEdits(List<SubCategoryDraft> rows, List<Path> deleted, boolean reordered) {}
+
     public static final class SubCategoryData {
         public Path path;
         public String id = "";
@@ -521,6 +525,7 @@ public final class QuestEditorModels {
 
         public String catName = "";
         public Map<String, String> catNameTranslations = Map.of();
+        public SubCategoryEdits subCategoryEdits;
 
         public String catIcon = "";
 
@@ -610,6 +615,7 @@ public final class QuestEditorModels {
 
         QUEST_DESCRIPTION_LANGUAGE,
 
+        CONFIG_SETTING,
         PREFERRED_LANGUAGE
 
     }

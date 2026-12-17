@@ -52,6 +52,7 @@ public final class QuestEditorPopupMenus {
     private final Map<DropdownMenuTarget, Integer> savedDropdownScrolls = new EnumMap<>(DropdownMenuTarget.class);
 
     public void close() {
+        draggingDropdownScrollbar = false;
         openTypeMenuKind = null;
         openTypeMenuRow = -1;
         openTypeMenuScroll = 0;
@@ -190,6 +191,7 @@ public final class QuestEditorPopupMenus {
 
     public boolean clickDropdownMenu(double mouseX, double mouseY, Function<DropdownMenuTarget, List<String>> optionsProvider, BiConsumer<DropdownMenuTarget, String> selectionHandler) {
         if (openDropdownTarget == null) return false;
+        draggingDropdownScrollbar = false;
         if (mouseX < openDropdownX + 1 || mouseX >= openDropdownX + openDropdownW - 1
                 || mouseY < openDropdownY + 1 || mouseY >= openDropdownY + openDropdownH - 1) {
             rememberDropdownScroll(openDropdownTarget, openDropdownScroll);
@@ -198,6 +200,11 @@ public final class QuestEditorPopupMenus {
             return false;
         }
         List<String> options = filteredDropdownOptions(optionsProvider);
+        if (mouseX >= openDropdownX + openDropdownW - 4 && options.size() > visibleRows(options.size())) {
+            draggingDropdownScrollbar = true;
+            dragDropdownScrollbar(mouseY, optionsProvider);
+            return true;
+        }
         int index = openDropdownScroll + rowAt(mouseY, openDropdownY);
         if (index >= 0 && index < options.size() && selectionHandler != null) {
             selectionHandler.accept(openDropdownTarget, options.get(index));
@@ -228,6 +235,27 @@ public final class QuestEditorPopupMenus {
         return true;
     }
 
+    private boolean draggingDropdownScrollbar;
+
+    public boolean dragDropdownScrollbar(double mouseY, Function<DropdownMenuTarget, List<String>> optionsProvider) {
+        if (!draggingDropdownScrollbar || openDropdownTarget == null) return false;
+        List<String> options = filteredDropdownOptions(optionsProvider);
+        int visible = visibleRows(options.size());
+        int trackHeight = openDropdownH - 2;
+        int thumbHeight = Math.max(6, trackHeight * visible / Math.max(1, options.size()));
+        int maxStart = options.size() - visible;
+        double position = (mouseY - openDropdownY - 1 - thumbHeight / 2.0) / Math.max(1, trackHeight - thumbHeight);
+        openDropdownScroll = Mth.clamp((int) Math.round(position * maxStart), 0, maxStart);
+        rememberDropdownScroll(openDropdownTarget, openDropdownScroll);
+        return true;
+    }
+
+    public boolean releaseDropdownScrollbar() {
+        boolean dragging = draggingDropdownScrollbar;
+        draggingDropdownScrollbar = false;
+        return dragging;
+    }
+
     public boolean charTyped(char codePoint, Function<DropdownMenuTarget, List<String>> optionsProvider) {
         if (!isLanguageDropdown() || !Character.isLetterOrDigit(codePoint)) return false;
         openDropdownQuery += Character.toLowerCase(codePoint);
@@ -251,7 +279,7 @@ public final class QuestEditorPopupMenus {
             case SUBCATEGORY_PARENT -> box == subCategoryBox;
             case QUEST_CATEGORY -> box == questCategoryBox;
             case QUEST_SUBCATEGORY -> box == questSubCategoryBox;
-            case QUEST_DEPENDENCY, QUEST_NAME_LANGUAGE, QUEST_DESCRIPTION_LANGUAGE, PREFERRED_LANGUAGE -> false;
+            case QUEST_DEPENDENCY, QUEST_NAME_LANGUAGE, QUEST_DESCRIPTION_LANGUAGE, PREFERRED_LANGUAGE, CONFIG_SETTING -> false;
         };
     }
 

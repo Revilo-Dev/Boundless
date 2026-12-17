@@ -66,7 +66,7 @@ public final class PinnedQuestHud {
     private static final float TOAST_SCALE = 0.66f;
     private static final float ICON_SCALE = 0.80f;
 
-    private static final int TITLE_COLOR = 0x2B2B2B;
+    private static int titleColor() { return GuiTextColors.color("pinnedQuestTextColor", Config.guiColor(Config.PINNED_QUEST_TEXT_COLOR, 0x2B2B2B)); }
     private static final int SUB_COLOR = 0x4A4A4A;
 
     private static final int CORNER_PAD = 10;
@@ -462,6 +462,13 @@ public final class PinnedQuestHud {
                           - (count - 1) * gap
                           - 24;
 
+        if (Config.PINNED_QUEST_HUD_X.get() >= 0) {
+            baseX = Math.round(Math.max(0, sw - drawW) * Config.PINNED_QUEST_HUD_X.get() / 10000f);
+        }
+        if (Config.PINNED_QUEST_HUD_Y.get() >= 0) {
+            int stackHeight = count * drawH + Math.max(0, count - 1) * gap;
+            baseY = Math.round(Math.max(0, sh - stackHeight) * Config.PINNED_QUEST_HUD_Y.get() / 10000f);
+        }
         int idx = 0;
 
         for (String qid : PINS) {
@@ -507,7 +514,7 @@ public final class PinnedQuestHud {
                     ),
                     LEFT_PAD,
                     6,
-                    TITLE_COLOR,
+                    titleColor(),
                     false
             );
 

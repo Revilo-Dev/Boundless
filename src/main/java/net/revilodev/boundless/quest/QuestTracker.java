@@ -15,6 +15,7 @@ import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.tags.TagKey;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -893,6 +894,15 @@ public final class QuestTracker {
 
     public static boolean isObservingTarget(Player player, String targetId) {
         if (player == null || targetId == null || targetId.isBlank()) return false;
+        if (targetId.startsWith("#")) {
+            ResourceLocation tag = tryParseCached(targetId.substring(1));
+            if (tag == null) return false;
+            HitResult result = player.pick(24.0, 0.0F, false);
+            if (result instanceof BlockHitResult hit && result.getType() == HitResult.Type.BLOCK
+                    && player.level().getBlockState(hit.getBlockPos()).is(TagKey.create(Registries.BLOCK, tag))) return true;
+            var itemTag = TagKey.create(Registries.ITEM, tag);
+            return isLookingAtItem(player, stack -> stack.is(itemTag));
+        }
         ResourceLocation rl = tryParseCached(targetId);
         if (rl == null) return false;
         if (BuiltInRegistries.ENTITY_TYPE.containsKey(rl)) {
@@ -902,7 +912,7 @@ public final class QuestTracker {
             return isLookingAtBlock(player, rl);
         }
         if (BuiltInRegistries.ITEM.containsKey(rl)) {
-            return isLookingAtItem(player, rl);
+            return isLookingAtItem(player, stack -> rl.equals(BuiltInRegistries.ITEM.getKey(stack.getItem())));
         }
         return false;
     }
@@ -930,12 +940,11 @@ public final class QuestTracker {
         return hit != null;
     }
 
-    private static boolean isLookingAtItem(Player player, ResourceLocation targetId) {
+    private static boolean isLookingAtItem(Player player, java.util.function.Predicate<ItemStack> matches) {
         HitResult hit = player.pick(24.0D, 0.0F, false);
         if (hit instanceof BlockHitResult blockHit && hit.getType() == HitResult.Type.BLOCK) {
             Item blockItem = player.level().getBlockState(blockHit.getBlockPos()).getBlock().asItem();
-            ResourceLocation blockItemId = blockItem == null ? null : BuiltInRegistries.ITEM.getKey(blockItem);
-            if (targetId.equals(blockItemId)) return true;
+            if (blockItem != null && matches.test(new ItemStack(blockItem))) return true;
         }
 
         Vec3 start = player.getEyePosition();
@@ -947,7 +956,7 @@ public final class QuestTracker {
                 start,
                 end,
                 bounds,
-                entity -> isObservedItemMatch(entity, targetId),
+                entity -> isObservedItemMatch(entity, matches),
                 24.0D * 24.0D
         );
         return entityHit != null;
@@ -959,7 +968,7 @@ public final class QuestTracker {
         return targetId.equals(entityId);
     }
 
-    private static boolean isObservedItemMatch(Entity entity, ResourceLocation targetId) {
+    private static boolean isObservedItemMatch(Entity entity, java.util.function.Predicate<ItemStack> matches) {
         if (entity == null || !entity.isPickable()) return false;
         ItemStack stack = ItemStack.EMPTY;
         if (entity instanceof ItemEntity itemEntity) {
@@ -968,8 +977,7 @@ public final class QuestTracker {
             stack = itemFrame.getItem();
         }
         if (stack.isEmpty()) return false;
-        ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        return targetId.equals(itemId);
+        return matches.test(stack);
     }
 
     public static String itemProgressKey(QuestData.Quest quest, QuestData.Target target) {

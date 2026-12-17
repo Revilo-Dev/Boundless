@@ -130,6 +130,34 @@ public final class Config {
     public static final ModConfigSpec.ConfigValue<String> DESCRIPTION_TEXT_COLOR =
             BUILDER.comment("Hex color used for quest description text when no inline color token overrides it. Example: CFCFCF")
                     .define("descriptionTextColor", "CFCFCF", Config::isHexColor);
+    public static final ModConfigSpec.ConfigValue<String> QUEST_BOOK_SIDE = BUILDER.define("questBookSide", "left",
+            value -> value instanceof String side && (side.equalsIgnoreCase("left") || side.equalsIgnoreCase("right")));
+    public static final ModConfigSpec.ConfigValue<String> SLIDER_STYLE = BUILDER.define("sliderStyle", "new",
+            value -> value instanceof String style && (style.equalsIgnoreCase("new") || style.equalsIgnoreCase("classic")));
+    public static final ModConfigSpec.IntValue PINNED_QUEST_HUD_X = BUILDER.defineInRange("pinnedQuestHudX", -1, -1, 10000);
+    public static final ModConfigSpec.IntValue PINNED_QUEST_HUD_Y = BUILDER.defineInRange("pinnedQuestHudY", -1, -1, 10000);
+    public static final ModConfigSpec.IntValue QUEST_BOOK_INVENTORY_BUTTON_X = BUILDER.defineInRange("questBookInventoryButtonX", -1, -1, 156);
+    public static final ModConfigSpec.IntValue QUEST_BOOK_INVENTORY_BUTTON_Y = BUILDER.defineInRange("questBookInventoryButtonY", -1, -1, 146);
+    public static final ModConfigSpec.IntValue QUEST_TOAST_X = BUILDER.defineInRange("questToastX", 10000, 0, 10000);
+    public static final ModConfigSpec.IntValue QUEST_TOAST_Y = BUILDER.defineInRange("questToastY", 0, 0, 10000);
+    public static final ModConfigSpec.ConfigValue<String> HEADER_TEXT_COLOR = colorConfig("headerTextColor", "555555", "category and settings header text");
+    public static final ModConfigSpec.ConfigValue<String> SUBCATEGORY_TEXT_COLOR = colorConfig("subCategoryTextColor", "D0D0D0", "sub-category header text");
+    public static final ModConfigSpec.ConfigValue<String> READ_MORE_TEXT_COLOR = colorConfig("readMoreTextColor", "55AAFF", "read more and read less text");
+    public static final ModConfigSpec.ConfigValue<String> PINNED_QUEST_TEXT_COLOR = colorConfig("pinnedQuestTextColor", "FFFFFF", "pinned quest HUD text");
+    public static final ModConfigSpec.ConfigValue<String> QUEST_TOAST_TEXT_COLOR = colorConfig("toastTextColor", "555555", "quest toast text");
+    public static final ModConfigSpec.ConfigValue<String> COLOR_CODE_A = colorConfig("colorCodeA", "AAAAAA", "the /a text token");
+    public static final ModConfigSpec.ConfigValue<String> COLOR_CODE_B = colorConfig("colorCodeB", "55AAFF", "the /b text token");
+    public static final ModConfigSpec.ConfigValue<String> COLOR_CODE_G = colorConfig("colorCodeG", "55FF55", "the /g text token");
+    public static final ModConfigSpec.ConfigValue<String> COLOR_CODE_O = colorConfig("colorCodeO", "FFAA00", "the /o text token");
+    public static final ModConfigSpec.ConfigValue<String> COLOR_CODE_P = colorConfig("colorCodeP", "AA00AA", "the /p text token");
+    public static final ModConfigSpec.ConfigValue<String> COLOR_CODE_R = colorConfig("colorCodeR", "FF5555", "the /r text token");
+    public static final ModConfigSpec.ConfigValue<String> COLOR_CODE_W = colorConfig("colorCodeW", "55FFFF", "the /w text token");
+    public static final ModConfigSpec.ConfigValue<String> COLOR_CODE_Y = colorConfig("colorCodeY", "FFFF55", "the /y text token");
+
+    public static boolean questBookOnRight() { return "right".equalsIgnoreCase(QUEST_BOOK_SIDE.get()); }
+    public static boolean classicSlider() { return "classic".equalsIgnoreCase(SLIDER_STYLE.get()); }
+    public static int guiColor(ModConfigSpec.ConfigValue<String> config, int fallback) { return parseHexColor(config.get(), fallback); }
+
     public static final ModConfigSpec.ConfigValue<String> DESCRIPTION_TITLE_COLOR = colorConfig(
             "descriptionTitleColor", "FFFFFF", "quest description titles");
     public static final ModConfigSpec.ConfigValue<String> REQUIRES_TEXT_COLOR = colorConfig(
@@ -425,7 +453,7 @@ public final class Config {
         AUTO_CLAIM_QUEST_REWARDS.set(autoClaimQuestRewards);
         ENABLE_QUEST_REJECTING.set(enableQuestRejecting);
         ENABLE_QUEST_SCROLLS.set(enableQuestScrolls);
-        QUICK_EDIT.set(quickEdit);
+        legacyServerQuickEdit = quickEdit;
         DISABLE_QUEST_BOOK.set(disableQuestBook);
         SPAWN_WITH_QUEST_BOOK.set(spawnWithQuestBook);
     }
@@ -633,6 +661,13 @@ public final class Config {
 
     public static boolean quickEdit() {
         return QUICK_EDIT.get();
+    }
+
+    // preserve the server's value when sending the legacy 1.21.1 config packet
+    private static boolean legacyServerQuickEdit;
+
+    public static boolean legacyServerQuickEdit() {
+        return legacyServerQuickEdit;
     }
 
     public static boolean disableQuestBook() {

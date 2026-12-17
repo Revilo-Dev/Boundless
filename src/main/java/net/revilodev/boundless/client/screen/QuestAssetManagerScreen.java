@@ -440,6 +440,10 @@ public final class QuestAssetManagerScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (button == 0 && uploadButton != null && uploadButton.active && uploadButton.isMouseOver(mouseX, mouseY)) {
+            upload();
+            return true;
+        }
         if (super.mouseClicked(mouseX, mouseY, button)) return true;
         if (button != 0) return false;
         int listX = panelX + 8;

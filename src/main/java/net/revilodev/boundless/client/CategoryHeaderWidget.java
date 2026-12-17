@@ -78,7 +78,7 @@ public final class CategoryHeaderWidget extends AbstractWidget {
         }
 
         var font = Minecraft.getInstance().font;
-        Component formattedTitle = QuestTextFormatting.component(title, 0x404040);
+        Component formattedTitle = QuestTextFormatting.component(title, GuiTextColors.color("headerTextColor", net.revilodev.boundless.Config.guiColor(net.revilodev.boundless.Config.HEADER_TEXT_COLOR, 0x404040)));
         int textW = font.width(formattedTitle);
 
         // Leaves 5px of  padding around the title
@@ -135,7 +135,7 @@ public final class CategoryHeaderWidget extends AbstractWidget {
         int textX = x + (headerW - textW) / 2;
         int textY = y + 4;
 
-        gg.drawString(font, formattedTitle, textX, textY, 0x404040, false);
+        gg.drawString(font, formattedTitle, textX, textY, GuiTextColors.color("headerTextColor", net.revilodev.boundless.Config.guiColor(net.revilodev.boundless.Config.HEADER_TEXT_COLOR, 0x404040)), false);
     }
 
     @Override

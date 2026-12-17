@@ -14,6 +14,9 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.Style;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringUtil;
+import net.revilodev.boundless.client.GuiTextColors;
+import net.revilodev.boundless.client.QuestPanelSlider;
+import net.revilodev.boundless.client.QuestTextFormatting;
 import org.lwjgl.glfw.GLFW;
 
 import java.util.ArrayDeque;
@@ -37,8 +40,10 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
     private final double lineHeight;
     private final boolean allowColorFormatting;
     private int leftContentInset;
+    private int rightContentInset;
     private boolean leftContentClickThrough;
     private boolean singleLine;
+    private String pendingFormat = "";
     private long focusedTime = Util.getMillis();
     private int textColor = TEXT_COLOR;
 
@@ -63,7 +68,7 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
         // Reflow the backing field whenever the visible widget changes width.
         super.setWidth(width);
         float safeScale = this.textScale <= 0f ? 1f : this.textScale;
-        this.textField.setWidth(Math.max(20, Math.round((width - this.totalInnerPadding() - this.leftContentInset) / safeScale)));
+        this.textField.setWidth(Math.max(20, Math.round((width - this.totalInnerPadding() - leftContentInset - rightContentInset) / safeScale)));
         this.setScrollAmount(Mth.clamp(this.scrollAmount(), 0.0, Math.max(0.0, this.getInnerHeight() - (this.height - this.totalInnerPadding()))));
     }
 
@@ -81,7 +86,13 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
         this.textField.setValueListener(valueListener);
     }
 
+    public void setRightContentInset(int inset) {
+        rightContentInset = Math.max(0, inset);
+        setWidth(getWidth());
+    }
+
     public void setValue(String fullText) {
+        pendingFormat = "";
         this.textField.setValue(singleLine ? singleLineText(fullText) : fullText);
     }
 
@@ -100,7 +111,14 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
 
     /** Inserts formatting around the selected text, leaving the cursor inside empty markers. */
     public void wrapSelection(String prefix, String suffix) {
+        pendingFormat = "";
         this.textField.wrapSelection(prefix, suffix);
+    }
+
+    public boolean cancelPendingFormat() {
+        if (pendingFormat.isEmpty()) return false;
+        pendingFormat = "";
+        return true;
     }
 
     public boolean canUndo() {
@@ -161,7 +179,9 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
         // Cursor placement and selection belong to the backing text field.
         if (!this.visible || !this.active) return false;
         if (this.leftContentClickThrough && mouseX < this.getX() + this.leftContentInset) return false;
+        if (rightContentInset > 0 && mouseX >= getX() + width - rightContentInset) return false;
         if (this.withinContentAreaPoint(mouseX, mouseY) && button == 0) {
+            cancelPendingFormat();
             this.setFocused(true);
             this.textField.setSelecting(Screen.hasShiftDown());
             this.seekCursorScreen(mouseX, mouseY);
@@ -196,25 +216,62 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (singleLine && (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER)) return true;
+        boolean enter = keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER;
+        if (enter && !pendingFormat.isEmpty()) {
+            String code = pendingFormat;
+            cancelPendingFormat();
+            if (code.length() == 2) wrapSelection(code, "/x");
+            else insertText(code);
+            return true;
+        }
+        if ((keyCode == GLFW.GLFW_KEY_BACKSPACE || keyCode == GLFW.GLFW_KEY_ESCAPE) && cancelPendingFormat()) return true;
+        if (singleLine && enter) return true;
         if (singleLine && Screen.isPaste(keyCode)) {
             insertText(Minecraft.getInstance().keyboardHandler.getClipboard());
             return true;
         }
-        return this.textField.keyPressed(keyCode);
+        boolean handled = this.textField.keyPressed(keyCode);
+        if (handled) cancelPendingFormat();
+        return handled;
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
         if (this.visible && this.isFocused() && StringUtil.isAllowedChatCharacter(codePoint)) {
+            if (allowColorFormatting) {
+                if (pendingFormat.equals("/") && isColorTokenCode(codePoint)) {
+                    pendingFormat += Character.toLowerCase(codePoint);
+                    return true;
+                }
+                if (!pendingFormat.isEmpty()) {
+                    String literal = pendingFormat.length() == 2 ? "/" + pendingFormat : pendingFormat;
+                    cancelPendingFormat();
+                    insertText(literal + codePoint);
+                    return true;
+                }
+                if (codePoint == '/' && !atWebAddress()) {
+                    pendingFormat = "/";
+                    return true;
+                }
+            }
             this.textField.insertText(Character.toString(codePoint));
             return true;
         }
         return false;
     }
 
+    private boolean atWebAddress() {
+        String text = getValue();
+        int end = getCursorPosition();
+        int start = end;
+        while (start > 0 && !Character.isWhitespace(text.charAt(start - 1)) && text.charAt(start - 1) != '('
+                && text.charAt(start - 1) != ')') start--;
+        return text.startsWith("https://", start) && end >= start + 8
+                || text.startsWith("http://", start) && end >= start + 7;
+    }
+
     private static String singleLineText(String text) {
-        return text == null ? "" : text.replace('\r', ' ').replace('\n', ' ');
+        return text == null ? "" : text.replace("\r\n", " ").replace('\r', ' ').replace('\n', ' ');
     }
 
     @Override
@@ -231,7 +288,7 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
         // The stock scroll widget supplies clipping and the scrollbar around scaled text.
         if (!this.visible) return;
         this.renderBackground(guiGraphics);
-        guiGraphics.enableScissor(this.getX() + 1, this.getY() + 1, this.getX() + this.width - 1, this.getY() + this.height - 1);
+        guiGraphics.enableScissor(this.getX() + 1, this.getY() + 1, this.getX() + this.width - 1 - rightContentInset, this.getY() + this.height - 1);
         guiGraphics.pose().pushPose();
         guiGraphics.pose().translate(0.0, -this.scrollAmount(), 0.0);
         guiGraphics.pose().scale(this.textScale, this.textScale, 1.0f);
@@ -259,7 +316,7 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
         int baseX = Math.round((this.getX() + this.innerPadding() + this.leftContentInset) * invScale);
         double contentY = textContentY();
         int baseY = Math.round((float) (contentY * invScale));
-        int wrapWidth = Math.max(1, Math.round((this.width - this.totalInnerPadding() - this.leftContentInset) * invScale));
+        int wrapWidth = Math.max(1, Math.round((this.width - this.totalInnerPadding() - leftContentInset - rightContentInset) * invScale));
 
         if (text.isEmpty() && !this.isFocused()) {
             guiGraphics.drawWordWrap(this.font, this.placeholder, baseX, baseY, wrapWidth, PLACEHOLDER_TEXT_COLOR);
@@ -333,13 +390,22 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
                 selScreenY += this.lineHeight;
             }
         }
-        if (showCursor && cursorRenderX >= 0 && cursorRenderY >= 0) {
+        if (!pendingFormat.isEmpty() && cursorRenderX >= 0 && cursorRenderY >= 0) {
+            guiGraphics.drawString(font, pendingFormat, cursorRenderX, cursorRenderY, 0xFFFFFFFF, false);
+        } else if (showCursor && cursorRenderX >= 0 && cursorRenderY >= 0) {
             renderCursor(guiGraphics, cursorRenderX, cursorRenderY);
         }
     }
 
     @Override
     protected void renderDecorations(GuiGraphics guiGraphics) {
+        int viewport = height - totalInnerPadding();
+        int content = getInnerHeight();
+        if (!allowColorFormatting || height <= 32 || viewport <= 0 || content <= viewport) return;
+        int track = height - 4;
+        int thumb = Math.min(track, Math.max(10, track * viewport / content));
+        int top = getY() + 2 + (int) ((track - thumb) * scrollAmount() / (content - viewport));
+        QuestPanelSlider.render(guiGraphics, getX() + width - 4, getY() + 2, track, top, thumb);
     }
 
     @Override
@@ -414,6 +480,11 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
         boolean highlight = false;
         StringBuilder segment = new StringBuilder();
         for (int i = 0; i < text.length(); i++) {
+            if (QuestTextFormatting.isEscapedSlash(text, i)) {
+                segment.append('/');
+                i++;
+                continue;
+            }
             if (startsWithColorToken(text, i)) {
                 if (!segment.isEmpty()) {
                     if (guiGraphics != null) {
@@ -439,7 +510,7 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
                     encrypted = false;
                     highlight = false;
                 } else {
-                    color = formatColor(code, this.textColor);
+                    color = GuiTextColors.token(code, this.textColor);
                 }
                 i += 1;
                 continue;
@@ -544,21 +615,6 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
                 && isColorTokenCode(text.charAt(index + 1));
     }
 
-    private int formatColor(char code, int fallback) {
-        return switch (Character.toLowerCase(code)) {
-            case 'w' -> 0x55FFFF;
-            case 'r' -> 0xFF5555;
-            case 'g' -> 0x55FF55;
-            case 'b' -> 0x5555FF;
-            case 'y' -> 0xFFFF55;
-            case 'o' -> 0xFFAA00;
-            case 'a' -> 0xAAAAAA;
-            case 'p' -> 0xAA55FF;
-            case 'x' -> this.textColor & 0xFFFFFF;
-            default -> fallback;
-        };
-    }
-
     private boolean isColorTokenCode(char code) {
         return switch (Character.toLowerCase(code)) {
             case 'w', 'r', 'g', 'b', 'y', 'o', 'a', 'p', 'x', 'l', 'i', 'e', 'h' -> true;
@@ -596,6 +652,8 @@ public final class ScaledMultiLineEditBox extends AbstractScrollWidget {
         super.setFocused(focused);
         if (focused) {
             this.focusedTime = Util.getMillis();
+        } else {
+            cancelPendingFormat();
         }
     }
 }
@@ -1089,6 +1147,10 @@ final class ScaledTextField {
             this.insertText(safePrefix);
             return;
         }
+        if ("/x".equalsIgnoreCase(safePrefix)) {
+            this.insertText(QuestTextFormatting.removeFormatting(selectedText));
+            return;
+        }
         this.insertText(safePrefix + selectedText + safeSuffix);
         this.seekCursor(Whence.RELATIVE, -safeSuffix.length());
     }
@@ -1169,7 +1231,8 @@ final class ScaledTextField {
 
     private String truncateInsertionText(String text) {
         if (this.hasCharacterLimit()) {
-            int allowed = this.characterLimit - this.value.length();
+            var selection = this.getSelected();
+            int allowed = this.characterLimit - this.value.length() + selection.endIndex - selection.beginIndex;
             return StringUtil.truncateStringIfNecessary(text, allowed, false);
         }
         return text;

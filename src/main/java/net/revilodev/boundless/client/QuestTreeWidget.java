@@ -170,11 +170,14 @@ public final class QuestTreeWidget extends AbstractWidget {
         saveView();
     }
 
+    private QuestData.Quest hoveredQuest;
+
     @Override
     protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
         // render links before nodes so icons always stay readable
         if (!visible) return;
         QuestData.Quest hovered = tooltipSuppressed || isOverZoomControls(mouseX, mouseY) ? null : questAt(mouseX, mouseY);
+        hoveredQuest = hovered;
         QuestCategoryBackgroundRenderer.render(gg, background, backgroundDarkening, backgroundDarkeningOpacity,
                 backgroundTileScale,
                 getX(), getY(), width, height);
@@ -188,6 +191,11 @@ public final class QuestTreeWidget extends AbstractWidget {
         gg.flush();
         gg.disableScissor();
         renderZoomButtons(gg);
+    }
+
+    public void renderHoverTooltipOnTop(GuiGraphics gg, int mouseX, int mouseY) {
+        if (!visible || tooltipSuppressed || isOverZoomControls(mouseX, mouseY)) return;
+        QuestData.Quest hovered = hoveredQuest;
         if (hovered != null) {
             gg.pose().pushPose();
             gg.pose().translate(0, 0, 10000);
@@ -262,7 +270,7 @@ public final class QuestTreeWidget extends AbstractWidget {
             QuestEditorItemIcons.renderIcon(gg, quest.icon, x + 8, y + 8);
             if (complete) {
                 gg.blit(ICON_COMPLETE, x + 18, y + 18, 0, 0, 11, 11, 11, 11);
-            } else if (state.redeemable) {
+            } else if (state.redeemable || QuestTracker.canAcknowledge(quest, minecraft.player)) {
                 gg.blit(ICON_ATTENTION, x + 23, y + 10, 0, 0, 6, 13, 6, 13);
             }
         }
@@ -572,6 +580,7 @@ public final class QuestTreeWidget extends AbstractWidget {
     }
 
     private QuestData.Quest questAt(double mouseX, double mouseY) {
+        if (mouseX < getX() || mouseX >= getX() + width || mouseY < getY() || mouseY >= getY() + height) return null;
         double canvasX = canvasX(mouseX);
         double canvasY = canvasY(mouseY);
         for (int index = quests.size() - 1; index >= 0; index--) {

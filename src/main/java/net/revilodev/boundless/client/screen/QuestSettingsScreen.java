@@ -19,6 +19,7 @@ import net.revilodev.boundless.Config;
 import net.revilodev.boundless.client.CategoryHeaderWidget;
 import net.revilodev.boundless.client.BoundlessPermissions;
 import net.revilodev.boundless.client.QuestPanelClient;
+import net.revilodev.boundless.client.QuestPanelSlider;
 import net.revilodev.boundless.client.QuestListWidget;
 import net.revilodev.boundless.client.editor.QuestEditorModels.DropdownMenuTarget;
 import net.revilodev.boundless.client.editor.QuestEditorPopupMenus;
@@ -152,6 +153,18 @@ public final class QuestSettingsScreen extends Screen {
     private ConfigRow uiDescriptionTextColorRow;
     private EditBox questWidgetTextColorField;
     private EditBox descriptionTextColorField;
+    private static final ResourceLocation COLOR_PANEL = ResourceLocation.fromNamespaceAndPath(
+            "boundless", "textures/gui/color-panel.png");
+    private static final int COLOR_PANEL_WIDTH = 94;
+    private static final int COLOR_PANEL_HEIGHT = 67;
+    private static final int COLOR_TRACK_WIDTH = COLOR_PANEL_WIDTH - 8;
+    private static final int CONFIG_SCROLL_X = 141;
+    private static final int CONFIG_SCROLL_Y = 7;
+    private boolean showColorOptions;
+    private EditBox colorField;
+    private String colorDefault;
+    private float[] colorHSB;
+    private int colorDrag = -1;
     private EditBox configSearchField;
     private String configSearchQuery = "";
     private final List<ColorConfigControl> detailColorControls = new ArrayList<>();
@@ -282,7 +295,7 @@ public final class QuestSettingsScreen extends Screen {
         initHeader();
 
         operatorAccess = canManageServerSettings();
-        setPage(Page.MENU);
+        setPage(page);
     }
 
     @Override
@@ -306,6 +319,7 @@ public final class QuestSettingsScreen extends Screen {
         // The first page reuses the normal quest list as a simple menu
         menuList = new QuestListWidget(px + 2, py, pw, ph, this::handleMenuClick);
         menuList.setUseConfigScaling(false);
+        menuList.setShowScrollbar(false);
         menuList.setQuests(buildMenuQuests());
         menuList.setCategory("all");
         menuList.setBypassFilters(true);
@@ -364,7 +378,13 @@ public final class QuestSettingsScreen extends Screen {
         uiInventoryButtonPositionRow = new ConfigRow(px, uiInventoryButtonPositionBaseY, pw, trs("row.book_gui_position"),
                 trs("row.book_gui_position.subtitle"),
                 this::formatQuestBookInventoryButtonPosition,
-                this::cycleQuestBookInventoryButtonPosition);
+                null);
+        uiInventoryButtonPositionRow.choices = List.of(trs("book_position.beside_recipe_book"), trs("book_position.above_offhand_slot"));
+        uiInventoryButtonPositionRow.select = v -> {
+            questBookInventoryButtonPosition = v.equals(trs("book_position.above_offhand_slot")) ? "above_offhand_slot" : "beside_recipe_book";
+            Config.QUEST_BOOK_INVENTORY_BUTTON_X.set(-1);
+            Config.QUEST_BOOK_INVENTORY_BUTTON_Y.set(-1);
+        };
         uiCenterInventoryWithPanelRow = new ConfigRow(px, uiCenterInventoryWithPanelBaseY, pw, trs("row.centre_quest_ui"),
                 trs("row.centre_quest_ui.subtitle"),
                 () -> trs(centerInventoryWithQuestPanel ? "state.enabled" : "state.disabled"),
@@ -376,7 +396,9 @@ public final class QuestSettingsScreen extends Screen {
         uiFilterDisplayRow = new ConfigRow(px, uiFilterDisplayBaseY, pw, trs("row.display_filters"),
                 trs("row.display_filters.subtitle"),
                 this::formatFilterDisplayMode,
-                this::cycleFilterDisplayMode);
+                null);
+        uiFilterDisplayRow.choices = List.of(trs("filter.tabs"), trs("filter.buttons"), trs("filter.hidden"));
+        uiFilterDisplayRow.select = v -> filterDisplayMode = v.equals(trs("filter.buttons")) ? "buttons" : v.equals(trs("filter.hidden")) ? "hidden" : "tabs";
         uiDisableCategoriesRow = new ConfigRow(px, uiDisableCategoriesBaseY, pw, trs("row.categories"),
                 trs("row.categories.subtitle"),
                 () -> trs(disableCategories ? "state.disabled" : "state.enabled"),
@@ -392,11 +414,15 @@ public final class QuestSettingsScreen extends Screen {
         uiQuestTextScaleRow = new ConfigRow(px, uiQuestTextScaleBaseY, pw, trs("row.text_scale"),
                 trs("row.text_scale.subtitle"),
                 this::formatQuestTextScale,
-                this::cycleQuestTextScale);
+                null);
+        uiQuestTextScaleRow.choices = SCALE_CHOICES;
+        uiQuestTextScaleRow.select = v -> questTextScale = Double.parseDouble(v);
         uiQuestIconScaleRow = new ConfigRow(px, uiQuestIconScaleBaseY, pw, trs("row.icon_scale"),
                 trs("row.icon_scale.subtitle"),
                 this::formatQuestIconScale,
-                this::cycleQuestIconScale);
+                null);
+        uiQuestIconScaleRow.choices = SCALE_CHOICES;
+        uiQuestIconScaleRow.select = v -> questIconScale = Double.parseDouble(v);
         uiEnableSearchBoxRow = new ConfigRow(px, uiEnableSearchBoxBaseY, pw, trs("row.search_widget"),
                 trs("row.search_widget.subtitle"),
                 () -> trs(enableQuestSearchBox ? "state.on" : "state.off"),
@@ -423,10 +449,12 @@ public final class QuestSettingsScreen extends Screen {
                 () -> enableDescriptionColors = !enableDescriptionColors);
         uiQuestWidgetTextColorRow = new ConfigRow(px, uiQuestWidgetTextColorBaseY, pw, trs("row.widget_text_color"),
                 trs("row.widget_text_color.subtitle"),
-                () -> "", null);
+                () -> "", () -> openColorPicker(questWidgetTextColorField, "FFFFFF"));
+        uiQuestWidgetTextColorRow.colorOption = true;
         uiDescriptionTextColorRow = new ConfigRow(px, uiDescriptionTextColorBaseY, pw, trs("row.description_color"),
                 trs("row.description_color.subtitle"),
-                () -> "", null);
+                () -> "", () -> openColorPicker(descriptionTextColorField, "CFCFCF"));
+        uiDescriptionTextColorRow.colorOption = true;
         uiEnableDescriptionReadMoreRow = new ConfigRow(px, uiEnableDescriptionReadMoreBaseY, pw, trs("row.read_more"),
                 trs("row.read_more.subtitle"),
                 () -> trs(enableDescriptionReadMore ? "state.on" : "state.off"),
@@ -438,7 +466,9 @@ public final class QuestSettingsScreen extends Screen {
         uiDescriptionAlignmentRow = new ConfigRow(px, uiDescriptionAlignmentBaseY, pw, trs("row.description_align"),
                 trs("row.description_align.subtitle"),
                 this::formatDescriptionTextAlignment,
-                this::cycleDescriptionTextAlignment);
+                null);
+        uiDescriptionAlignmentRow.choices = List.of(trs("align.left"), trs("align.center"), trs("align.right"), trs("align.adjust"));
+        uiDescriptionAlignmentRow.select = v -> descriptionTextAlignment = v.equals(trs("align.center")) ? "center" : v.equals(trs("align.right")) ? "right" : v.equals(trs("align.adjust")) ? "adjust" : "left";
         uiEnableQuestToastsRow = new ConfigRow(px, uiEnableQuestToastsBaseY, pw, trs("row.quest_toasts"),
                 trs("row.quest_toasts.subtitle"),
                 () -> trs(enableQuestToasts ? "state.on" : "state.off"),
@@ -490,7 +520,7 @@ public final class QuestSettingsScreen extends Screen {
         functionalityAutoClaimRow.serverOnly = true;
         functionalityQuestRejectingRow.serverOnly = true;
         functionalityQuestScrollsRow.serverOnly = true;
-        functionalityQuickEditRow.serverOnly = true;
+        functionalityQuickEditRow.operatorOnly = true;
         gameplayDisableQuestBookRow.serverOnly = true;
         gameplaySpawnWithBookRow.serverOnly = true;
 
@@ -498,6 +528,10 @@ public final class QuestSettingsScreen extends Screen {
         addConfigRow(uiQuestTextScaleRow, ConfigTab.STYLE);
         addConfigRow(uiQuestIconScaleRow, ConfigTab.STYLE);
         addConfigRow(uiEnableDescriptionColorsRow, ConfigTab.STYLE);
+        ConfigRow colors = new ConfigRow(px, py, pw, trs("row.colors"), trs("row.colors.subtitle"),
+                () -> showColorOptions ? "-" : "+", null);
+        colors.section = true;
+        addConfigRow(colors, ConfigTab.STYLE);
         addConfigRow(uiQuestWidgetTextColorRow, ConfigTab.STYLE);
         addConfigRow(uiDescriptionTextColorRow, ConfigTab.STYLE);
         initDetailColorControls();
@@ -508,7 +542,23 @@ public final class QuestSettingsScreen extends Screen {
         addConfigRow(uiCustomBackgroundsRow, ConfigTab.STYLE);
         addConfigRow(uiBackgroundThemesRow, ConfigTab.STYLE);
 
+        ConfigRow side = new ConfigRow(px, py, pw, trs("row.questbook_side"), trs("row.questbook_side.subtitle"),
+                () -> trs(Config.questBookOnRight() ? "book_side.right" : "book_side.left"), null);
+        side.choices = List.of(trs("book_side.left"), trs("book_side.right"));
+        side.select = choice -> Config.QUEST_BOOK_SIDE.set(choice.equals(side.choices.getFirst()) ? "left" : "right");
+        addConfigRow(side, ConfigTab.UI);
+        ConfigRow slider = new ConfigRow(px, py, pw, trs("row.slider_style"), trs("row.slider_style.subtitle"),
+                () -> trs("slider_style." + Config.SLIDER_STYLE.get().toLowerCase(java.util.Locale.ROOT)), null);
+        slider.choices = List.of(trs("slider_style.new"), trs("slider_style.classic"));
+        slider.select = choice -> Config.SLIDER_STYLE.set(choice.equals(slider.choices.getFirst()) ? "new" : "classic");
+        addConfigRow(slider, ConfigTab.STYLE);
         addConfigRow(uiPinnedRow, ConfigTab.UI);
+        addConfigRow(new ConfigRow(px, py, pw, trs("row.move_book"), trs("position.subtitle"), () -> trs("move"), () -> openPosition(GuiPositioningScreen.Target.BOOK)), ConfigTab.UI);
+        addConfigRow(new ConfigRow(px, py, pw, trs("row.move_pinned"), trs("position.subtitle"), () -> trs("move"), () -> openPosition(GuiPositioningScreen.Target.PINNED)), ConfigTab.UI);
+        addConfigRow(new ConfigRow(px, py, pw, trs("row.quest_toast_position"), trs("position.subtitle"), () -> trs("move"), () -> openPosition(GuiPositioningScreen.Target.TOAST)), ConfigTab.UI);
+        addConfigRow(new ConfigRow(px, py, pw, trs("row.debug_quest_loading"), trs("row.debug_quest_loading.subtitle"), () -> trs(Config.DEBUG_QUEST_LOADING.get() ? "state.on" : "state.off"), () -> Config.DEBUG_QUEST_LOADING.set(!Config.DEBUG_QUEST_LOADING.get())), ConfigTab.FEATURES);
+        addConfigRow(new ConfigRow(px, py, pw, trs("row.debug_ui_performance"), trs("row.debug_ui_performance.subtitle"), () -> trs(Config.DEBUG_UI_PERFORMANCE.get() ? "state.on" : "state.off"), () -> Config.DEBUG_UI_PERFORMANCE.set(!Config.DEBUG_UI_PERFORMANCE.get())), ConfigTab.FEATURES);
+        addConfigRow(new ConfigRow(px, py, pw, trs("row.debug_network_transfers"), trs("row.debug_network_transfers.subtitle"), () -> trs(Config.DEBUG_NETWORK_TRANSFERS.get() ? "state.on" : "state.off"), () -> Config.DEBUG_NETWORK_TRANSFERS.set(!Config.DEBUG_NETWORK_TRANSFERS.get())), ConfigTab.FEATURES);
         addConfigRow(uiHideInventoryRow, ConfigTab.UI);
         addConfigRow(uiInventoryButtonPositionRow, ConfigTab.UI);
         addConfigRow(uiCenterInventoryWithPanelRow, ConfigTab.UI);
@@ -663,7 +713,7 @@ public final class QuestSettingsScreen extends Screen {
             control.field.active = false;
         }
         for (ConfigRow row : configRows) {
-            boolean show = config && (!row.serverOnly || canManageServerSettings());
+            boolean show = config && (!(row.serverOnly || row.operatorOnly) || canManageServerSettings());
             row.visible = show;
             row.active = show;
         }
@@ -744,14 +794,8 @@ public final class QuestSettingsScreen extends Screen {
         int idx = HUD_POSITIONS.indexOf(pinnedHudPos);
         int next = idx < 0 ? 0 : (idx + 1) % HUD_POSITIONS.size();
         pinnedHudPos = HUD_POSITIONS.get(next);
-    }
-
-    private void cycleFilterDisplayMode() {
-        filterDisplayMode = switch (filterDisplayMode == null ? "tabs" : filterDisplayMode) {
-            case "buttons" -> "tabs";
-            case "tabs" -> "hidden";
-            default -> "buttons";
-        };
+        Config.PINNED_QUEST_HUD_X.set(-1);
+        Config.PINNED_QUEST_HUD_Y.set(-1);
     }
 
     private String formatFilterDisplayMode() {
@@ -762,30 +806,14 @@ public final class QuestSettingsScreen extends Screen {
         };
     }
 
-    private void cycleQuestBookInventoryButtonPosition() {
-        questBookInventoryButtonPosition = "above_offhand_slot".equals(questBookInventoryButtonPosition)
-                ? "beside_recipe_book"
-                : "above_offhand_slot";
-    }
-
     private String formatQuestBookInventoryButtonPosition() {
         return "above_offhand_slot".equals(questBookInventoryButtonPosition)
                 ? trs("book_position.above_offhand_slot")
                 : trs("book_position.beside_recipe_book");
     }
 
-    private void cycleQuestTextScale() {
-        questTextScale = Math.round((questTextScale + 0.1D) * 10.0D) / 10.0D;
-        if (questTextScale > 1.0D) questTextScale = 0.5D;
-    }
-
     private String formatQuestTextScale() {
         return String.format(java.util.Locale.ROOT, "%.1fx", Math.max(0.5D, Math.min(1.0D, questTextScale)));
-    }
-
-    private void cycleQuestIconScale() {
-        questIconScale = Math.round((questIconScale + 0.1D) * 10.0D) / 10.0D;
-        if (questIconScale > 1.0D) questIconScale = 0.5D;
     }
 
     private String formatQuestIconScale() {
@@ -794,6 +822,19 @@ public final class QuestSettingsScreen extends Screen {
 
     private void initDetailColorControls() {
         detailColorControls.clear();
+        addDetailColorControl(trs("color.header"), trs("color.header.subtitle"), Config.HEADER_TEXT_COLOR, "555555");
+        addDetailColorControl(trs("color.subcategory"), trs("color.subcategory.subtitle"), Config.SUBCATEGORY_TEXT_COLOR, "D0D0D0");
+        addDetailColorControl(trs("color.read_more"), trs("color.read_more.subtitle"), Config.READ_MORE_TEXT_COLOR, "55AAFF");
+        addDetailColorControl(trs("color.pinned"), trs("color.pinned.subtitle"), Config.PINNED_QUEST_TEXT_COLOR, "FFFFFF");
+        addDetailColorControl(trs("color.toast"), trs("color.toast.subtitle"), Config.QUEST_TOAST_TEXT_COLOR, "555555");
+        addDetailColorControl(trs("color.code_a"), trs("color.code_a.subtitle"), Config.COLOR_CODE_A, "AAAAAA");
+        addDetailColorControl(trs("color.code_b"), trs("color.code_b.subtitle"), Config.COLOR_CODE_B, "55AAFF");
+        addDetailColorControl(trs("color.code_g"), trs("color.code_g.subtitle"), Config.COLOR_CODE_G, "55FF55");
+        addDetailColorControl(trs("color.code_o"), trs("color.code_o.subtitle"), Config.COLOR_CODE_O, "FFAA00");
+        addDetailColorControl(trs("color.code_p"), trs("color.code_p.subtitle"), Config.COLOR_CODE_P, "AA00AA");
+        addDetailColorControl(trs("color.code_r"), trs("color.code_r.subtitle"), Config.COLOR_CODE_R, "FF5555");
+        addDetailColorControl(trs("color.code_w"), trs("color.code_w.subtitle"), Config.COLOR_CODE_W, "55FFFF");
+        addDetailColorControl(trs("color.code_y"), trs("color.code_y.subtitle"), Config.COLOR_CODE_Y, "FFFF55");
         addDetailColorControl(trs("color.description_title"), trs("color.description_title.subtitle"), Config.DESCRIPTION_TITLE_COLOR, "FFFFFF");
         addDetailColorControl(trs("color.requires"), trs("color.requires.subtitle"), Config.REQUIRES_TEXT_COLOR, "FF9F0F");
         addDetailColorControl(trs("color.submit"), trs("color.submit.subtitle"), Config.SUBMIT_TEXT_COLOR, "1D9633");
@@ -813,7 +854,9 @@ public final class QuestSettingsScreen extends Screen {
     private void addDetailColorControl(String label, String subtitle,
                                        ModConfigSpec.ConfigValue<String> config, String fallback) {
         ColorConfigControl control = new ColorConfigControl(config, fallback);
-        control.row = new ConfigRow(px, uiDescriptionTextColorBaseY, pw, label, subtitle, () -> "", null);
+        control.row = new ConfigRow(px, uiDescriptionTextColorBaseY, pw, label, subtitle, () -> "",
+                () -> openColorPicker(control.field, control.fallback));
+        control.row.colorOption = true;
         addConfigRow(control.row, ConfigTab.STYLE);
         control.field = new EditBox(font, px + pw - 45, uiDescriptionTextColorBaseY + 3, 39, 14, Component.empty());
         control.field.setMaxLength(7);
@@ -844,15 +887,6 @@ public final class QuestSettingsScreen extends Screen {
         return "#" + normalizeThemeColor(descriptionTextColor, "CFCFCF");
     }
 
-    private void cycleDescriptionTextAlignment() {
-        descriptionTextAlignment = switch (normalizeDescriptionTextAlignment(descriptionTextAlignment)) {
-            case "center" -> "right";
-            case "right" -> "adjust";
-            case "adjust" -> "left";
-            default -> "center";
-        };
-    }
-
     private String formatDescriptionTextAlignment() {
         return switch (normalizeDescriptionTextAlignment(descriptionTextAlignment)) {
             case "center" -> trs("align.center");
@@ -864,7 +898,25 @@ public final class QuestSettingsScreen extends Screen {
 
     private void openPreferredLanguageDropdown() {
         popupMenus.openDropdownMenu(DropdownMenuTarget.PREFERRED_LANGUAGE, functionalityPreferredLanguageRow,
-                configViewportTop(), configViewportBottom() - configViewportTop(), this::preferredLanguageOptions);
+                configViewportTop(), configViewportBottom() - configViewportTop(), this::dropdownOptions);
+    }
+
+    private static final List<String> SCALE_CHOICES = List.of("0.5", "0.6", "0.7", "0.8", "0.9", "1.0");
+    private ConfigRow openChoiceRow;
+
+    private List<String> dropdownOptions(DropdownMenuTarget target) {
+        return target == DropdownMenuTarget.CONFIG_SETTING && openChoiceRow != null
+                ? openChoiceRow.choices : preferredLanguageOptions(target);
+    }
+
+    private void applyDropdown(DropdownMenuTarget target, String value) {
+        if (target == DropdownMenuTarget.PREFERRED_LANGUAGE) applyPreferredLanguage(target, value);
+        if (target == DropdownMenuTarget.CONFIG_SETTING && openChoiceRow != null) {
+            openChoiceRow.select.accept(value);
+            configDirty = true;
+            saveConfig(false);
+            applyConfigScrollLayout();
+        }
     }
 
     private List<String> preferredLanguageOptions(DropdownMenuTarget target) {
@@ -996,7 +1048,7 @@ public final class QuestSettingsScreen extends Screen {
                     autoClaimQuestRewards,
                     enableQuestRejecting,
                     enableQuestScrolls,
-                    quickEdit,
+                    Config.legacyServerQuickEdit(),
                     disableQuestBook,
                     spawnWithQuestBook
             ));
@@ -1016,6 +1068,14 @@ public final class QuestSettingsScreen extends Screen {
     private void resetConfigTab(ConfigTab tab) {
         if (tab == ConfigTab.ALL || tab == ConfigTab.UI) {
             pinnedHudPos = "bottom_left";
+            Config.PINNED_QUEST_HUD_X.set(-1);
+            Config.PINNED_QUEST_HUD_Y.set(-1);
+            Config.QUEST_BOOK_INVENTORY_BUTTON_X.set(-1);
+            Config.QUEST_BOOK_INVENTORY_BUTTON_Y.set(-1);
+            Config.QUEST_TOAST_X.set(10000);
+            Config.QUEST_TOAST_Y.set(0);
+            Config.QUEST_BOOK_SIDE.set("left");
+            Config.SLIDER_STYLE.set("new");
             hideQuestBookInInventory = false;
             questBookInventoryButtonPosition = "beside_recipe_book";
             centerInventoryWithQuestPanel = true;
@@ -1065,8 +1125,6 @@ public final class QuestSettingsScreen extends Screen {
             out.add(buildMenuQuest(MENU_ID_EDITOR, trs("menu.editor"), MENU_EDITOR_TEX.toString()));
             out.add(buildMenuQuest(MENU_ID_ASSETS, trs("menu.assets"), "minecraft:painting"));
         }
-        out.add(buildMenuQuest("settings_spacer_1", "", "minecraft:air"));
-        out.add(buildMenuQuest("settings_spacer_2", "", "minecraft:air"));
         out.add(buildMenuQuest(MENU_ID_DISCORD, trs("menu.discord"), MENU_DISCORD_TEX.toString()));
         return out;
     }
@@ -1187,8 +1245,9 @@ public final class QuestSettingsScreen extends Screen {
             if (debugButton != null && debugButton.visible) debugButton.render(gg, mouseX, mouseY, partialTick);
 
             renderConfigScrollbar(gg);
-            popupMenus.renderDropdownMenu(gg, font, mouseX, mouseY, this::preferredLanguageOptions);
-            if (!popupMenus.hasOpenMenu()) renderPendingTooltipOnTop(gg);
+            popupMenus.renderDropdownMenu(gg, font, mouseX, mouseY, this::dropdownOptions);
+            if (colorField != null) renderColorPicker(gg);
+            else if (!popupMenus.hasOpenMenu()) renderPendingTooltipOnTop(gg);
             return;
         }
 
@@ -1255,7 +1314,9 @@ public final class QuestSettingsScreen extends Screen {
         int x = leftX + 5;
         int y = topY - 7;
         blitHeader(gg, x, y, headerW);
-        gg.drawString(font, text, x + (headerW - textW) / 2, y + 4, 0x404040, false);
+        int color = net.revilodev.boundless.client.GuiTextColors.color(
+                "headerTextColor", Config.guiColor(Config.HEADER_TEXT_COLOR, 0x404040));
+        gg.drawString(font, text, x + (headerW - textW) / 2, y + 4, color, false);
     }
 
     private void blitHeader(GuiGraphics gg, int x, int y, int w) {
@@ -1341,9 +1402,10 @@ public final class QuestSettingsScreen extends Screen {
     private List<ConfigRow> visibleConfigRows() {
         List<ConfigRow> out = new ArrayList<>();
         for (ConfigRow row : configRows) {
-            if (row.serverOnly && !canManageServerSettings()) continue;
+            if ((row.serverOnly || row.operatorOnly) && !canManageServerSettings()) continue;
             if (row.serverOnly && !showServerSettings) continue;
             if (!row.serverOnly && !showClientSettings) continue;
+            if (row.colorOption && !showColorOptions && configSearchQuery.isBlank()) continue;
             if (configTab != ConfigTab.ALL && row.group != configTab) continue;
             if (configTab == ConfigTab.ALL && !configSearchQuery.isBlank() && !row.matches(configSearchQuery)) continue;
             out.add(row);
@@ -1396,26 +1458,134 @@ public final class QuestSettingsScreen extends Screen {
         field.active = visible;
     }
 
+    private void openColorPicker(EditBox field, String fallback) {
+        popupMenus.close();
+        colorField = field;
+        colorDefault = fallback;
+        colorDrag = -1;
+        int color = Integer.parseInt(normalizeThemeColor(field.getValue(), fallback), 16);
+        colorHSB = java.awt.Color.RGBtoHSB(color >> 16, color >> 8 & 255, color & 255, null);
+    }
+
+    private void closeColorPicker() {
+        colorField = null;
+        colorDrag = -1;
+        if (configDirty) saveConfig(false);
+    }
+
+    private void renderColorPicker(GuiGraphics graphics) {
+        int x = colorPickerX();
+        int y = colorPickerY();
+        graphics.blit(COLOR_PANEL, x, y, 0, 0, COLOR_PANEL_WIDTH, COLOR_PANEL_HEIGHT, COLOR_PANEL_WIDTH, COLOR_PANEL_HEIGHT);
+        for (int row = 0; row < 3; row++) {
+            int channel = colorChannel(row);
+            int trackY = y + 9 + row * 16;
+            graphics.fill(x + 3, trackY - 1, x + 5 + COLOR_TRACK_WIDTH, trackY + 9, 0xFF000000);
+            for (int step = 0; step < COLOR_TRACK_WIDTH; step++) {
+                float value = step / (float) (COLOR_TRACK_WIDTH - 1);
+                int color = switch (channel) {
+                    case 0 -> java.awt.Color.HSBtoRGB(value, 1, 1);
+                    case 1 -> java.awt.Color.HSBtoRGB(colorHSB[0], value, colorHSB[2]);
+                    default -> java.awt.Color.HSBtoRGB(colorHSB[0], colorHSB[1], value);
+                };
+                graphics.fill(x + 4 + step, trackY, x + 5 + step, trackY + 7, color);
+            }
+            int marker = x + 4 + Math.round(colorHSB[channel] * (COLOR_TRACK_WIDTH - 1));
+            graphics.fill(marker - 2, trackY - 2, marker + 3, trackY + 10, 0xFF000000);
+            graphics.fill(marker - 1, trackY - 1, marker + 2, trackY + 9, 0xFFFFFFFF);
+        }
+        String restore = trs("picker.restore");
+        graphics.drawString(font, restore, x + (COLOR_PANEL_WIDTH - font.width(restore)) / 2, y + 54, 0xFFFF5555, false);
+    }
+
+    private int colorPickerX() {
+        return Math.max(2, Math.min(width - COLOR_PANEL_WIDTH - 2, leftX + PANEL_W + 5));
+    }
+
+    private int colorPickerY() {
+        return Math.max(2, Math.min(height - COLOR_PANEL_HEIGHT - 2, topY + 20));
+    }
+
+    private static int colorChannel(int row) {
+        return row == 0 ? 0 : 3 - row;
+    }
+
+    private void updateColorPicker(double mouseX) {
+        int left = colorPickerX() + 4;
+        colorHSB[colorDrag] = (float) Math.clamp((mouseX - left) / (COLOR_TRACK_WIDTH - 1), 0, 1);
+        int color = java.awt.Color.HSBtoRGB(colorHSB[0], colorHSB[1], colorHSB[2]) & 0xFFFFFF;
+        colorField.setValue(String.format(java.util.Locale.ROOT, "%06X", color));
+        configDirty = true;
+    }
+
+    private void clickColorPicker(double mouseX, double mouseY) {
+        int x = colorPickerX();
+        int y = colorPickerY();
+        if (mouseX < x || mouseX >= x + COLOR_PANEL_WIDTH || mouseY < y || mouseY >= y + COLOR_PANEL_HEIGHT) {
+            closeColorPicker();
+            return;
+        }
+        if (mouseY >= y + 51) {
+            colorField.setValue(colorDefault);
+            configDirty = true;
+            openColorPicker(colorField, colorDefault);
+            return;
+        }
+        for (int row = 0; row < 3; row++) {
+            int trackY = y + 9 + row * 16;
+            if (mouseY >= trackY - 1 && mouseY < trackY + 9) {
+                colorDrag = colorChannel(row);
+                updateColorPicker(mouseX);
+                return;
+            }
+        }
+    }
+
+    private void openPosition(GuiPositioningScreen.Target target) {
+        if (configDirty) saveConfig(false);
+        boolean aboveOffhand = "above_offhand_slot".equals(questBookInventoryButtonPosition);
+        int x = switch (target) {
+            case BOOK -> Config.QUEST_BOOK_INVENTORY_BUTTON_X.get() < 0
+                    ? (aboveOffhand ? 76 : 125) : Config.QUEST_BOOK_INVENTORY_BUTTON_X.get();
+            case PINNED -> Config.PINNED_QUEST_HUD_X.get() < 0 ? (pinnedHudPos.endsWith("right") ? 10000 : 0) : Config.PINNED_QUEST_HUD_X.get();
+            case TOAST -> Config.QUEST_TOAST_X.get();
+        };
+        int y = switch (target) {
+            case BOOK -> Config.QUEST_BOOK_INVENTORY_BUTTON_Y.get() < 0
+                    ? (aboveOffhand ? 43 : 61) : Config.QUEST_BOOK_INVENTORY_BUTTON_Y.get();
+            case PINNED -> Config.PINNED_QUEST_HUD_Y.get() < 0 ? (pinnedHudPos.startsWith("top") ? 0 : 10000) : Config.PINNED_QUEST_HUD_Y.get();
+            case TOAST -> Config.QUEST_TOAST_Y.get();
+        };
+        minecraft.setScreen(new GuiPositioningScreen(this, target, x, y, (newX, newY) -> {
+            switch (target) {
+                case BOOK -> { Config.QUEST_BOOK_INVENTORY_BUTTON_X.set(newX); Config.QUEST_BOOK_INVENTORY_BUTTON_Y.set(newY); }
+                case PINNED -> { Config.PINNED_QUEST_HUD_X.set(newX); Config.PINNED_QUEST_HUD_Y.set(newY); }
+                case TOAST -> { Config.QUEST_TOAST_X.set(newX); Config.QUEST_TOAST_Y.set(newY); }
+            }
+            Config.saveLater();
+            QuestPanelClient.applyConfigChanges();
+        }));
+    }
+
     private void renderConfigScrollbar(GuiGraphics gg) {
         int max = maxConfigScroll();
         if (max <= 0) return;
-        int trackX1 = px + pw + 4;
-        int trackX2 = px + pw + 6;
-        int top = configScrollViewportTop();
-        int vh = configScrollViewportHeight();
-        int content = configContentHeight();
-        if (vh <= 0 || content <= 0) return;
-        int thumbH = Math.max(12, (int) ((vh * (float) vh) / (float) content));
-        float t = max <= 0 ? 0f : configScrollY / (float) max;
-        int thumbY = top + (int) ((vh - thumbH) * t);
-        gg.fill(trackX1, thumbY, trackX2, thumbY + thumbH, 0xFF909090);
+        int top = topY + CONFIG_SCROLL_Y;
+        int thumbHeight = configThumbHeight();
+        int thumbY = top + Math.round((QuestPanelSlider.TRACK_HEIGHT - thumbHeight) * configScrollY / max);
+        QuestPanelSlider.render(gg, leftX + CONFIG_SCROLL_X, top, QuestPanelSlider.TRACK_HEIGHT, thumbY, thumbHeight);
+    }
+
+    private int configThumbHeight() {
+        return Math.max(12, QuestPanelSlider.TRACK_HEIGHT * configScrollViewportHeight() / Math.max(1, configContentHeight()));
     }
 
     @Override
     public boolean mouseScrolled(double mouseX, double mouseY, double scrollX, double scrollY) {
+        if (colorField != null) return true;
         // Keep wheel input in the panel so background widgets do not consume it.
         if (page == Page.CONFIG) {
-            if (popupMenus.scrollDropdownMenu(mouseX, mouseY, scrollY, this::preferredLanguageOptions)) return true;
+            if (popupMenus.scrollDropdownMenu(mouseX, mouseY, scrollY, this::dropdownOptions)) return true;
             int top = configViewportTop();
             int bottom = configViewportBottom();
             if (mouseX < px || mouseX > px + pw || mouseY < top || mouseY > bottom) {
@@ -1433,27 +1603,34 @@ public final class QuestSettingsScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (colorField != null) {
+            if (button == 0) clickColorPicker(mouseX, mouseY);
+            return true;
+        }
         if (page == Page.CONFIG && button == 0) {
             if (popupMenus.hasOpenMenu()) {
-                popupMenus.clickDropdownMenu(mouseX, mouseY, this::preferredLanguageOptions, this::applyPreferredLanguage);
+                popupMenus.clickDropdownMenu(mouseX, mouseY, this::dropdownOptions, this::applyDropdown);
                 return true;
             }
             if (questWidgetTextColorField != null && questWidgetTextColorField.visible
                     && questWidgetTextColorField.isMouseOver(mouseX, mouseY)) {
                 questWidgetTextColorField.setFocused(true);
                 setFocused(questWidgetTextColorField);
+                questWidgetTextColorField.mouseClicked(mouseX, mouseY, button);
                 return true;
             }
             if (descriptionTextColorField != null && descriptionTextColorField.visible
                     && descriptionTextColorField.isMouseOver(mouseX, mouseY)) {
                 descriptionTextColorField.setFocused(true);
                 setFocused(descriptionTextColorField);
+                descriptionTextColorField.mouseClicked(mouseX, mouseY, button);
                 return true;
             }
             for (ColorConfigControl control : detailColorControls) {
                 if (control.field != null && control.field.visible && control.field.isMouseOver(mouseX, mouseY)) {
                     control.field.setFocused(true);
                     setFocused(control.field);
+                    control.field.mouseClicked(mouseX, mouseY, button);
                     return true;
                 }
             }
@@ -1475,18 +1652,28 @@ public final class QuestSettingsScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (page == Page.CONFIG && popupMenus.keyPressed(keyCode, this::preferredLanguageOptions)) return true;
+        if (colorField != null) {
+            if (keyCode == org.lwjgl.glfw.GLFW.GLFW_KEY_ESCAPE) closeColorPicker();
+            return true;
+        }
+        if (page == Page.CONFIG && popupMenus.keyPressed(keyCode, this::dropdownOptions)) return true;
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        if (page == Page.CONFIG && popupMenus.charTyped(codePoint, this::preferredLanguageOptions)) return true;
+        if (colorField != null) return true;
+        if (page == Page.CONFIG && popupMenus.charTyped(codePoint, this::dropdownOptions)) return true;
         return super.charTyped(codePoint, modifiers);
     }
 
     @Override
     public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (colorField != null) {
+            colorDrag = -1;
+            return true;
+        }
+        if (button == 0 && popupMenus.releaseDropdownScrollbar()) return true;
         if (button == 0 && configScrollbarDragging) {
             configScrollbarDragging = false;
             return true;
@@ -1496,6 +1683,11 @@ public final class QuestSettingsScreen extends Screen {
 
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (colorField != null) {
+            if (button == 0 && colorDrag >= 0) updateColorPicker(mouseX);
+            return true;
+        }
+        if (button == 0 && popupMenus.dragDropdownScrollbar(mouseY, this::dropdownOptions)) return true;
         if (page == Page.CONFIG && button == 0 && configScrollbarDragging) {
             setConfigScrollFromMouse(mouseY);
             return true;
@@ -1504,19 +1696,19 @@ public final class QuestSettingsScreen extends Screen {
     }
 
     private boolean isOverConfigScrollbar(double mouseX, double mouseY) {
-        int top = configScrollViewportTop();
-        int bottom = configViewportBottom();
-        return mouseX >= px + pw + 2 && mouseX <= px + pw + 8 && mouseY >= top && mouseY <= bottom;
+        int top = topY + CONFIG_SCROLL_Y;
+        int left = leftX + CONFIG_SCROLL_X;
+        return mouseX >= left - 2 && mouseX < left + QuestPanelSlider.WIDTH + 3
+                && mouseY >= top && mouseY < top + QuestPanelSlider.TRACK_HEIGHT;
     }
 
     private void setConfigScrollFromMouse(double mouseY) {
         // Centre the thumb under the pointer while dragging.
         int max = maxConfigScroll();
-        int vh = configScrollViewportHeight();
-        int content = configContentHeight();
-        if (max <= 0 || vh <= 0 || content <= 0) return;
-        int thumbH = Math.max(12, (int) ((vh * (float) vh) / (float) content));
-        float t = (float) ((mouseY - configScrollViewportTop() - thumbH / 2.0D) / Math.max(1.0D, vh - thumbH));
+        if (max <= 0) return;
+        int thumbH = configThumbHeight();
+        float t = (float) ((mouseY - topY - CONFIG_SCROLL_Y - thumbH / 2.0D)
+                / Math.max(1, QuestPanelSlider.TRACK_HEIGHT - thumbH));
         configScrollY = Math.max(0f, Math.min(max, t * max));
         applyConfigScrollLayout();
     }
@@ -1643,6 +1835,11 @@ public final class QuestSettingsScreen extends Screen {
         private final Runnable onPress;
         private ConfigTab group = ConfigTab.ALL;
         private boolean serverOnly;
+        private boolean operatorOnly;
+        private boolean colorOption;
+        private boolean section;
+        private List<String> choices = List.of();
+        private java.util.function.Consumer<String> select;
 
         private boolean matches(String query) {
             if (query == null || query.isBlank()) return true;
@@ -1662,7 +1859,21 @@ public final class QuestSettingsScreen extends Screen {
 
         @Override
         public void onPress() {
-            // Most rows save straight away; text fields save through their responder.
+            if (section) {
+                showColorOptions = !showColorOptions;
+                applyConfigScrollLayout();
+                return;
+            }
+            if (select != null) {
+                openChoiceRow = this;
+                popupMenus.openDropdownMenu(DropdownMenuTarget.CONFIG_SETTING, this,
+                        topY, PANEL_H, QuestSettingsScreen.this::dropdownOptions);
+                return;
+            }
+            if (this == functionalityPreferredLanguageRow) {
+                openPreferredLanguageDropdown();
+                return;
+            }
             if (onPress != null) {
                 onPress.run();
                 configDirty = true;
@@ -1674,6 +1885,11 @@ public final class QuestSettingsScreen extends Screen {
 
         @Override
         protected void renderWidget(GuiGraphics gg, int mouseX, int mouseY, float partialTick) {
+            if (section) {
+                drawScaledString(gg, label, 0.82F, getX() + 7, getY() + 5, 0xFFFFFFFF);
+                drawScaledString(gg, value.get(), 0.82F, getX() + width - 12, getY() + 5, 0xFFFFFFFF);
+                return;
+            }
             RenderSystem.enableBlend();
             boolean hovered = this.isMouseOver(mouseX, mouseY);
             if (hovered) RenderSystem.setShaderColor(1.1f, 1.1f, 1.1f, 1.0f);
@@ -1688,6 +1904,10 @@ public final class QuestSettingsScreen extends Screen {
             int labelX = getX() + 7;
             float valueScale = 0.72f;
             int valueW = toggleState == null ? (int) (font.width(valueText) * valueScale) : TOGGLE_WIDTH;
+            if (select != null || this == functionalityPreferredLanguageRow) {
+                gg.drawString(font, "▼", getX() + this.width - 9, getY() + 6, 0xFFA0C8FF, false);
+                valueW += 7;
+            }
             int valueX = getX() + this.width - valueW - 5;
 
             String labelText = label;

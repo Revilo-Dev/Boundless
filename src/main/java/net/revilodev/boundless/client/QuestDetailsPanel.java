@@ -3,6 +3,7 @@ package net.revilodev.boundless.client;
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.advancements.DisplayInfo;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -104,7 +105,9 @@ public final class QuestDetailsPanel extends AbstractWidget {
     private LayoutCache layoutCache = LayoutCache.empty();
     private QuestMediaRenderer.RenderResult mediaRender = new QuestMediaRenderer.RenderResult(0, 0, 0, 0, 0, null);
 
+    private static final Pattern DESCRIPTION_LINK = Pattern.compile("\\[([^\\]\\r\\n]+)]\\((https?://[^)\\s]+)\\)");
     private final List<DepClickRegion> depRegions = new ArrayList<>();
+    private final List<DepClickRegion> descriptionLinks = new ArrayList<>();
     private final List<ItemClickRegion> itemRegions = new ArrayList<>();
     private final Map<String, EditBox> inputBoxes = new HashMap<>();
 
@@ -351,6 +354,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
         final boolean strikethrough;
         final boolean highlight;
         final String emoji;
+        final String link;
 
         StyledDescriptionChar(char value, int color, boolean bold, boolean italic, boolean encrypted, boolean highlight) {
             this(value, color, bold, italic, encrypted, false, false, highlight, null);
@@ -362,6 +366,12 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
         StyledDescriptionChar(char value, int color, boolean bold, boolean italic, boolean encrypted,
                               boolean underlined, boolean strikethrough, boolean highlight, String emoji) {
+            this(value, color, bold, italic, encrypted, underlined, strikethrough, highlight, emoji, null);
+        }
+
+        StyledDescriptionChar(char value, int color, boolean bold, boolean italic, boolean encrypted,
+                              boolean underlined, boolean strikethrough, boolean highlight, String emoji, String link) {
+            this.link = link;
             this.value = value;
             this.color = color;
             this.bold = bold;
@@ -518,6 +528,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
         if (!this.visible || quest == null) return;
 
         depRegions.clear();
+        descriptionLinks.clear();
         itemRegions.clear();
         List<Component> hoveredTooltips = new ArrayList<>();
         for (EditBox box : inputBoxes.values()) {
@@ -535,49 +546,22 @@ public final class QuestDetailsPanel extends AbstractWidget {
         int viewportH = Math.max(0, contentBottom - contentTop);
 
         LayoutCache cache = getLayoutCache(w);
-        measuredContentHeight = cache.measuredContentHeight;
+        measuredContentHeight = cache.measuredContentHeight + (stickyHeader ? 0 : HEADER_HEIGHT);
         int maxScroll = Math.max(0, measuredContentHeight + BOTTOM_PADDING - viewportH);
         scrollY = Mth.clamp(scrollY, 0f, maxScroll);
 
-        if (stickyHeader) {
-            quest.iconItem().ifPresent(item -> renderScaledItem(gg, new ItemStack(item), x + 4, y + 2));
-
-        String title = quest.name;
-        int nameWidth = w - 32 - 18;
-        drawEmojiAwareHeaderTitle(gg, title, x + 26, y + 6, nameWidth);
-
-        boolean showScrollButton = stickyHeader && Config.enableQuestScrolls() && QuestTracker.canCreateScroll(quest, mc.player);
-        boolean pinningEnabled = stickyHeader && !Config.disableQuestPinning() && !showScrollButton;
-        boolean quickEditEnabled = stickyHeader && canQuickEdit();
-        pin.visible = pinningEnabled;
-        pin.active = pinningEnabled;
-        if (pinningEnabled) {
-            pin.render(gg, mouseX, mouseY, partialTick);
-        }
-        scroll.visible = showScrollButton;
-        scroll.active = showScrollButton;
-        if (showScrollButton) {
-            scroll.render(gg, mouseX, mouseY, partialTick);
-        }
-        edit.visible = quickEditEnabled;
-        edit.active = quickEditEnabled;
-        if (quickEditEnabled) {
-            edit.render(gg, mouseX, mouseY, partialTick);
-            if (edit.isMouseOver(mouseX, mouseY)) {
-                hoveredTooltips.add(Component.translatable("ui.boundless.questbook.edit_quest"));
-            }
-        }
-        }
+        if (stickyHeader) renderDescriptionHeader(gg, x, y, w, mouseX, mouseY, partialTick, hoveredTooltips);
 
         gg.enableScissor(x, contentTop, x + w, contentBottom);
 
-        int[] curY = {contentTop + 3 - Mth.floor(scrollY)};
+        if (!stickyHeader) renderDescriptionHeader(gg, x, y - Mth.floor(scrollY), w, mouseX, mouseY, partialTick, hoveredTooltips);
+        int[] curY = {contentTop + 3 + (stickyHeader ? 0 : HEADER_HEIGHT) - Mth.floor(scrollY)};
 
         if (!cache.shownDescription.isBlank()) {
             String full = quest.description;
             boolean needsMore = Config.enableDescriptionReadMore() && full.length() > DESC_CHAR_LIMIT;
 
-            int wrapHeight = drawFormattedDescription(gg, cache.descriptionLines, x + 4, curY[0], w - 8);
+            int wrapHeight = drawFormattedDescription(gg, cache.descriptionLines, x + 4, curY[0], w - 8, contentTop, contentBottom);
             addDescriptionItemRegions(cache.descriptionLines, x + 4, curY[0], w - 8);
 
             if (needsMore) {
@@ -588,7 +572,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 int toggleW = scaledTextWidth(toggleText);
                 int toggleX = x + (w - toggleW) / 2;
 
-                drawScaledString(gg, toggleText, toggleX, toggleY, 0x55AAFF);
+                drawScaledString(gg, toggleText, toggleX, toggleY, GuiTextColors.color("readMoreTextColor", Config.guiColor(Config.READ_MORE_TEXT_COLOR, 0x55AAFF)));
 
                 depRegions.add(new DepClickRegion(
                         toggleX,
@@ -613,7 +597,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
         if (!quest.dependencies.isEmpty()) {
             Component requiresLabel = Component.translatable("ui.boundless.questbook.requires");
-            drawScaledWordWrap(gg, requiresLabel, x + 4, curY[0], w - 8, Config.requiresTextColor());
+            drawScaledWordWrap(gg, requiresLabel, x + 4, curY[0], w - 8, GuiTextColors.color("requiresTextColor", Config.requiresTextColor()));
             curY[0] += scaledWrappedHeight(requiresLabel, w - 8) + 2;
 
             for (String depId : quest.dependencies) {
@@ -623,15 +607,15 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 int lineY = curY[0];
                 int textX = x + 24;
                 int textW = scaledTextWidth(depName);
-                int color = Config.incompleteTextColor();
+                int color = GuiTextColors.color("incompleteTextColor", Config.incompleteTextColor());
 
                 if (depQuest != null && mc.player != null) {
                     var status = QuestTracker.getStatus(depQuest, mc.player);
-                    if (status == QuestTracker.Status.REDEEMED) color = Config.completedTextColor();
+                    if (status == QuestTracker.Status.REDEEMED) color = GuiTextColors.color("completedTextColor", Config.completedTextColor());
                 }
 
                 if (depQuest != null) {
-                    depQuest.iconItem().ifPresent(icon -> renderScaledItem(gg, new ItemStack(icon), x + 4, lineY));
+                    QuestEditorItemIcons.renderIcon(gg, depQuest.icon, x + 4, lineY);
                 }
 
                 drawScaledString(gg, depName, textX, lineY + 4, color);
@@ -659,7 +643,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
                 if (t.isXp()) {
                     if (!printedSubmitHeader) {
-                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.submit"), x + 4, curY[0], Config.submitTextColor());
+                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.submit"), x + 4, curY[0], GuiTextColors.color("submitTextColor", Config.submitTextColor()));
                         curY[0] += scaledLineHeight() + 2;
                         printedSubmitHeader = true;
                     }
@@ -676,7 +660,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
                 if (t.isLevelUpLevel()) {
                     if (!printedSubmitHeader) {
-                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.submit"), x + 4, curY[0], Config.submitTextColor());
+                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.submit"), x + 4, curY[0], GuiTextColors.color("submitTextColor", Config.submitTextColor()));
                         curY[0] += scaledLineHeight() + 2;
                         printedSubmitHeader = true;
                     }
@@ -689,7 +673,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 }
 
                 if (t.isFieldInput()) {
-                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.input"), x + 4, curY[0], Config.submitTextColor());
+                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.input"), x + 4, curY[0], GuiTextColors.color("submitTextColor", Config.submitTextColor()));
                     curY[0] += scaledLineHeight() + 2;
                     String key = quest.id + ":field:" + t.id;
                     EditBox box = inputBoxes.computeIfAbsent(key, ignored -> createInputBox());
@@ -716,13 +700,13 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
                     if (isSubmitTarget) {
                         if (!printedSubmitHeader) {
-                            drawScaledString(gg, Component.translatable("ui.boundless.questbook.submit"), x + 4, curY[0], Config.submitTextColor());
+                            drawScaledString(gg, Component.translatable("ui.boundless.questbook.submit"), x + 4, curY[0], GuiTextColors.color("submitTextColor", Config.submitTextColor()));
                             curY[0] += scaledLineHeight() + 2;
                             printedSubmitHeader = true;
                         }
                     } else {
                         if (!printedCollectHeader) {
-                            drawScaledString(gg, Component.translatable("ui.boundless.questbook.collect"), x + 4, curY[0], Config.collectTextColor());
+                            drawScaledString(gg, Component.translatable("ui.boundless.questbook.collect"), x + 4, curY[0], GuiTextColors.color("collectTextColor", Config.collectTextColor()));
                             curY[0] += scaledLineHeight() + 2;
                             printedCollectHeader = true;
                         }
@@ -734,7 +718,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     String key = spec.id;
                     ResourceLocation rl = safeParse(key);
                     if (rl == null) {
-                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.invalid_item_target"), x + 4, curY[0] + 4, Config.incompleteTextColor());
+                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.invalid_item_target"), x + 4, curY[0] + 4, GuiTextColors.color("incompleteTextColor", Config.incompleteTextColor()));
                         curY[0] += scaledRowHeight();
                         continue;
                     }
@@ -776,14 +760,14 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     continue;
                 } else if (t.isEntity()) {
                     if (!printedKillHeader) {
-                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.kill"), x + 4, curY[0], Config.killTextColor());
+                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.kill"), x + 4, curY[0], GuiTextColors.color("killTextColor", Config.killTextColor()));
                         curY[0] += scaledLineHeight() + 2;
                         printedKillHeader = true;
                     }
 
                     ResourceLocation rl = safeParse(cycledAcceptedId(t));
                     if (rl == null) {
-                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.invalid_entity_target"), x + 4, curY[0] + 4, Config.incompleteTextColor());
+                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.invalid_entity_target"), x + 4, curY[0] + 4, GuiTextColors.color("incompleteTextColor", Config.incompleteTextColor()));
                         curY[0] += scaledRowHeight();
                         continue;
                     }
@@ -812,12 +796,12 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     drawScaledString(gg, have + "/" + t.count, x + 24, curY[0] + 4, color);
                     curY[0] += scaledRowHeight();
                 } else if (t.isEffect()) {
-                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.have_effect"), x + 4, curY[0], Config.effectTextColor());
+                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.have_effect"), x + 4, curY[0], GuiTextColors.color("effectTextColor", Config.effectTextColor()));
                     curY[0] += scaledLineHeight() + 2;
 
                     ResourceLocation rl = safeParse(t.id);
                     if (rl == null) {
-                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.invalid_effect_target"), x + 4, curY[0] + 4, Config.incompleteTextColor());
+                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.invalid_effect_target"), x + 4, curY[0] + 4, GuiTextColors.color("incompleteTextColor", Config.incompleteTextColor()));
                         curY[0] += scaledRowHeight();
                         continue;
                     }
@@ -835,12 +819,12 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
                     curY[0] += scaledRowHeight();
                 } else if (t.isAdvancement()) {
-                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.achieve"), x + 4, curY[0], Config.achieveTextColor());
+                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.achieve"), x + 4, curY[0], GuiTextColors.color("achieveTextColor", Config.achieveTextColor()));
                     curY[0] += scaledLineHeight() + 2;
 
                     ResourceLocation rl = safeParse(t.id);
                     if (rl == null) {
-                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.invalid_advancement_target"), x + 4, curY[0] + 4, Config.incompleteTextColor());
+                        drawScaledString(gg, Component.translatable("ui.boundless.questbook.invalid_advancement_target"), x + 4, curY[0] + 4, GuiTextColors.color("incompleteTextColor", Config.incompleteTextColor()));
                         curY[0] += scaledRowHeight();
                         continue;
                     }
@@ -879,7 +863,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
                     curY[0] += scaledRowHeight();
                 } else if (t.isObserve()) {
-                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.observe"), x + 4, curY[0], Config.observeTextColor());
+                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.observe"), x + 4, curY[0], GuiTextColors.color("observeTextColor", Config.observeTextColor()));
                     curY[0] += scaledLineHeight() + 2;
                     boolean done = QuestTracker.isTargetSatisfied(quest, t, mc.player);
                     int color = progressTextColor(done);
@@ -891,7 +875,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     }
                     curY[0] += scaledRowHeight();
                 } else if (t.isBiome()) {
-                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.biome"), x + 4, curY[0], Config.biomeTextColor());
+                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.biome"), x + 4, curY[0], GuiTextColors.color("biomeTextColor", Config.biomeTextColor()));
                     curY[0] += scaledLineHeight() + 2;
                     boolean done = QuestTracker.isTargetSatisfied(quest, t, mc.player);
                     int color = progressTextColor(done);
@@ -903,7 +887,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     }
                     curY[0] += scaledRowHeight();
                 } else if (t.isDimension()) {
-                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.dimension"), x + 4, curY[0], Config.dimensionTextColor());
+                    drawScaledString(gg, Component.translatable("ui.boundless.questbook.dimension"), x + 4, curY[0], GuiTextColors.color("dimensionTextColor", Config.dimensionTextColor()));
                     curY[0] += scaledLineHeight() + 2;
                     boolean done = QuestTracker.isTargetSatisfied(quest, t, mc.player);
                     int color = progressTextColor(done);
@@ -949,7 +933,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
         }
 
             Component rewardLabel = Component.translatable("ui.boundless.questbook.reward");
-            drawScaledWordWrap(gg, rewardLabel, x + 4, curY[0], w - 8, Config.rewardTextColor());
+            drawScaledWordWrap(gg, rewardLabel, x + 4, curY[0], w - 8, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
             curY[0] += scaledWrappedHeight(rewardLabel, w - 8) + 4;
 
         if (hasItemRewards) {
@@ -963,7 +947,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     ItemStack st = new ItemStack(item, Math.max(1, re.count));
                     renderScaledItem(gg, st, x + 4, lineY);
                     itemRegions.add(new ItemClickRegion(x + 4, lineY, 16, 16, st.copy(), false));
-                    drawScaledString(gg, "x" + st.getCount(), x + 24, lineY + 6, Config.rewardTextColor());
+                    drawScaledString(gg, "x" + st.getCount(), x + 24, lineY + 6, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
                     if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                         if (re.acceptedItemsOrLegacy().size() > 1) {
                             hoveredTooltips.addAll(acceptedRewardEntriesTooltip(re));
@@ -974,7 +958,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 } else {
                     drawScaledWordWrap(gg,
                             Component.literal("- " + rewardId + " x" + Math.max(1, re.count)),
-                            x + 4, lineY, w - 8, Config.rewardTextColor());
+                            x + 4, lineY, w - 8, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
                 }
                 curY[0] += scaledRowHeight();
             }
@@ -996,7 +980,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 Component displayComponent = Component.literal(display);
 
                 renderScaledItem(gg, icon, x + 4, lineY);
-                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, Config.rewardTextColor());
+                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
 
                 if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                     hoveredTooltips.add(Component.literal(cr.command));
@@ -1020,7 +1004,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 Component displayComponent = Component.literal(display);
 
                 renderScaledItem(gg, icon, x + 4, lineY);
-                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, Config.rewardTextColor());
+                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
 
                 if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                     hoveredTooltips.add(Component.literal(fr.function));
@@ -1042,7 +1026,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     Component displayComponent = Component.literal(display);
 
                     renderScaledItem(gg, icon, x + 4, lineY);
-                    drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, Config.rewardTextColor());
+                    drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
 
                     if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                         hoveredTooltips.add(Component.literal(pretty));
@@ -1065,7 +1049,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 Component displayComponent = Component.literal(display);
 
                 renderScaledItem(gg, icon, x + 4, lineY);
-                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, Config.rewardTextColor());
+                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
 
                 if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                     hoveredTooltips.add(Component.literal(pretty));
@@ -1081,7 +1065,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 int lineY = curY[0];
                 Component displayComponent = Component.literal(ar.advancement);
                 renderScaledItem(gg, new ItemStack(Items.MOJANG_BANNER_PATTERN), x + 4, lineY);
-                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, Config.rewardTextColor());
+                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
                 if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                     hoveredTooltips.add(displayComponent);
                 }
@@ -1098,7 +1082,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 String display = (tr.title == null ? "" : tr.title) + ((tr.description == null || tr.description.isBlank()) ? "" : " - " + tr.description);
                 Component displayComponent = Component.literal(display.trim());
                 renderScaledItem(gg, new ItemStack(iconItem), x + 4, lineY);
-                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, Config.rewardTextColor());
+                drawScaledWordWrap(gg, displayComponent, x + 24, lineY + 4, w - 30, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
                 if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                     hoveredTooltips.add(displayComponent);
                 }
@@ -1115,7 +1099,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 case "levelup_levels" -> Component.translatable("ui.boundless.questbook.levelup_levels_amount", quest.rewards.expAmount).getString();
                 default -> Component.translatable("ui.boundless.questbook.xp_amount", quest.rewards.expAmount).getString();
             };
-            drawScaledString(gg, txt, x + 24, lineY + 6, Config.rewardTextColor());
+            drawScaledString(gg, txt, x + 24, lineY + 6, GuiTextColors.color("rewardTextColor", Config.rewardTextColor()));
             if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                 hoveredTooltips.add(Component.literal(txt));
             }
@@ -1128,7 +1112,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 String categoryName = category.name == null || category.name.isBlank() ? category.id : category.name;
                 Component unlocksLabel = Component.translatable("ui.boundless.questbook.unlocks_category", categoryName);
                 renderCategoryIcon(gg, category, x + 4, lineY);
-                drawScaledWordWrap(gg, unlocksLabel, x + 24, lineY + 4, w - 30, Config.unlockTextColor());
+                drawScaledWordWrap(gg, unlocksLabel, x + 24, lineY + 4, w - 30, GuiTextColors.color("unlockTextColor", Config.unlockTextColor()));
                 if (mouseX >= x + 4 && mouseX <= x + 20 && mouseY >= lineY && mouseY <= lineY + 16) {
                     hoveredTooltips.add(Component.literal(categoryName));
                 }
@@ -1145,6 +1129,40 @@ public final class QuestDetailsPanel extends AbstractWidget {
         }
 
         updateBottomButtons();
+    }
+
+    private void renderDescriptionHeader(GuiGraphics gg, int x, int y, int w, int mouseX, int mouseY, float partialTick, List<Component> hoveredTooltips) {
+            QuestEditorItemIcons.renderIcon(gg, quest.icon, x + 4, y + 2);
+
+        String title = quest.name;
+        int nameWidth = w - 32 - 18;
+        drawEmojiAwareHeaderTitle(gg, title, x + 26, y + 6, nameWidth);
+
+        boolean showScrollButton = Config.enableQuestScrolls() && QuestTracker.canCreateScroll(quest, mc.player);
+        boolean pinningEnabled = !Config.disableQuestPinning() && !showScrollButton;
+        boolean quickEditEnabled = canQuickEdit();
+        int actionX = x + w - pin.getWidth() - 5;
+        pin.setPosition(actionX, y + 4);
+        scroll.setPosition(actionX, y + 4);
+        edit.setPosition(actionX - edit.getWidth() - 2, y + 4);
+        pin.visible = pinningEnabled;
+        pin.active = pinningEnabled;
+        if (pinningEnabled) {
+            pin.render(gg, mouseX, mouseY, partialTick);
+        }
+        scroll.visible = showScrollButton;
+        scroll.active = showScrollButton;
+        if (showScrollButton) {
+            scroll.render(gg, mouseX, mouseY, partialTick);
+        }
+        edit.visible = quickEditEnabled;
+        edit.active = quickEditEnabled;
+        if (quickEditEnabled) {
+            edit.render(gg, mouseX, mouseY, partialTick);
+            if (edit.isMouseOver(mouseX, mouseY)) {
+                hoveredTooltips.add(Component.translatable("ui.boundless.questbook.edit_quest"));
+            }
+        }
     }
 
     private void updateBottomButtons() {
@@ -1173,7 +1191,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
 
         reject.setOptionalAllowed(quest.optional);
         reject.active = Config.enableQuestRejecting() && !done && !canRepeat && quest.optional;
-        reject.visible = Config.enableQuestRejecting() && !done && !canRepeat;
+        reject.visible = reject.active;
         if (!reject.active || !reject.visible) reject.resetConfirmState();
 
         back.visible = !hideBackButton;
@@ -1219,7 +1237,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                 descExpanded,
                 Float.floatToIntBits(textScale()),
                 Config.enableDescriptionReadMore(),
-                Config.descriptionTextColor(),
+                GuiTextColors.color("descriptionTextColor", Config.descriptionTextColor()),
                 Config.enableDescriptionColors(),
                 Config.enableDescriptionTextWrapping(),
                 Config.descriptionTextAlignment()
@@ -1231,7 +1249,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
         String shownDescription = shownDescriptionText();
         List<DescriptionLine> descriptionLines = shownDescription.isBlank()
                 ? List.of()
-                : Collections.unmodifiableList(buildDescriptionLines(shownDescription, panelWidth - 8, Config.descriptionTextColor(), Config.enableDescriptionColors()));
+                : Collections.unmodifiableList(buildDescriptionLines(shownDescription, panelWidth - 8, GuiTextColors.color("descriptionTextColor", Config.descriptionTextColor()), Config.enableDescriptionColors()));
         int descriptionHeight = descriptionLines.isEmpty()
                 ? 0
                 : Math.max(1, Math.round(descriptionLines.size() * mc.font.lineHeight * textScale()));
@@ -1373,6 +1391,13 @@ public final class QuestDetailsPanel extends AbstractWidget {
         if (!needsMore || descExpanded) return full;
         int cut = full.lastIndexOf(" ", DESC_CHAR_LIMIT);
         if (cut < 0) cut = DESC_CHAR_LIMIT;
+        Matcher links = DESCRIPTION_LINK.matcher(full);
+        while (links.find() && links.start() < cut) {
+            if (links.end() > cut) {
+                cut = links.start();
+                break;
+            }
+        }
         return full.substring(0, cut) + "...";
     }
 
@@ -1452,7 +1477,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
     }
 
     private void drawEmojiAwareHeaderTitle(GuiGraphics gg, String title, int x, int y, int physicalWidth) {
-        List<StyledDescriptionChar> chars = parseDescriptionChars(title, Config.descriptionTitleColor());
+        List<StyledDescriptionChar> chars = parseDescriptionChars(title, GuiTextColors.color("descriptionTitleColor", Config.descriptionTitleColor()));
         int titleWidth = descriptionLineWidth(chars);
         float scale = textScale();
         if (titleWidth > 0) scale = Math.max(0.5f, Math.min(scale, (float) physicalWidth / (float) titleWidth));
@@ -1484,7 +1509,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
         gg.pose().popPose();
     }
 
-    private int drawFormattedDescription(GuiGraphics gg, List<DescriptionLine> lines, int x, int y, int physicalWidth) {
+    private int drawFormattedDescription(GuiGraphics gg, List<DescriptionLine> lines, int x, int y, int physicalWidth, int clipTop, int clipBottom) {
         if (physicalWidth <= 0) return 0;
         if (lines.isEmpty()) return scaledLineHeight();
 
@@ -1504,6 +1529,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
             int remainder = descriptionExtraSpaceRemainder(line, wrapWidth);
             int spacesSeen = 0;
             for (StyledDescriptionChar ch : line.chars) {
+                int glyphX = drawX;
                 int color = ch.highlight ? highlightColor(ch.color, globalIndex) : ch.color;
                 if (ch.emoji != null) {
                     int emojiSize = QuestEditorEmojis.glyphSize();
@@ -1527,6 +1553,14 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     drawX += extraSpace;
                     if (spacesSeen < remainder) drawX += 1;
                     spacesSeen++;
+                }
+                if (ch.link != null) {
+                    int top = Math.max(clipTop, Math.round(drawY * scale));
+                    int bottom = Math.min(clipBottom, Math.round((drawY + mc.font.lineHeight) * scale));
+                    int left = Math.round(glyphX * scale);
+                    if (bottom > top) {
+                        descriptionLinks.add(new DepClickRegion(left, top, Math.round(drawX * scale) - left, bottom - top, ch.link));
+                    }
                 }
                 globalIndex++;
             }
@@ -1624,10 +1658,31 @@ public final class QuestDetailsPanel extends AbstractWidget {
         return width;
     }
 
+    private int appendDescriptionLink(String text, int start, List<StyledDescriptionChar> chars) {
+        if (text.charAt(start) != '[') return start;
+        Matcher match = DESCRIPTION_LINK.matcher(text).region(start, text.length());
+        if (!match.lookingAt()) return start;
+        String address = match.group(2);
+        try {
+            if (java.net.URI.create(address).getHost() == null) return start;
+        } catch (IllegalArgumentException ignored) {
+            return start;
+        }
+        for (char letter : match.group(1).toCharArray()) {
+            chars.add(new StyledDescriptionChar(letter, 0x55AAFF, false, false, false, true, false, false, null, address));
+        }
+        return match.end();
+    }
+
     private List<StyledDescriptionChar> parsePlainDescriptionChars(String raw, int defaultColor) {
         List<StyledDescriptionChar> chars = new ArrayList<>();
         String text = raw == null ? "" : raw;
         for (int i = 0; i < text.length(); i++) {
+            int linkEnd = appendDescriptionLink(text, i, chars);
+            if (linkEnd > i) {
+                i = linkEnd - 1;
+                continue;
+            }
             int emojiEnd = QuestEditorEmojis.tokenEnd(text, i);
             if (emojiEnd >= 0) {
                 chars.add(new StyledDescriptionChar('\0', defaultColor, false, false, false, false, text.substring(i + 1, emojiEnd)));
@@ -1650,6 +1705,16 @@ public final class QuestDetailsPanel extends AbstractWidget {
         boolean strikethrough = false;
         boolean highlight = false;
         for (int i = 0; i < text.length(); i++) {
+            int linkEnd = appendDescriptionLink(text, i, chars);
+            if (linkEnd > i) {
+                i = linkEnd - 1;
+                continue;
+            }
+            if (QuestTextFormatting.isEscapedSlash(text, i)) {
+                chars.add(new StyledDescriptionChar('/', color, bold, italic, encrypted, underlined, strikethrough, highlight, null));
+                i++;
+                continue;
+            }
             if (startsWithColorToken(text, i)) {
                 char code = Character.toLowerCase(text.charAt(i + 1));
                 if (code == 'l') {
@@ -1669,7 +1734,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     strikethrough = false;
                     highlight = false;
                 } else {
-                    color = formatColor(code, defaultColor);
+                    color = GuiTextColors.token(code, defaultColor);
                 }
                 i += 1;
                 continue;
@@ -1716,7 +1781,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
     }
 
     private int progressTextColor(boolean completed) {
-        return completed ? Config.completedTextColor() : Config.incompleteTextColor();
+        return completed ? GuiTextColors.color("completedTextColor", Config.completedTextColor()) : GuiTextColors.color("incompleteTextColor", Config.incompleteTextColor());
     }
 
     private int descriptionCharWidth(StyledDescriptionChar ch) {
@@ -1894,7 +1959,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
                     italic = false;
                     encrypted = false;
                 } else {
-                    current = formatColor(code, defaultColor);
+                    current = GuiTextColors.token(code, defaultColor);
                 }
                 i += 1;
                 segStart = i + 1;
@@ -1942,21 +2007,6 @@ public final class QuestDetailsPanel extends AbstractWidget {
     }
 
     // map inline color tokens to final colors
-    private int formatColor(char code, int fallback) {
-        return switch (Character.toLowerCase(code)) {
-            case 'w' -> 0x55FFFF;
-            case 'r' -> 0xFF5555;
-            case 'g' -> 0x55FF55;
-            case 'b' -> 0x5555FF;
-            case 'y' -> 0xFFFF55;
-            case 'o' -> 0xFFAA00;
-            case 'a' -> 0xAAAAAA;
-            case 'p' -> 0xAA55FF;
-            case 'x' -> fallback;
-            default -> fallback;
-        };
-    }
-
     // extract loot table ids from reward commands
     private String lootTableIdFromCommand(String command) {
         if (command == null) return "";
@@ -2074,7 +2124,7 @@ public final class QuestDetailsPanel extends AbstractWidget {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         if (!this.visible || !this.active) return false;
 
-        int contentTop = this.getY() + HEADER_HEIGHT;
+        int contentTop = this.getY() + (Config.stickyDescriptionHeaders() ? HEADER_HEIGHT : 0);
         int contentBottom = complete.getY() - CONTENT_BOTTOM_MARGIN;
 
         if (mouseX < this.getX() || mouseX > this.getX() + this.width) return false;
@@ -2142,6 +2192,15 @@ public final class QuestDetailsPanel extends AbstractWidget {
         if (scroll.visible && scroll.active && scroll.isMouseOver(mouseX, mouseY)) {
             scroll.onPress();
             return true;
+        }
+
+        if (button == 0) {
+            for (DepClickRegion region : descriptionLinks) {
+                if (region.contains(mouseX, mouseY) && mc.screen != null) {
+                    ConfirmLinkScreen.confirmLinkNow(mc.screen, region.questId, false);
+                    return true;
+                }
+            }
         }
 
         for (DepClickRegion r : depRegions) {

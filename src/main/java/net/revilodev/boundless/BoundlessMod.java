@@ -76,6 +76,7 @@ public final class BoundlessMod {
         NeoForge.EVENT_BUS.addListener(QuestPanelClient::onScreenInit);
         NeoForge.EVENT_BUS.addListener(QuestPanelClient::onScreenClosing);
         NeoForge.EVENT_BUS.addListener(QuestPanelClient::onScreenRenderPre);
+        NeoForge.EVENT_BUS.addListener(QuestPanelClient::onScreenRenderPost);
         NeoForge.EVENT_BUS.addListener(QuestPanelClient::onMouseScrolled);
         NeoForge.EVENT_BUS.addListener(QuestPanelClient::onMouseButtonPressed);
         NeoForge.EVENT_BUS.addListener(QuestPanelClient::onMouseDragged);

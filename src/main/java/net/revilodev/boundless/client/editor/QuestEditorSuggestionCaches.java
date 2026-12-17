@@ -121,10 +121,9 @@ public final class QuestEditorSuggestionCaches {
 
     private void ensureItemTagIdCache() {
         if (!itemTagIds.isEmpty()) return;
-        BuiltInRegistries.ITEM.getTagNames()
-                .map(TagKey::location)
+        java.util.stream.Stream.concat(BuiltInRegistries.ITEM.getTagNames().map(TagKey::location),
+                BuiltInRegistries.BLOCK.getTagNames().map(TagKey::location))
                 .filter(Objects::nonNull)
-                .filter(rl -> !"c".equals(rl.getNamespace()))
                 .map(rl -> "#" + rl)
                 .distinct()
                 .sorted(String::compareTo)
@@ -163,6 +162,8 @@ public final class QuestEditorSuggestionCaches {
                 observeIds.add(entityId);
             }
         }
+        ensureItemTagIdCache();
+        observeIds.addAll(itemTagIds);
         observeIds.sort(String::compareTo);
     }
 

@@ -60,7 +60,9 @@ public final class QuestCategoryBackgroundRenderer {
 
     private static void renderTexture(GuiGraphics graphics, String assetId, int x, int y, int width, int height,
                                       boolean tiled, int tileSize) {
-        ResourceLocation texture = QuestEditorCustomIcons.texture(assetId.trim());
+        String value = assetId == null ? "" : assetId.trim();
+        ResourceLocation texture = QuestEditorCustomIcons.texture(value);
+        if (texture == null && !value.isBlank()) texture = ResourceLocation.tryParse(value);
         if (texture == null) return;
         graphics.enableScissor(x, y, x + width, y + height);
         if (!tiled) {

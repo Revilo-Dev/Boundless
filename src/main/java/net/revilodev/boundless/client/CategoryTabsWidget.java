@@ -87,6 +87,12 @@ public final class CategoryTabsWidget extends AbstractWidget {
     }
 
     // update the widget position and size
+    private boolean rightSide;
+    private static final ResourceLocation RIGHT_TAB = ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab-right.png");
+    private static final ResourceLocation RIGHT_SELECTED = ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/tab_selected-right.png");
+
+    public void setRightSide(boolean rightSide) { this.rightSide = rightSide; }
+
     public void setBounds(int x, int y, int w, int h) {
         this.setX(x);
         this.setY(y);
@@ -211,10 +217,10 @@ public final class CategoryTabsWidget extends AbstractWidget {
             int top = y + i * (cellH + gap);
 
             boolean sel = !selected.isBlank() && c.id.equalsIgnoreCase(selected);
-            ResourceLocation tex = sel ? TAB_SELECTED : TAB;
+            ResourceLocation tex = rightSide ? (sel ? RIGHT_SELECTED : RIGHT_TAB) : (sel ? TAB_SELECTED : TAB);
 
             // selected tabs move 1 pixel to the left
-            int renderX = x + 2 - (sel ? 1 : 0);
+            int renderX = x + 2 + (sel ? (rightSide ? 1 : -1) : 0);
 
             gg.blit(tex, renderX, top, 0, 0, TAB_W, TAB_H, TAB_W, TAB_H);
 
@@ -223,7 +229,7 @@ public final class CategoryTabsWidget extends AbstractWidget {
                     gg.renderItem(new ItemStack(it), renderX + 10, top + 5)
             );
             if (hasRedeemableQuest(c)) {
-                gg.blit(ATTENTION, renderX + 27, top + 2, 0, 0, 4, 11, 4, 11);
+                gg.blit(ATTENTION, renderX + (rightSide ? 4 : 27), top + 2, 0, 0, 4, 11, 4, 11);
             }
 
             boolean hover =

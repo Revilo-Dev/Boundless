@@ -42,6 +42,8 @@ public final class QuestListWidget extends AbstractWidget {
             ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_completed.png");
     private static final ResourceLocation ROW_TEX_DISCARDED =
             ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/quest_widget_discarded.png");
+    private static final ResourceLocation ATTENTION =
+            ResourceLocation.fromNamespaceAndPath("boundless", "textures/gui/sprites/icons/attention.png");
     private static final Map<ResourceLocation, Boolean> TEXTURE_EXISTS_CACHE = new HashMap<>();
     private static final Map<String, Boolean> SUBCATEGORY_OPEN_STATES = new HashMap<>();
 
@@ -51,6 +53,13 @@ public final class QuestListWidget extends AbstractWidget {
 
     // scrolling and row sizing
     private float scrollY = 0;
+    private double scrollbarGrab = -1;
+    private boolean showScrollbar = true;
+
+    public void setShowScrollbar(boolean showScrollbar) {
+        this.showScrollbar = showScrollbar;
+        scrollbarGrab = -1;
+    }
     private final int rowH = 27;
     private final int pad = 1;
     private final int subHeaderH = 12;
@@ -169,7 +178,7 @@ public final class QuestListWidget extends AbstractWidget {
     }
 
     private int configuredWidgetTextColor() {
-        return useConfigScaling ? Config.questWidgetTextColor() : 0xFFFFFF;
+        return useConfigScaling ? GuiTextColors.color("questWidgetTextColor", Config.questWidgetTextColor()) : 0xFFFFFF;
     }
 
     // row model for headers and quests
@@ -504,10 +513,6 @@ public final class QuestListWidget extends AbstractWidget {
                 visibleHeaders.add(new HeaderRender(row.subCategory, top));
             } else {
                 QuestData.Quest q = row.quest;
-                if (q != null && q.id != null && q.id.startsWith("settings_spacer_")) {
-                    yCursor += rowHeight(row);
-                    continue;
-                }
                 QuestRenderState state = questState(q);
                 QuestTracker.Status st = state.status;
                 boolean deps = state.dependenciesMet;
@@ -540,7 +545,8 @@ public final class QuestListWidget extends AbstractWidget {
 
                 float textScale = configuredTextScale();
                 String name = q.name == null ? "" : q.name;
-                int maxW = getX() + width - textX - 4;
+                boolean attention = deps && QuestTracker.canAcknowledge(q, mc.player);
+                int maxW = getX() + width - textX - (attention ? 10 : 4);
                 int maxWUnscaled = maxW > 0 ? (int) (maxW / textScale) : 0;
                 int textColor = deps ? widgetTextColor : 0xA0A0A0;
                 Component formattedName = QuestTextFormatting.componentByWidth(
@@ -548,6 +554,9 @@ public final class QuestListWidget extends AbstractWidget {
                 int textH = Math.round(mc.font.lineHeight * textScale);
                 int textY = top + (h - textH) / 2 + 1;
                 drawScaledString(gg, formattedName, textScale, textX, textY, textColor);
+                if (attention) {
+                    gg.blit(ATTENTION, getX() + width - 8, top + 7, 0, 0, 6, 13, 6, 13);
+                }
             }
 
             yCursor += rowHeight(row);
@@ -563,13 +572,10 @@ public final class QuestListWidget extends AbstractWidget {
         gg.disableScissor();
 
         int content = contentHeight(rows);
-        if (content > viewportHeight) {
-            float maxScroll = content - viewportHeight;
-            float ratio = (float) viewportHeight / (float) content;
-            int barH = Math.max(12, (int) (viewportHeight * ratio));
-            float scrollRatio = maxScroll <= 0 ? 0f : scrollY / maxScroll;
-            int barY = contentTop + (int) ((viewportHeight - barH) * scrollRatio);
-            gg.fill(getX() + width + 4, barY, getX() + width + 6, barY + barH, 0xFF808080);
+        if (showScrollbar && viewportHeight > 0 && content > viewportHeight) {
+            int thumb = scrollbarHeight(viewportHeight, content);
+            int thumbY = scrollbarY(viewportHeight, content, thumb);
+            QuestPanelSlider.render(gg, getX() + width + 4, contentTop, viewportHeight, thumbY, thumb);
         }
     }
 
@@ -596,10 +602,11 @@ public final class QuestListWidget extends AbstractWidget {
         int symbolWidth = (int) (mc.font.width(symbol) * textScale);
         int symbolX = getX() + width - symbolWidth - 2;
         int maxWidth = (int) ((symbolX - textX - 2) / textScale);
-        Component formattedName = QuestTextFormatting.componentByWidth(name, widgetTextColor, mc.font, maxWidth);
+        int color = GuiTextColors.color("subCategoryTextColor", Config.guiColor(Config.SUBCATEGORY_TEXT_COLOR, widgetTextColor));
+        Component formattedName = QuestTextFormatting.componentByWidth(name, color, mc.font, maxWidth);
         int textY = contentTop + (h - (int) (mc.font.lineHeight * textScale)) / 2 + 1;
-        QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, mc.font, formattedName, textScale, textX, textY, widgetTextColor);
-        QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, mc.font, symbol, textScale, symbolX, textY, widgetTextColor);
+        QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, mc.font, formattedName, textScale, textX, textY, color);
+        QuestSubCategoryHeaderRenderer.drawOutlinedText(gg, mc.font, symbol, textScale, symbolX, textY, color);
     }
 
     private record HeaderRender(QuestData.SubCategory subCategory, int y) {
@@ -699,7 +706,13 @@ public final class QuestListWidget extends AbstractWidget {
         int mx = (int) mxD;
         int my = (int) myD;
 
-        if (!isMouseOver(mx, my)) return false;
+        if (scrollbarContains(mxD, myD)) {
+            int viewport = height - topInset;
+            int content = contentHeight();
+            scrollbarGrab = myD - scrollbarY(viewport, content, scrollbarHeight(viewport, content));
+            return true;
+        }
+        if (!super.isMouseOver(mx, my)) return false;
         if (mc.player == null) return false;
         if (my < getY() + topInset) return false;
 
@@ -724,6 +737,48 @@ public final class QuestListWidget extends AbstractWidget {
         }
 
         return false;
+    }
+
+    @Override
+    public boolean isMouseOver(double mouseX, double mouseY) {
+        return super.isMouseOver(mouseX, mouseY) || scrollbarContains(mouseX, mouseY);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (button != 0 || scrollbarGrab < 0 || !visible || !active) return false;
+        int viewport = height - topInset;
+        int content = contentHeight();
+        int travel = Math.max(1, viewport - scrollbarHeight(viewport, content));
+        float fraction = (float) ((mouseY - scrollbarGrab - getY() - topInset) / travel);
+        scrollY = Mth.clamp(fraction, 0f, 1f) * Math.max(0, content - viewport);
+        return true;
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (button != 0 || scrollbarGrab < 0) return false;
+        scrollbarGrab = -1;
+        return true;
+    }
+
+    private boolean scrollbarContains(double mouseX, double mouseY) {
+        int right = getX() + width;
+        if (!showScrollbar || !visible || !active || mouseX < right + 2 || mouseX >= right + 8) return false;
+        int viewport = height - topInset;
+        int content = contentHeight();
+        if (viewport <= 0 || content <= viewport) return false;
+        int thumb = scrollbarHeight(viewport, content);
+        int top = scrollbarY(viewport, content, thumb);
+        return mouseY >= top && mouseY < top + thumb;
+    }
+
+    private int scrollbarHeight(int viewport, int content) {
+        return Math.min(viewport, Math.max(12, (int) ((float) viewport * viewport / Math.max(1, content))));
+    }
+
+    private int scrollbarY(int viewport, int content, int thumb) {
+        return getY() + topInset + (int) ((viewport - thumb) * scrollY / Math.max(1, content - viewport));
     }
 
     // scroll the quest list inside the viewport

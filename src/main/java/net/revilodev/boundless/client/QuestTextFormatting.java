@@ -22,6 +22,11 @@ public final class QuestTextFormatting {
         boolean highlight = false;
 
         for (int index = 0; index < text.length(); index++) {
+            if (isEscapedSlash(text, index)) {
+                segment.append('/');
+                index++;
+                continue;
+            }
             if (!startsWithToken(text, index)) {
                 segment.append(text.charAt(index));
                 continue;
@@ -39,7 +44,7 @@ public final class QuestTextFormatting {
                 encrypted = false;
                 highlight = false;
             } else {
-                color = color(code, defaultColor);
+                color = GuiTextColors.token(code, defaultColor);
             }
             index++;
         }
@@ -48,9 +53,23 @@ public final class QuestTextFormatting {
     }
 
     public static String strip(String raw) {
+        return strip(raw, false);
+    }
+
+    public static String removeFormatting(String raw) {
+        return strip(raw, true);
+    }
+
+    private static String strip(String raw, boolean keepEscapes) {
         String text = raw == null ? "" : raw;
         StringBuilder result = new StringBuilder(text.length());
         for (int index = 0; index < text.length(); index++) {
+            if (isEscapedSlash(text, index)) {
+                if (keepEscapes) result.append(text.charAt(index));
+                result.append('/');
+                index++;
+                continue;
+            }
             if (startsWithToken(text, index)) {
                 index++;
                 continue;
@@ -71,7 +90,9 @@ public final class QuestTextFormatting {
         String text = raw == null ? "" : raw;
         int lastEnd = 0;
         for (int index = 0; index < text.length(); index++) {
-            if (startsWithToken(text, index)) {
+            if (isEscapedSlash(text, index)) {
+                index++;
+            } else if (startsWithToken(text, index)) {
                 index++;
                 continue;
             }
@@ -94,6 +115,11 @@ public final class QuestTextFormatting {
         segment.setLength(0);
     }
 
+    public static boolean isEscapedSlash(String text, int index) {
+        return index + 1 < text.length() && text.charAt(index + 1) == '/'
+                && (text.charAt(index) == '/' || text.charAt(index) == '\\');
+    }
+
     private static boolean startsWithToken(String text, int index) {
         return index + 1 < text.length()
                 && text.charAt(index) == '/'
@@ -101,20 +127,6 @@ public final class QuestTextFormatting {
                     case 'w', 'r', 'g', 'b', 'y', 'o', 'a', 'p', 'x', 'l', 'i', 'e', 'h' -> true;
                     default -> false;
                 };
-    }
-
-    private static int color(char code, int fallback) {
-        return switch (Character.toLowerCase(code)) {
-            case 'w' -> 0x55FFFF;
-            case 'r' -> 0xFF5555;
-            case 'g' -> 0x55FF55;
-            case 'b' -> 0x5555FF;
-            case 'y' -> 0xFFFF55;
-            case 'o' -> 0xFFAA00;
-            case 'a' -> 0xAAAAAA;
-            case 'p' -> 0xAA55FF;
-            default -> fallback & 0xFFFFFF;
-        };
     }
 
     private static int highlight(int color) {

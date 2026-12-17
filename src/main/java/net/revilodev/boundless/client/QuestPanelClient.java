@@ -69,14 +69,26 @@ public final class QuestPanelClient {
     public static List<Rect2i> getJeiExtraAreas(InventoryScreen inv) {
         State st = STATES.get(inv);
         if (st == null || !st.open) return List.of();
+        if (Config.questBookOnRight()) {
+            int inventoryRight = inv.getGuiLeft() + inv.getXSize();
+            return List.of(new Rect2i(inventoryRight, 0, Math.max(0, inv.width - inventoryRight), inv.height));
+        }
         int panelX = computePanelX(inv, st);
         int panelY = computePanelY(inv, st);
-        int left = Config.disableCategories() ? panelX : computeTabsX(inv, st);
+        int left = Config.disableCategories() ? panelX : Math.min(panelX, computeTabsX(inv, st));
         if (st.settingsButton != null && st.settingsButton.visible) left = Math.min(left, st.settingsButton.getX());
-        int right = panelX + st.panelWidth;
+        int right = panelX + st.panelWidth + (detailsDocked(st) ? st.detailsPanelWidth + 2 : 0);
+        if (st.settingsButton != null && st.settingsButton.visible) right = Math.max(right, st.settingsButton.getX() + st.settingsButton.getWidth());
         int bottom = panelY + st.panelHeight;
         if (st.filter != null && st.filter.visible) bottom = Math.max(bottom, st.filter.getY() + st.filter.getHeight());
         return List.of(new Rect2i(left, panelY, right - left, bottom - panelY));
+    }
+
+    public static void onScreenRenderPost(ScreenEvent.Render.Post event) {
+        State state = STATES.get(event.getScreen());
+        if (state != null && state.open && state.tree != null) {
+            state.tree.renderHoverTooltipOnTop(event.getGuiGraphics(), event.getMouseX(), event.getMouseY());
+        }
     }
 
     // attach quest panel widgets to inventory screens
@@ -331,10 +343,12 @@ public final class QuestPanelClient {
     public static void onMouseDragged(ScreenEvent.MouseDragged.Pre e) {
         Screen screen = e.getScreen();
         State state = STATES.get(screen);
-        if (state == null || !(screen instanceof InventoryScreen) || !state.open
-                || state.tree == null || !state.tree.visible || !state.tree.isDragging()) return;
-        if (state.tree.mouseDragged(e.getMouseX(), e.getMouseY(), e.getMouseButton(),
+        if (state == null || !(screen instanceof InventoryScreen) || !state.open) return;
+        if (state.list != null && state.list.mouseDragged(e.getMouseX(), e.getMouseY(), e.getMouseButton(),
                 e.getDragX(), e.getDragY())) {
+            e.setCanceled(true);
+        } else if (state.tree != null && state.tree.visible && state.tree.isDragging()
+                && state.tree.mouseDragged(e.getMouseX(), e.getMouseY(), e.getMouseButton(), e.getDragX(), e.getDragY())) {
             e.setCanceled(true);
         }
     }
@@ -342,9 +356,11 @@ public final class QuestPanelClient {
     public static void onMouseButtonReleased(ScreenEvent.MouseButtonReleased.Pre e) {
         Screen screen = e.getScreen();
         State state = STATES.get(screen);
-        if (state == null || !(screen instanceof InventoryScreen) || !state.open
-                || state.tree == null || !state.tree.visible || !state.tree.isDragging()) return;
-        if (state.tree.mouseReleased(e.getMouseX(), e.getMouseY(), e.getButton())) {
+        if (state == null || !(screen instanceof InventoryScreen)) return;
+        if (state.list != null && state.list.mouseReleased(e.getMouseX(), e.getMouseY(), e.getButton())) {
+            e.setCanceled(true);
+        } else if (state.open && state.tree != null && state.tree.visible && state.tree.isDragging()
+                && state.tree.mouseReleased(e.getMouseX(), e.getMouseY(), e.getButton())) {
             e.setCanceled(true);
         }
     }
@@ -440,13 +456,15 @@ public final class QuestPanelClient {
         int tabsWidth = Config.disableCategories() ? 0 : 41;
         int panelSpan = st.panelWidth + (detailsDocked(st) ? st.detailsPanelWidth + 2 : 0);
         int total = tabsWidth + panelSpan + 2 + invW;
+        if (Config.questBookOnRight()) return Math.max(0, (screenW - total) / 2);
         int centered = (screenW - total) / 2 + tabsWidth + panelSpan + 2;
         return Math.min(screenW - invW, Math.max(panelSpan + tabsWidth + 2, centered));
     }
 
-    // place the quest panel to the left of inventory
+    // place the quest panel beside inventory
     private static int computePanelX(InventoryScreen inv, State st) {
         int dockedDetailsWidth = detailsDocked(st) ? st.detailsPanelWidth + 2 : 0;
+        if (Config.questBookOnRight()) return inv.getGuiLeft() + inv.getXSize() + 2;
         return inv.getGuiLeft() - st.panelWidth - dockedDetailsWidth - 2;
     }
 
@@ -456,7 +474,8 @@ public final class QuestPanelClient {
 
     // place category tabs beside the quest panel
     private static int computeTabsX(InventoryScreen inv, State st) {
-        return computePanelX(inv, st) - 41;
+        return Config.questBookOnRight() ? computePanelX(inv, st) + st.panelWidth
+                + (detailsDocked(st) ? st.detailsPanelWidth + 2 : 0) - 16 : computePanelX(inv, st) - 41;
     }
 
     private static int computePanelY(InventoryScreen inv, State st) {
@@ -490,8 +509,10 @@ public final class QuestPanelClient {
 
     private static boolean requiresResponsiveCenter(InventoryScreen inv, State st) {
         int naturalLeft = st.originalLeft == null ? getLeft(inv) : st.originalLeft;
-        return Config.centerInventoryWithQuestPanel()
-                || naturalLeft - st.panelWidth - 2 < (Config.disableCategories() ? 2 : 41);
+        int required = st.panelWidth + (detailsDocked(st) ? st.detailsPanelWidth + 2 : 0)
+                + (Config.disableCategories() ? 2 : 41);
+        return Config.centerInventoryWithQuestPanel() || (Config.questBookOnRight()
+                ? inv.width - naturalLeft - inv.getXSize() < required : naturalLeft < required);
     }
 
     // lay out all widgets that live inside the panel
@@ -534,7 +555,10 @@ public final class QuestPanelClient {
             }
         }
 
-        if (st.tabs != null) st.tabs.setBounds(computeTabsX(inv, st), bgy + 4, 44, st.panelHeight + 34);
+        if (st.tabs != null) {
+            st.tabs.setRightSide(Config.questBookOnRight());
+            st.tabs.setBounds(computeTabsX(inv, st), bgy + 4, 44, st.panelHeight + 34);
+        }
         if (st.header != null) st.header.setPanelBounds(bgx, bgy, st.panelWidth);
 
         if (st.filter != null) {
@@ -557,7 +581,9 @@ public final class QuestPanelClient {
         if (st.settingsButton != null) {
             int bgx = computePanelX(inv, st);
             int bgy = computePanelY(inv, st);
-            st.settingsButton.setPosition(bgx - 22, bgy + st.panelHeight - st.settingsButton.getHeight());
+            int right = bgx + st.panelWidth + (detailsDocked(st) ? st.detailsPanelWidth + 2 : 0);
+            st.settingsButton.setPosition(Config.questBookOnRight() ? right + 2 : bgx - 22,
+                    bgy + st.panelHeight - st.settingsButton.getHeight());
         }
         if (st.expandButton != null && st.tree != null) {
             st.expandButton.setPosition(st.tree.getX() + st.tree.getWidth() - 40, st.tree.getY() + 3);
@@ -840,14 +866,16 @@ public final class QuestPanelClient {
     private static int computeQuestButtonX(InventoryScreen inv) {
         String mode = Config.questBookInventoryButtonPosition();
         int offset = "above_offhand_slot".equals(mode) ? BTN_X_ABOVE_OFFHAND : BTN_X_BESIDE_RECIPE;
-        return inv.getGuiLeft() + offset;
+        int custom = Config.QUEST_BOOK_INVENTORY_BUTTON_X.get();
+        return inv.getGuiLeft() + (custom >= 0 ? custom : offset);
     }
 
     // pick the quest button y offset from config
     private static int computeQuestButtonY(InventoryScreen inv) {
         String mode = Config.questBookInventoryButtonPosition();
         int offset = "above_offhand_slot".equals(mode) ? BTN_Y_ABOVE_OFFHAND : BTN_Y_BESIDE_RECIPE;
-        return inv.getGuiTop() + offset;
+        int custom = Config.QUEST_BOOK_INVENTORY_BUTTON_Y.get();
+        return inv.getGuiTop() + (custom >= 0 ? custom : offset);
     }
 
     // open settings for every player; the screen filters authority-only controls
